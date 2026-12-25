@@ -146,6 +146,8 @@ public class Config {
 	public int background = 60;
 	public int blur = 40;
 	public boolean border = true;
+	/** Riquadri nascosti con un menu aperto: Dock.HIDE */
+	public int hideInMenus = 0;
 	/** Striscia colorata a sinistra, un colore per riquadro (Panel.accent). */
 	public boolean accents = true;
 	/** RRGGBB */
@@ -187,6 +189,7 @@ public class Config {
 		blur = d.blur;
 		border = d.border;
 		accents = d.accents;
+		hideInMenus = d.hideInMenus;
 		borderColor = d.borderColor;
 	}
 
@@ -395,6 +398,7 @@ public class Config {
 			boardJoined = true;
 			attachBoard(false);
 		}
+		hideInMenus = Math.clamp(hideInMenus, 0, Dock.HIDE.length - 1);
 		mergeAnimation = Math.clamp(mergeAnimation, 0, MergeAnim.NAMES.length - 1);
 		fixGroups();
 		background = Math.clamp(background, 0, 100);

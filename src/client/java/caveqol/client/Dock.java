@@ -259,9 +259,29 @@ public final class Dock {
 			group.w = width(visible);
 			group.x = Math.clamp(visible.getFirst().spot().x * screenW(), 0, Math.max(0, screenW() - group.w * group.s));
 			group.y = Math.clamp(visible.getFirst().spot().y * screenH(), 0, Math.max(0, screenH() - group.h * group.s));
-			list.add(group);
+			if (!hidden(group)) {
+				list.add(group);
+			}
 		}
 		groups = list;
+	}
+
+	/** Config.hideInMenus */
+	static final String[] HIDE = {"Right Side", "Left Side", "Both Sides", "Never"};
+
+	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI. */
+	private static boolean hidden(Group group) {
+		Screen s = screen();
+		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || drag != Drag.NONE && group.panels.contains(held)) {
+			return false;
+		}
+		boolean right = group.x + group.w * group.s / 2 > screenW() / 2f;
+		return switch (Config.get().hideInMenus) {
+			case 0 -> right;
+			case 1 -> !right;
+			case 2 -> true;
+			default -> false;
+		};
 	}
 
 	private static Group group(Panel panel) {

@@ -50,7 +50,7 @@ public class SettingsScreen extends Screen {
 	static final int MOBS = 13;
 	static final int MODELS = 14;
 	/** Riga di Border Color nella scheda Panels. */
-	private static final int COLOR_ROW = 7;
+	private static final int COLOR_ROW = 8;
 	private static int tab;
 
 	/** Scheda aperta (TABS). */
@@ -215,6 +215,7 @@ public class SettingsScreen extends Screen {
 			}));
 			options.add(new Choice("Merge Animation", "How two panels join.", MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v));
 			options.add(new Toggle("Align Panels", "A panel you drag sticks to the edges of the other panels and of the screen when it is close.", () -> c.alignPanels, v -> c.alignPanels = v));
+			options.add(new Choice("Hide in Menus", "Hides the panels on this side of the screen while your inventory or a menu is open. To move them, open the chat.", Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v));
 			options.add(new Toggle("Border", "Draws a line around the panels.", () -> c.border, v -> c.border = v));
 			options.add(new Toggle("Colored Edge", "Draws a colored line on the left of each panel, with its own color, like in the scoreboard.", () -> c.accents, v -> c.accents = v));
 			options.add(new Slider("Background", "How dark the panels are behind the text.", 0, 100, 5, () -> c.background, v -> c.background = v));
@@ -282,7 +283,7 @@ public class SettingsScreen extends Screen {
 
 	/** Panels ha una riga in più sopra all'esempio. */
 	private static int step() {
-		return tab == PANELS ? 15 : 17;
+		return tab == PANELS ? 13 : 17;
 	}
 
 	private int optionY(int i) {
