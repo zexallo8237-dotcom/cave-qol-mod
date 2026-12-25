@@ -22,10 +22,11 @@ public abstract class Panel {
 	public static final QuestPanel COMMISSIONS = QuestPanel.commissions();
 	public static final QuestPanel GUILD = QuestPanel.guild();
 	public static final QuestPanel SACK = QuestPanel.sack();
+	public static final QuestPanel COLLECTIONS = QuestPanel.collections();
 	public static final TimersPanel TIMERS = new TimersPanel();
 	public static final SessionPanel SESSION = new SessionPanel();
 	/** Dal più in basso al più in alto. */
-	static final List<Panel> ALL = List.of(PIN, COMMISSIONS, GUILD, SACK, TIMERS, SESSION);
+	static final List<Panel> ALL = List.of(PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, SESSION);
 
 	/** Nome in Config.groups. */
 	final String id;

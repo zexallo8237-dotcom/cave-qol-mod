@@ -136,7 +136,7 @@ public final class PinData {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills);
 	}
 
 	private static String on(boolean on) {
@@ -183,6 +183,7 @@ public final class PinData {
 			case "comms" -> Panel.COMMISSIONS.handle(rest);
 			case "guild" -> Panel.GUILD.handle(rest);
 			case "gsack" -> Panel.SACK.handle(rest);
+			case "coll" -> Panel.COLLECTIONS.handle(rest);
 			case "timers" -> Panel.TIMERS.handle(rest);
 			case "sess" -> Panel.SESSION.handle(rest);
 			case "drop" -> DropAlert.handle(rest);

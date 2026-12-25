@@ -21,6 +21,8 @@ public class SettingsScreen extends Screen {
 	private static final int W = 340;
 	private static final int H = 230;
 	private static final int SIDE = 90;
+	/** Altezza di una scheda. */
+	private static final int TAB = 17;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
 	private static final int BACK = 0xFF1A1A1E;
@@ -28,7 +30,7 @@ public class SettingsScreen extends Screen {
 	private static final int EDGE = 0xFF4E4E58;
 	private static final int ON = 0xFF55FF55;
 	private static final int OFF = 0xFF787882;
-	private static final String[] TABS = {"Menus", "Panels", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Timers", "Session", "Rare Drops", "Mobs", "Mob Models"};
+	private static final String[] TABS = {"Menus", "Panels", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Collections", "Timers", "Session", "Rare Drops", "Mobs", "Mob Models"};
 	private static final String CUSTOM = "Custom";
 	private static final String[][] COLORS = {{"Gray", Config.GRAY}, {"White", "F0F0F5"}, {"Gold", "FFAA00"}, {"Aqua", "55DDFF"},
 			{"Green", "55FF55"}, {"Purple", "AA55FF"}, {"Pink", "FF7AC8"}, {CUSTOM, null}};
@@ -38,11 +40,12 @@ public class SettingsScreen extends Screen {
 	static final int COMMISSIONS = 3;
 	static final int GUILD = 4;
 	static final int SACK = 5;
-	static final int TIMERS = 6;
-	static final int SESSION = 7;
-	static final int DROPS = 8;
-	static final int MOBS = 9;
-	static final int MODELS = 10;
+	static final int COLLECTIONS = 6;
+	static final int TIMERS = 7;
+	static final int SESSION = 8;
+	static final int DROPS = 9;
+	static final int MOBS = 10;
+	static final int MODELS = 11;
 	/** Riga di Border Color nella scheda Panels. */
 	private static final int COLOR_ROW = 6;
 	private static int tab;
@@ -131,6 +134,12 @@ public class SettingsScreen extends Screen {
 			options.add(new Choice("Resources", "Closest: only the ones nearest to their next level.", QuestPanel.ROWS, () -> c.sackRows, v -> c.sackRows = v));
 			options.add(size(Panel.SACK));
 			reset(right, Panel.SACK, c::resetSack);
+		} else if (tab == COLLECTIONS) {
+			options.add(show("Shows how much you need for the next level of your collections. Click one to open it.", c.collections));
+			options.add(new Choice("Collections", "Currently Mining: only the one of the last block you mined. All: every collection you have started.", QuestPanel.COLLECTION_ROWS, () -> c.collectionRows, v -> c.collectionRows = v));
+			options.add(new Choice("Levels", "Not Maxed: hides the collections at their last level.", QuestPanel.COLLECTION_LEVELS, () -> c.collectionLevels, v -> c.collectionLevels = v));
+			options.add(size(Panel.COLLECTIONS));
+			reset(right, Panel.COLLECTIONS, c::resetCollections);
 		} else if (tab == TIMERS) {
 			options.add(show("Shows how long until the next weather, the new guild quests and your abilities. Click one to open its menu.", c.timers));
 			options.add(new Choice("Style", "Strip: only icons and times. List: also the names.", TimersPanel.STYLES, () -> c.timerStyle, v -> c.timerStyle = v));
@@ -288,7 +297,7 @@ public class SettingsScreen extends Screen {
 		g.fill(x + SIDE, y + 1, x + SIDE + 1, y + H - 1, EDGE);
 		g.text(font, Component.literal("Cave QoL").withStyle(s -> s.withBold(true)), x + 10, y + 10, WHITE, true);
 		for (int i = 0; i < TABS.length; i++) {
-			int ty = y + 24 + i * 18;
+			int ty = y + 24 + i * TAB;
 			boolean over = in(mouseX, mouseY, x + 1, ty, SIDE - 1, 16);
 			if (i == tab) {
 				g.fill(x + 1, ty, x + SIDE, ty + 16, MID);
@@ -437,7 +446,7 @@ public class SettingsScreen extends Screen {
 			return true;
 		}
 		for (int i = 0; i < TABS.length; i++) {
-			if (i != tab && in(mx, my, x + 1, y + 24 + i * 18, SIDE - 1, 16)) {
+			if (i != tab && in(mx, my, x + 1, y + 24 + i * TAB, SIDE - 1, 16)) {
 				tab = i;
 				click();
 				rebuildWidgets();

@@ -56,6 +56,7 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping commissions = key("toggle_commissions", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping guild = key("toggle_guild", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping sack = key("toggle_sack", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping collections = key("toggle_collections", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping timers = key("toggle_timers", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping session = key("toggle_session", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping hotc = key("open_hotc", InputConstants.UNKNOWN.getValue(), category);
@@ -70,6 +71,7 @@ public class CaveQol implements ClientModInitializer {
 			toggle(commissions, Config.get().commissions);
 			toggle(guild, Config.get().guildQuests);
 			toggle(sack, Config.get().guildSack);
+			toggle(collections, Config.get().collections);
 			toggle(timers, Config.get().timers);
 			toggle(session, Config.get().session);
 			command(hotc, "hotc");

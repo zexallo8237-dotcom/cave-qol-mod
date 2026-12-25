@@ -85,6 +85,10 @@ public class Config {
 	/** Guild Sack: righe in QuestPanel.ROWS. */
 	public Spot guildSack = new Spot(0.99f, 0.4f);
 	public int sackRows = 0;
+	/** Collezioni: QuestPanel.COLLECTION_ROWS e COLLECTION_LEVELS. */
+	public Spot collections = new Spot(0.3f, 0.1f);
+	public int collectionRows = 0;
+	public int collectionLevels = 0;
 	public Spot timers = new Spot(0.01f, 0.02f);
 	/** TimersPanel.STYLES */
 	public int timerStyle = 0;
@@ -169,6 +173,13 @@ public class Config {
 		sackRows = d.sackRows;
 	}
 
+	public void resetCollections() {
+		Config d = new Config();
+		collections = d.collections;
+		collectionRows = d.collectionRows;
+		collectionLevels = d.collectionLevels;
+	}
+
 	public void resetTimers() {
 		Config d = new Config();
 		timers = d.timers;
@@ -244,6 +255,9 @@ public class Config {
 		guildQuests = fix(guildQuests, d.guildQuests);
 		guildSack = fix(guildSack, d.guildSack);
 		sackRows = Math.clamp(sackRows, 0, QuestPanel.ROWS.length - 1);
+		collections = fix(collections, d.collections);
+		collectionRows = Math.clamp(collectionRows, 0, QuestPanel.COLLECTION_ROWS.length - 1);
+		collectionLevels = Math.clamp(collectionLevels, 0, QuestPanel.COLLECTION_LEVELS.length - 1);
 		timers = fix(timers, d.timers);
 		session = fix(session, d.session);
 		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);
