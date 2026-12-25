@@ -1,0 +1,338 @@
+package caveqol.client;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+
+import net.fabricmc.loader.api.FabricLoader;
+
+/** config/caveqol.json */
+public class Config {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("caveqol.json");
+	private static Config instance = new Config();
+
+	/** Nei menu del server l'icona cliccata non si stacca dalla casella. */
+	public boolean stillMenuIcons = true;
+	/**
+	 * Menu in cui si spostano oggetti veri: lì i clic restano normali. Titolo →
+	 * caselle del menu con oggetti veri (elenco vuoto = tutte); l'inventario del
+	 * giocatore resta sempre normale in questi menu.
+	 */
+	public Map<String, List<Integer>> realItemMenus = defaultMenus();
+
+	/** Heart of the Cave su una schermata sola al posto del menu del server. */
+	public boolean fullHotc = true;
+	/** Lo stesso per Guild Tree ed Enchant Library. */
+	public boolean fullGuildTree = true;
+	public boolean fullLibrary = true;
+	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
+	public boolean menuSearch = true;
+
+	/** Riquadro del pin (PinPanel). */
+	public Spot pin;
+	public boolean onlyMissing = false;
+	/** Lascia il pin anche nella scoreboard. */
+	public boolean keepInScoreboard = false;
+	/** Com'era salvato fino alla 1.5.0: si legge una volta per riempire "pin". */
+	private Boolean showPanel;
+	private Float panelX;
+	private Float panelY;
+	private Integer panelSize;
+	/** Riquadri uniti (Dock): per ogni gruppo i nomi (Panel.id) dall'alto in basso. */
+	public List<List<String>> groups = new ArrayList<>();
+	public boolean mergePanels = true;
+	/** Mentre si trascina, i bordi si allineano agli altri riquadri e allo schermo. */
+	public boolean alignPanels = true;
+	/** MergeAnim.NAMES */
+	public int mergeAnimation = 0;
+	/** Posizione di un riquadro (Panel): x e y da 0 a 1, dimensione in %. */
+	public static class Spot {
+		public boolean show = true;
+		public float x;
+		public float y;
+		public int size = 100;
+
+		public Spot() {
+		}
+
+		Spot(float x, float y) {
+			this.x = x;
+			this.y = y;
+		}
+	}
+
+	/** Com'erano salvate le Commissions fino alla 1.4.0: si leggono una volta per riempire "commissions". */
+	private Boolean showCommissions;
+	private Float commissionX;
+	private Float commissionY;
+	private Integer commissionSize;
+	/** Riquadri (Panel); sfondo e bordo sono come quello del pin. */
+	public Spot commissions;
+	public boolean commissionsInScoreboard = false;
+	public Spot guildQuests = new Spot(1f, 0.66f);
+	public boolean guildInScoreboard = false;
+	/** Guild Sack: righe in QuestPanel.ROWS. */
+	public Spot guildSack = new Spot(0.99f, 0.4f);
+	public int sackRows = 0;
+	public Spot timers = new Spot(0.01f, 0.02f);
+	/** TimersPanel.STYLES */
+	public int timerStyle = 0;
+	public Spot session = new Spot(1f, 0.02f);
+	/** SessionPanel.STYLES */
+	public int sessionStyle = 0;
+	/** Ogni quanto cambiano i numeri: SessionPanel.UPDATES */
+	public int sessionUpdate = 1;
+	/** Blocchi ed exp all'ora o al minuto: SessionPanel.RATES */
+	public int sessionRate = 0;
+	/** Avviso dei drop rari (DropAlert): STYLES, CORNERS e la rarità minima di RARITIES. */
+	public boolean dropAlerts = true;
+	public int dropStyle = 0;
+	public int dropCorner = 0;
+	public int dropRarity = 0;
+	public boolean dropSound = true;
+	/** Modelli nuovi dei mob dei minerali (MobModels) e animazione quando appaiono (MobSpawn). */
+	/** Avviso in chat ogni ora quando c'è una versione nuova (Updater). */
+	public boolean updateMessages = true;
+	public boolean mobModels = true;
+	public boolean mobSpawns = true;
+	public boolean mobKills = true;
+	/** Barra della vita sopra ai mob (MobBars): STYLES e dimensione in %. */
+	public boolean mobBars = true;
+	public int barStyle = 0;
+	public int barSize = 100;
+	/** Danni fatti (DamageNumbers): STYLES e dimensione in %. */
+	public boolean damageNumbers = true;
+	public int damageStyle = 1;
+	public int damageSize = 100;
+	/** Aspetto di tutti i riquadri. */
+	public int background = 60;
+	public int blur = 40;
+	public boolean border = true;
+	/** RRGGBB */
+	public String borderColor = GRAY;
+	public static final String GRAY = "5C5C68";
+
+	public int borderRgb() {
+		try {
+			return Integer.parseInt(borderColor, 16) & 0xFFFFFF;
+		} catch (NumberFormatException e) {
+			return 0x5C5C68;
+		}
+	}
+
+	/** Riquadro com'era all'inizio (pulsante Reset). */
+	public void resetPanel() {
+		Config d = new Config();
+		pin = defaultPin();
+		onlyMissing = d.onlyMissing;
+		keepInScoreboard = d.keepInScoreboard;
+	}
+
+	/** Aspetto e unione di tutti i riquadri; i gruppi restano. */
+	public void resetLook() {
+		Config d = new Config();
+		mergePanels = d.mergePanels;
+		alignPanels = d.alignPanels;
+		mergeAnimation = d.mergeAnimation;
+		background = d.background;
+		blur = d.blur;
+		border = d.border;
+		borderColor = d.borderColor;
+	}
+
+	public void resetCommissions() {
+		Config d = new Config();
+		commissions = defaultCommissions();
+		commissionsInScoreboard = d.commissionsInScoreboard;
+	}
+
+	public void resetGuild() {
+		Config d = new Config();
+		guildQuests = d.guildQuests;
+		guildInScoreboard = d.guildInScoreboard;
+	}
+
+	public void resetSack() {
+		Config d = new Config();
+		guildSack = d.guildSack;
+		sackRows = d.sackRows;
+	}
+
+	public void resetTimers() {
+		Config d = new Config();
+		timers = d.timers;
+		timerStyle = d.timerStyle;
+	}
+
+	public void resetSession() {
+		Config d = new Config();
+		session = d.session;
+		sessionStyle = d.sessionStyle;
+		sessionUpdate = d.sessionUpdate;
+		sessionRate = d.sessionRate;
+	}
+
+	public void resetDrops() {
+		Config d = new Config();
+		dropAlerts = d.dropAlerts;
+		dropStyle = d.dropStyle;
+		dropCorner = d.dropCorner;
+		dropRarity = d.dropRarity;
+		dropSound = d.dropSound;
+	}
+
+	public void resetModels() {
+		Config d = new Config();
+		mobModels = d.mobModels;
+		mobSpawns = d.mobSpawns;
+		mobKills = d.mobKills;
+	}
+
+	public void resetMobs() {
+		Config d = new Config();
+		mobBars = d.mobBars;
+		barStyle = d.barStyle;
+		barSize = d.barSize;
+		damageNumbers = d.damageNumbers;
+		damageStyle = d.damageStyle;
+		damageSize = d.damageSize;
+	}
+
+	private static Spot defaultPin() {
+		return new Spot(0.01f, 0.3f);
+	}
+
+	private static Spot defaultCommissions() {
+		return new Spot(0.01f, 0.55f);
+	}
+
+	private static Spot fix(Spot spot, Spot fallback) {
+		if (spot == null) {
+			return fallback;
+		}
+		spot.x = Math.clamp(spot.x, 0f, 1f);
+		spot.y = Math.clamp(spot.y, 0f, 1f);
+		spot.size = Math.clamp(spot.size, 50, 200);
+		return spot;
+	}
+
+	private void fix() {
+		if (commissions == null) {
+			commissions = defaultCommissions();
+			commissions.show = showCommissions == null || showCommissions;
+			commissions.x = commissionX == null ? commissions.x : commissionX;
+			commissions.y = commissionY == null ? commissions.y : commissionY;
+			commissions.size = commissionSize == null ? 100 : commissionSize;
+		}
+		showCommissions = null;
+		commissionX = null;
+		commissionY = null;
+		commissionSize = null;
+		Config d = new Config();
+		commissions = fix(commissions, null);
+		guildQuests = fix(guildQuests, d.guildQuests);
+		guildSack = fix(guildSack, d.guildSack);
+		sackRows = Math.clamp(sackRows, 0, QuestPanel.ROWS.length - 1);
+		timers = fix(timers, d.timers);
+		session = fix(session, d.session);
+		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);
+		sessionStyle = Math.clamp(sessionStyle, 0, SessionPanel.STYLES.length - 1);
+		sessionUpdate = Math.clamp(sessionUpdate, 0, SessionPanel.UPDATES.length - 1);
+		sessionRate = Math.clamp(sessionRate, 0, SessionPanel.RATES.length - 1);
+		dropStyle = Math.clamp(dropStyle, 0, DropAlert.STYLES.length - 1);
+		dropCorner = Math.clamp(dropCorner, 0, DropAlert.CORNERS.length - 1);
+		dropRarity = Math.clamp(dropRarity, 0, DropAlert.RARITIES.length - 1);
+		barStyle = Math.clamp(barStyle, 0, MobBars.STYLES.length - 1);
+		barSize = Math.clamp(barSize, 50, 200);
+		damageStyle = Math.clamp(damageStyle, 0, DamageNumbers.STYLES.length - 1);
+		damageSize = Math.clamp(damageSize, 50, 200);
+		if (pin == null) {
+			pin = defaultPin();
+			pin.show = showPanel == null || showPanel;
+			pin.x = panelX == null ? pin.x : panelX;
+			pin.y = panelY == null ? pin.y : panelY;
+			pin.size = panelSize == null ? 100 : panelSize;
+		}
+		showPanel = null;
+		panelX = null;
+		panelY = null;
+		panelSize = null;
+		pin = fix(pin, null);
+		mergeAnimation = Math.clamp(mergeAnimation, 0, MergeAnim.NAMES.length - 1);
+		fixGroups();
+		background = Math.clamp(background, 0, 100);
+		blur = Math.clamp(blur, 0, 100);
+		if (borderColor == null || !borderColor.matches("[0-9A-Fa-f]{6}")) {
+			borderColor = GRAY;
+		}
+	}
+
+	/** Solo nomi veri, ognuno in un gruppo solo, e gruppi da almeno due. */
+	private void fixGroups() {
+		Set<String> free = new HashSet<>();
+		Panel.ALL.forEach(p -> free.add(p.id));
+		List<List<String>> good = new ArrayList<>();
+		for (List<String> ids : groups == null || !mergePanels ? List.<List<String>>of() : groups) {
+			List<String> list = new ArrayList<>();
+			for (String id : ids == null ? List.<String>of() : ids) {
+				if (free.remove(id)) {
+					list.add(id);
+				}
+			}
+			if (list.size() > 1) {
+				good.add(list);
+			}
+		}
+		groups = good;
+	}
+
+	private static Map<String, List<Integer>> defaultMenus() {
+		Map<String, List<Integer>> menus = new LinkedHashMap<>();
+		menus.put("Trash", List.of());
+		menus.put("Craft Item", List.of(10, 11, 12, 19, 20, 21, 28, 29, 30));
+		return menus;
+	}
+
+	public static Config get() {
+		return instance;
+	}
+
+	public static void load() {
+		if (Files.exists(FILE)) {
+			try {
+				Config read = GSON.fromJson(Files.readString(FILE), Config.class);
+				if (read != null) {
+					instance = read;
+				}
+			} catch (IOException | JsonParseException e) {
+				// file rotto: valori predefiniti, senza sovrascriverlo
+				CaveQol.LOGGER.warn("Impossibile leggere {}", FILE, e);
+				return;
+			}
+		}
+		if (instance.realItemMenus == null) {
+			instance.realItemMenus = defaultMenus();
+		}
+		instance.fix();
+		save();
+	}
+
+	public static void save() {
+		try {
+			Files.writeString(FILE, GSON.toJson(instance));
+		} catch (IOException e) {
+			CaveQol.LOGGER.warn("Impossibile scrivere {}", FILE, e);
+		}
+	}
+}

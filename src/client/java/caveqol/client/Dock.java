@@ -1,0 +1,978 @@
+package caveqol.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+import com.mojang.blaze3d.platform.Window;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/**
+ * Posizione, mouse e unione dei riquadri (Panel). Avvicinandone uno a un altro
+ * si uniscono (MergeAnim) e diventano un riquadro solo: Config.groups tiene
+ * l'ordine, e tutti i riquadri di un gruppo hanno la stessa posizione e
+ * dimensione. Il primo titolo sposta il gruppo, gli altri titoli cambiano
+ * l'ordine o, di lato, staccano il loro riquadro.
+ */
+public final class Dock {
+	static final int LIGHT = 0x78DCFF;
+	private static final int CORNER = 9;
+	private static final int ARROW = 0xFFAAAAB6;
+	private static final int TITLE = 22;
+	/** Distanze, in pixel dell'interfaccia: qui si vede che è vicino, qui si unisce, qui si stacca. */
+	private static final float NEAR = 42;
+	private static final float SNAP = 15;
+	private static final float AWAY = 30;
+	private static final int PULL = 34;
+
+	private enum Drag {
+		NONE, PRESSED, MOVE, ITEM, SIZE
+	}
+
+	/** Riquadri visibili uno sotto l'altro; stack ha anche quelli nascosti. */
+	private static final class Group {
+		final List<Panel> panels;
+		final List<Panel> stack;
+		float x;
+		float y;
+		float s;
+		int w;
+		int h;
+
+		Group(List<Panel> panels, List<Panel> stack) {
+			this.panels = panels;
+			this.stack = stack;
+		}
+
+		int top(Panel panel) {
+			return height(panels.subList(0, panels.indexOf(panel)));
+		}
+
+		boolean covers(double mx, double my) {
+			return mx >= x && my >= y && mx < x + w * s && my < y + h * s;
+		}
+
+		boolean corner(double mx, double my) {
+			return covers(mx, my) && mx >= x + (w - CORNER) * s && my >= y + (h - CORNER) * s;
+		}
+	}
+
+	private static List<Group> groups = List.of();
+	private static Drag drag = Drag.NONE;
+	private static Panel held;
+	private static double pressX;
+	private static double pressY;
+	private static float startX;
+	private static float startY;
+	private static int startSize;
+	/** Dov'era il riquadro preso dentro al suo gruppo. */
+	private static int startTop;
+	/** Appena staccato: prima di unirsi di nuovo deve allontanarsi. */
+	private static boolean armed;
+	/** Di quanto il riquadro staccato è ancora indietro rispetto al mouse. */
+	private static float lagX;
+	private static float lagY;
+	/** A quanti pixel dell'interfaccia un bordo si attacca a un altro. */
+	private static final float ALIGN = 4;
+	private static final int GUIDE = 0xE055DDFF;
+	/** Linee dell'allineamento mentre si trascina: posizione, inizio e fine; null = nessuna. */
+	private static float[] guideX;
+	private static float[] guideY;
+	private static MergeAnim merge;
+	/** Fino a quando i riquadri scorrono verso il loro posto. */
+	private static long settle;
+	private static long last;
+	/** Parte di scatto della rotella non ancora usata (touchpad). */
+	private static double wheel;
+	/** Ultimo riquadro ingrandito con la rotella: vale finché il mouse non si muove, anche se non è più sotto. */
+	private static Panel wheeled;
+	private static double wheelX;
+	private static double wheelY;
+	private static long wheelTime;
+
+	private Dock() {
+	}
+
+	// ----------------------------------------------------------------- schermo
+
+	static Screen screen() {
+		return Minecraft.getInstance().gui.screen();
+	}
+
+	/** Schermate in cui i riquadri si possono usare con il mouse. */
+	static boolean onScreen(Screen s) {
+		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen
+				|| s != null && s.getClass().getName().startsWith("mezz.jei.");
+	}
+
+	private static double mouseX() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc.mouseHandler.getScaledXPos(mc.getWindow());
+	}
+
+	private static double mouseY() {
+		Minecraft mc = Minecraft.getInstance();
+		return mc.mouseHandler.getScaledYPos(mc.getWindow());
+	}
+
+	private static int screenW() {
+		return Minecraft.getInstance().getWindow().getGuiScaledWidth();
+	}
+
+	private static int screenH() {
+		Window window = Minecraft.getInstance().getWindow();
+		return window.getGuiScaledHeight();
+	}
+
+	// ------------------------------------------------------------------ gruppi
+
+	private static Panel panel(String id) {
+		for (Panel p : Panel.ALL) {
+			if (p.id.equals(id)) {
+				return p;
+			}
+		}
+		return null;
+	}
+
+	/** Il gruppo salvato di un riquadro, nascosti compresi; da solo se non è unito. */
+	private static List<Panel> stack(Panel panel) {
+		for (List<String> ids : Config.get().groups) {
+			if (ids.contains(panel.id)) {
+				return ids.stream().map(Dock::panel).toList();
+			}
+		}
+		return List.of(panel);
+	}
+
+	private static void save(List<Panel> stack) {
+		List<List<String>> groups = Config.get().groups;
+		groups.removeIf(ids -> stack.stream().anyMatch(p -> ids.contains(p.id)));
+		if (stack.size() > 1) {
+			groups.add(new ArrayList<>(stack.stream().map(p -> p.id).toList()));
+		}
+	}
+
+	private static void place(List<Panel> stack, float x, float y) {
+		for (Panel p : stack) {
+			p.spot().x = Math.clamp(x / screenW(), 0f, 1f);
+			p.spot().y = Math.clamp(y / screenH(), 0f, 1f);
+		}
+	}
+
+	/** Dimensione di un riquadro e di quelli uniti a lui. */
+	static void resize(Panel panel, int size) {
+		stack(panel).forEach(p -> p.spot().size = size);
+	}
+
+	/** Toglie un riquadro dal suo gruppo. */
+	static void leave(Panel panel) {
+		List<Panel> rest = new ArrayList<>(stack(panel));
+		if (rest.size() > 1) {
+			rest.remove(panel);
+			Config.get().groups.removeIf(ids -> ids.contains(panel.id));
+			save(rest);
+		}
+	}
+
+	/** Separa tutti i gruppi: ogni riquadro resta dov'è. */
+	static void splitAll() {
+		for (Group group : groups) {
+			int i = 0;
+			for (Panel p : group.panels) {
+				if (group.panels.size() > 1) {
+					place(List.of(p), group.x, group.y + group.top(p) * group.s + 3 * i++);
+				}
+			}
+		}
+		Config.get().groups.clear();
+		merge = null;
+	}
+
+	static int height(List<Panel> panels) {
+		int sum = 0;
+		for (Panel p : panels) {
+			sum += p.h;
+		}
+		return sum;
+	}
+
+	private static int width(List<Panel> panels) {
+		int max = 0;
+		for (Panel p : panels) {
+			max = Math.max(max, p.w);
+		}
+		return max;
+	}
+
+	private static void layout() {
+		Screen s = screen();
+		boolean settings = s instanceof SettingsScreen;
+		// nelle altre schede delle impostazioni si vede solo il loro riquadro
+		boolean single = settings && SettingsScreen.tab() != SettingsScreen.PANELS;
+		Font font = Minecraft.getInstance().font;
+		List<Group> list = new ArrayList<>();
+		List<Panel> seen = new ArrayList<>();
+		for (Panel first : Panel.ALL) {
+			if (seen.contains(first) || single && first.tab != SettingsScreen.tab()) {
+				continue;
+			}
+			List<Panel> stack = stack(first);
+			List<Panel> visible = new ArrayList<>();
+			for (Panel p : single ? List.of(first) : stack) {
+				seen.add(p);
+				p.room = Integer.MAX_VALUE;
+				p.grouped = false;
+				if (p.spot().show && p.measure(font, settings)) {
+					visible.add(p);
+				}
+			}
+			if (visible.isEmpty()) {
+				continue;
+			}
+			Group group = new Group(visible, stack);
+			for (Panel p : visible) {
+				if (visible.size() > 1 || merge != null && merge.has(p) && (merge.in || merge.p > 0)) {
+					p.grouped = true;
+					p.measure(font, settings);
+				}
+			}
+			group.s = visible.getFirst().spot().size / 100f;
+			int room = screenH() - 4;
+			group.h = height(visible);
+			if (group.h * group.s > room && visible.contains(Panel.PIN)) {
+				// le righe del pin che non entrano si scorrono con la rotella
+				Panel.PIN.room = (int) (room / group.s) - (group.h - Panel.PIN.h);
+				Panel.PIN.measure(font, settings);
+				group.h = height(visible);
+			}
+			group.s = Math.min(group.s, room / (float) group.h);
+			group.w = width(visible);
+			group.x = Math.clamp(visible.getFirst().spot().x * screenW(), 0, Math.max(0, screenW() - group.w * group.s));
+			group.y = Math.clamp(visible.getFirst().spot().y * screenH(), 0, Math.max(0, screenH() - group.h * group.s));
+			list.add(group);
+		}
+		groups = list;
+	}
+
+	private static Group group(Panel panel) {
+		for (Group group : groups) {
+			if (group.panels.contains(panel)) {
+				return group;
+			}
+		}
+		return null;
+	}
+
+	private static Group under(double mx, double my) {
+		Screen s = screen();
+		if (!onScreen(s) || s instanceof SettingsScreen settings && settings.covers(mx, my)) {
+			return null;
+		}
+		for (int i = groups.size() - 1; i >= 0; i--) {
+			if (groups.get(i).covers(mx, my)) {
+				return groups.get(i);
+			}
+		}
+		return null;
+	}
+
+	/** Il mouse è su un riquadro: il menu sotto non lo vede. */
+	public static boolean hovered() {
+		return drag != Drag.NONE || under(mouseX(), mouseY()) != null;
+	}
+
+	/** Sposta in su o in giù y finché un avviso di w × h non copre più un riquadro visibile. */
+	static int free(int x, int y, int w, int h, boolean down) {
+		for (int tries = 0; tries < groups.size(); tries++) {
+			for (Group p : groups) {
+				if (x < p.x + p.w * p.s && x + w > p.x && y < p.y + p.h * p.s && y + h > p.y) {
+					y = (int) (down ? p.y + p.h * p.s + 4 : p.y - h - 4);
+				}
+			}
+		}
+		return y;
+	}
+
+	// ----------------------------------------------------------------- disegno
+
+	static void draw(GuiGraphicsExtractor g, boolean mouse) {
+		long now = System.nanoTime();
+		float ms = Math.min(100, (now - last) / 1e6f);
+		last = now;
+		if (!mouse) {
+			drag = Drag.NONE;
+			merge = null;
+		}
+		layout();
+		if (drag != Drag.NONE && group(held) == null) {
+			drag = Drag.NONE;
+			merge = null;
+		}
+		if (drag != Drag.NONE) {
+			guideX = null;
+			guideY = null;
+			follow();
+			layout();
+		}
+		if (merge != null) {
+			advance(ms);
+		}
+		float keep = (float) Math.exp(-ms / 70);
+		lagX = Math.abs(lagX) < 0.5f ? 0 : lagX * keep;
+		lagY = Math.abs(lagY) < 0.5f ? 0 : lagY * keep;
+		Group top = held == null || drag == Drag.NONE ? null : group(held);
+		for (Group group : groups) {
+			settle(group, 1 - keep);
+			if (group != top && (merge == null || group.panels.stream().noneMatch(merge::has))) {
+				draw(g, group, mouse);
+			}
+		}
+		if (merge != null) {
+			merge.draw(g, mouse);
+		} else if (top != null) {
+			draw(g, top, mouse);
+		}
+		guides(g);
+	}
+
+	private static void advance(float ms) {
+		if (!merge.released) {
+			Group t = group(merge.target.getFirst());
+			Group d = group(held);
+			if (drag != Drag.MOVE || t == null || d == null || !t.panels.equals(merge.target) || !d.panels.equals(merge.moving)) {
+				merge = null;
+				return;
+			}
+			merge.t = new MergeAnim.Geo(t.x, t.y, t.s, t.w, t.h);
+			merge.d = new MergeAnim.Geo(d.x + lagX, d.y + lagY, d.s, d.w, d.h);
+			merge.m = merged(t, d, merge.index);
+		}
+		merge.advance(ms);
+		if (merge.released && merge.p >= 1 && merge.glow() <= 0 || !merge.in && merge.p <= 0 && merge.pre <= 0) {
+			merge = null;
+			settle = 0;
+		}
+	}
+
+	private static MergeAnim.Geo merged(Group t, Group d, int index) {
+		int w = Math.max(t.w, d.w);
+		int h = t.h + d.h;
+		float s = Math.min(t.s, (screenH() - 4) / (float) h);
+		float y = index == 0 ? t.y - d.h * s : t.y;
+		return new MergeAnim.Geo(Math.clamp(t.x, 0, Math.max(0, screenW() - w * s)), Math.clamp(y, 0, Math.max(0, screenH() - h * s)), s, w, h);
+	}
+
+	/** I riquadri scorrono verso il loro posto nel gruppo. */
+	private static void settle(Group group, float step) {
+		boolean smooth = drag == Drag.ITEM || System.currentTimeMillis() < settle;
+		int top = 0;
+		for (Panel p : group.panels) {
+			boolean lifted = drag == Drag.ITEM && p == held;
+			float s = smooth ? step : 1;
+			if (!lifted) {
+				p.off = near(p.off, top, s);
+				p.ox = near(p.ox, 0, s);
+			}
+			p.lift = lifted ? near(p.lift, 1, step) : near(p.lift, 0, s) < 0.04f ? 0 : near(p.lift, 0, s);
+			p.vw = near(p.vw, group.w, s);
+			p.vh = near(p.vh, group.h, s);
+			top += p.h;
+		}
+	}
+
+	private static float near(float now, float to, float step) {
+		float next = now + (to - now) * step;
+		return Math.abs(to - next) < 0.02f || step >= 1 ? to : next;
+	}
+
+	private static void draw(GuiGraphicsExtractor g, Group group, boolean mouse) {
+		boolean dragged = drag == Drag.MOVE && group.panels.contains(held);
+		Panel first = group.panels.getFirst();
+		int w = Math.round(first.vw);
+		int h = Math.round(first.vh);
+		boolean over = mouse && (drag == Drag.NONE || drag == Drag.PRESSED) && under(mouseX(), mouseY()) == group;
+		boolean corner = over && group.corner(mouseX(), mouseY());
+		g.nextStratum();
+		g.pose().pushMatrix();
+		g.pose().translate(group.x + (dragged ? lagX : 0), group.y + (dragged ? lagY : 0));
+		g.pose().scale(group.s, group.s);
+		boolean many = group.panels.size() > 1;
+		Panel lifted = null;
+		for (Panel p : group.panels) {
+			lifted = p.lift > 0 ? p : lifted;
+		}
+		int line = frame(g, w, h, mouse, lifted == null ? 0 : 0.25f * lifted.lift, 0);
+		for (Panel p : group.panels) {
+			p.over = over && !corner && inside(group, p);
+			p.my = (mouseY() - group.y) / group.s - group.top(p);
+			p.mx = (mouseX() - group.x) / group.s;
+			if (p.lift <= 0) {
+				g.pose().pushMatrix();
+				g.pose().translate(p.ox, p.off);
+				section(g, p, w, many ? 1 : 0, p.off > 0.5f, line);
+				g.pose().popMatrix();
+			}
+		}
+		if (lifted != null) {
+			int slot = group.top(lifted);
+			dashed(g, 0, slot, w, lifted.h, Math.round(200 * lifted.lift) << 24 | LIGHT);
+			g.nextStratum();
+			g.pose().pushMatrix();
+			g.pose().translate(lifted.ox, lifted.off);
+			int bright = frame(g, w, lifted.h, mouse, 0.9f * lifted.lift, lifted.lift);
+			section(g, lifted, w, 1, false, bright);
+			g.pose().popMatrix();
+		}
+		if (over || drag == Drag.SIZE && group.panels.contains(held)) {
+			g.nextStratum();
+			corner(g, w, h, corner || drag == Drag.SIZE);
+		}
+		g.pose().popMatrix();
+	}
+
+	private static boolean inside(Group group, Panel p) {
+		double my = (mouseY() - group.y) / group.s;
+		int top = group.top(p);
+		return my >= top && my < top + p.h;
+	}
+
+	/** Un riquadro dentro a un gruppo, da (0, 0) e largo w. */
+	private static void section(GuiGraphicsExtractor g, Panel p, int w, float band, boolean separator, int line) {
+		if (band > 0.02f) {
+			g.fill(1, 1, w - 1, 21, Math.round(95 * band) << 24 | 0x5C5C68);
+		}
+		if (separator) {
+			g.fill(0, 0, w, 1, line);
+		}
+		int own = p.w;
+		p.w = w;
+		p.content(g, Minecraft.getInstance().font, line);
+		p.w = own;
+	}
+
+	/** Più riquadri uno sotto l'altro, senza la cornice; band = quanto si vede la fascia dei titoli. */
+	static void content(GuiGraphicsExtractor g, List<Panel> panels, int w, float band, int line) {
+		int top = 0;
+		for (Panel p : panels) {
+			g.pose().pushMatrix();
+			g.pose().translate(0, top);
+			section(g, p, w, band, top > 0, line);
+			g.pose().popMatrix();
+			top += p.h;
+		}
+	}
+
+	/** Colore del bordo e delle linee; glow = quanto è acceso. */
+	static int line(float glow) {
+		Config config = Config.get();
+		int base = config.border ? config.borderRgb() : 0x5C5C68;
+		int color = 0xFF;
+		for (int shift = 16; shift >= 0; shift -= 8) {
+			int a = base >> shift & 0xFF;
+			int b = LIGHT >> shift & 0xFF;
+			color = color << 8 | Math.round(a + (b - a) * Math.clamp(glow, 0f, 1f));
+		}
+		return color;
+	}
+
+	/** Colore dello sfondo; solid = 1 per un riquadro sollevato, che copre quelli sotto. */
+	static int background(float solid) {
+		float alpha = Config.get().background / 100f;
+		return Math.round((alpha + (Math.max(alpha, 0.94f) - alpha) * Math.clamp(solid, 0f, 1f)) * 255) << 24 | 0x0E0E12;
+	}
+
+	static void back(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, boolean mouse, int color) {
+		int blur = Config.get().blur;
+		if (blur > 0) {
+			PanelBlur.draw(g, blur, x0, y0, x1, y1);
+			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen)) {
+				// i menu scuriscono il mondo: lo stesso per la parte sfocata
+				g.fillGradient(x0, y0, x1, y1, 0xC0101010, 0xD0101010);
+			}
+		}
+		g.fill(x0, y0, x1, y1, color);
+	}
+
+	/** Sfocatura, sfondo e bordo, uguali per tutti i riquadri. @return colore delle linee */
+	static int frame(GuiGraphicsExtractor g, int w, int h, boolean mouse, float glow, float solid) {
+		back(g, 0, 0, w, h, mouse, background(solid));
+		int line = line(glow);
+		if (Config.get().border || glow > 0.1f) {
+			g.outline(0, 0, w, h, line);
+		}
+		return line;
+	}
+
+	/** Posto vuoto in cui entra un riquadro. */
+	static void dashed(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+		int x0 = x + 4;
+		int y0 = y + 3;
+		int x1 = x + w - 4;
+		int y1 = y + h - 3;
+		if (y1 - y0 < 3) {
+			return;
+		}
+		for (int i = x0; i < x1; i += 5) {
+			g.fill(i, y0, Math.min(x1, i + 3), y0 + 1, color);
+			g.fill(i, y1 - 1, Math.min(x1, i + 3), y1, color);
+		}
+		for (int i = y0 + 1; i < y1 - 1; i += 5) {
+			g.fill(x0, i, x0 + 1, Math.min(y1 - 1, i + 3), color);
+			g.fill(x1 - 1, i, x1, Math.min(y1 - 1, i + 3), color);
+		}
+	}
+
+	/** Angolo per ridimensionare. */
+	private static void corner(GuiGraphicsExtractor g, int w, int h, boolean active) {
+		int color = active ? Panel.WHITE : ARROW;
+		for (int k = 0; k < 3; k++) {
+			g.fill(w - 3 - k * 2, h - 3, w - 2 - k * 2, h - 2, color);
+			if (k > 0) {
+				g.fill(w - 3, h - 3 - k * 2, w - 2, h - 2 - k * 2, color);
+			}
+		}
+		g.fill(w - 5, h - 5, w - 4, h - 4, color);
+	}
+
+	// ------------------------------------------------------------------- mouse
+
+	/** @return true se il clic era su un riquadro: il menu sotto non lo riceve */
+	public static boolean button(int button, boolean pressed) {
+		if (!pressed) {
+			if (drag == Drag.NONE) {
+				return false;
+			}
+			if (button == 0) {
+				release();
+			}
+			return true;
+		}
+		// con un oggetto sul cursore il clic resta del menu
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null && !mc.player.containerMenu.getCarried().isEmpty()) {
+			return false;
+		}
+		if (drag != Drag.NONE) {
+			return true;
+		}
+		Group group = under(mouseX(), mouseY());
+		if (group == null) {
+			return false;
+		}
+		Panel p = group.panels.getFirst();
+		for (Panel q : group.panels) {
+			p = inside(group, q) ? q : p;
+		}
+		p.my = (mouseY() - group.y) / group.s - group.top(p);
+		p.mx = (mouseX() - group.x) / group.s;
+		if (button != 0) {
+			p.clicked(button);
+			return true;
+		}
+		merge = null;
+		held = p;
+		pressX = mouseX();
+		pressY = mouseY();
+		startX = group.x;
+		startY = group.y;
+		startTop = group.top(p);
+		startSize = p.spot().size;
+		armed = true;
+		lagX = 0;
+		lagY = 0;
+		drag = group.corner(pressX, pressY) ? Drag.SIZE : Drag.PRESSED;
+		return true;
+	}
+
+	public static boolean scroll(double amount) {
+		if (drag != Drag.NONE) {
+			return true;
+		}
+		Group group = under(mouseX(), mouseY());
+		if (group == null && wheeled != null && onScreen(screen()) && mouseX() == wheelX && mouseY() == wheelY
+				&& System.currentTimeMillis() - wheelTime < 1500) {
+			group = group(wheeled);
+		}
+		if (group == null) {
+			return false;
+		}
+		for (Panel p : group.panels) {
+			// sul titolo cambia sempre la dimensione, anche se le righe si possono scorrere
+			if (inside(group, p) && (mouseY() - group.y) / group.s - group.top(p) >= TITLE && p.scrolled(amount)) {
+				return true;
+			}
+		}
+		if (wheel * amount < 0) {
+			wheel = 0;
+		}
+		wheel += amount;
+		int steps = (int) wheel;
+		wheel -= steps;
+		if (steps != 0) {
+			wheeled = group.panels.getFirst();
+			wheelX = mouseX();
+			wheelY = mouseY();
+			wheelTime = System.currentTimeMillis();
+			zoom(group, steps);
+		}
+		return true;
+	}
+
+	/** Ingrandisce o rimpicciolisce un gruppo del 5% a scatto; il punto sotto al mouse resta fermo, e chi tocca un bordo dello schermo ci resta. */
+	private static void zoom(Group group, int steps) {
+		int now = group.panels.getFirst().spot().size;
+		int seen = Math.round(group.s * 100);
+		if (seen < now) {
+			// più alto dello schermo: si vede già alla dimensione massima che ci sta
+			if (steps > 0) {
+				return;
+			}
+			now = Math.max(50, seen / 5 * 5 + 5);
+		}
+		int size = Math.clamp(now + steps * 5, 50, 200);
+		if (size == group.panels.getFirst().spot().size) {
+			return;
+		}
+		float k = size / 100f / group.s;
+		resize(group.panels.getFirst(), size);
+		place(group.stack, zoomed(group.x, group.w * group.s, screenW(), mouseX(), k), zoomed(group.y, group.h * group.s, screenH(), mouseY(), k));
+		layout();
+		// il posto vero, dentro allo schermo
+		Group after = group(group.panels.getFirst());
+		if (after != null) {
+			place(after.stack, after.x, after.y);
+		}
+		Config.save();
+	}
+
+	private static float zoomed(float at, float size, int screen, double mouse, float k) {
+		if (at <= 1) {
+			return at;
+		}
+		if (at + size >= screen - 1) {
+			return at + size - size * k;
+		}
+		return (float) (mouse - (mouse - at) * k);
+	}
+
+	private static void release() {
+		Drag was = drag;
+		drag = Drag.NONE;
+		if (was == Drag.PRESSED) {
+			held.clicked(0);
+			return;
+		}
+		if (was == Drag.ITEM) {
+			settle = System.currentTimeMillis() + 700;
+		}
+		if (merge != null) {
+			if (merge.in) {
+				commit();
+			} else {
+				merge = null;
+			}
+		}
+		Config.save();
+	}
+
+	/** I riquadri uniti diventano un gruppo; l'animazione finisce da sola. */
+	private static void commit() {
+		List<Panel> stack = new ArrayList<>(stack(merge.target.getFirst()));
+		List<Panel> moving = stack(held);
+		int at = merge.index < merge.target.size() ? stack.indexOf(merge.target.get(merge.index)) : stack.size();
+		int size = merge.target.getFirst().spot().size;
+		stack.addAll(at, moving);
+		save(stack);
+		stack.forEach(p -> p.spot().size = size);
+		place(stack, merge.m.x(), merge.m.y());
+		merge.pre = 1;
+		merge.released = true;
+		lagX = 0;
+		lagY = 0;
+	}
+
+	private static void follow() {
+		float dx = (float) (mouseX() - pressX);
+		float dy = (float) (mouseY() - pressY);
+		Group group = group(held);
+		if (drag == Drag.PRESSED && Math.hypot(dx, dy) > 3) {
+			boolean title = group.panels.indexOf(held) > 0 && (pressY - group.y) / group.s - startTop < TITLE;
+			drag = title && Config.get().mergePanels ? Drag.ITEM : Drag.MOVE;
+		}
+		switch (drag) {
+			case MOVE -> move(group, startX + dx, startY + dy);
+			case ITEM -> item(group, dx, dy);
+			case SIZE -> {
+				double wanted = Math.max((pressX - startX + dx) / (pressX - startX), (pressY - startY + dy) / (pressY - startY));
+				resize(held, Math.clamp(Math.round(startSize * wanted / 5) * 5, 50, 200));
+			}
+			default -> {
+			}
+		}
+	}
+
+	private static void move(Group d, float x, float y) {
+		x = Math.clamp(x, 0, Math.max(0, screenW() - d.w * d.s));
+		y = Math.clamp(y, 0, Math.max(0, screenH() - d.h * d.s));
+		if (Config.get().alignPanels) {
+			float free = y;
+			y = align(d, y, x, false);
+			x = align(d, x, free, true);
+		}
+		place(d.stack, x, y);
+		if (!Config.get().mergePanels || screen() instanceof SettingsScreen && SettingsScreen.tab() != SettingsScreen.PANELS) {
+			return;
+		}
+		Group best = null;
+		int index = 0;
+		float distance = Float.MAX_VALUE;
+		for (Group t : groups) {
+			if (t == d) {
+				continue;
+			}
+			float side = Math.min(Math.abs(x - t.x), Math.min(Math.abs(x + d.w * d.s - t.x - t.w * t.s), Math.abs(x + d.w * d.s / 2 - t.x - t.w * t.s / 2)));
+			for (int i = 0; i <= t.panels.size(); i++) {
+				float edge = t.y + height(t.panels.subList(0, i)) * t.s;
+				float gap = Math.abs((i == 0 ? y + d.h * d.s : y) - edge);
+				float now = (float) Math.hypot(Math.max(0, side - 20), gap);
+				if (merge != null && merge.in && merge.target.equals(t.panels) && merge.index == i) {
+					// già unito: si stacca solo tirando di più
+					now = Math.max(0, now - (AWAY - SNAP));
+				}
+				if (now < distance) {
+					best = t;
+					index = i;
+					distance = now;
+				}
+			}
+		}
+		if (!armed) {
+			armed = distance > AWAY;
+		}
+		if (best == null || !armed || distance > NEAR) {
+			if (merge != null) {
+				merge.in = false;
+				merge.pre = 0;
+			}
+			return;
+		}
+		if (merge == null || !merge.target.equals(best.panels) || merge.index != index) {
+			// prima finisce di staccarsi dal posto di prima
+			if (merge != null && merge.p > 0) {
+				merge.in = false;
+				return;
+			}
+			merge = new MergeAnim(best.panels, d.panels, index);
+		}
+		merge.in = distance < SNAP;
+		merge.pre = Math.clamp(1 - (distance - SNAP) / (NEAR - SNAP), 0f, 1f);
+	}
+
+	/** Il bordo più vicino degli altri riquadri o dello schermo, se è abbastanza vicino. */
+	private static float align(Group d, float at, float other, boolean horizontal) {
+		float size = (horizontal ? d.w : d.h) * d.s;
+		float across = (horizontal ? d.h : d.w) * d.s;
+		float screen = horizontal ? screenW() : screenH();
+		float best = ALIGN;
+		float out = at;
+		float[] guide = null;
+		float[][] mine = {{at, 0}, {at + size, size}};
+		for (float[] m : mine) {
+			float edge = m[1] == 0 ? 0 : screen;
+			if (Math.abs(m[0] - edge) < best) {
+				best = Math.abs(m[0] - edge);
+				out = edge - m[1];
+				guide = null;
+			}
+		}
+		if (Math.abs(at + size / 2 - screen / 2) < best) {
+			best = Math.abs(at + size / 2 - screen / 2);
+			out = screen / 2 - size / 2;
+			guide = new float[] {screen / 2, 0, horizontal ? screenH() : screenW()};
+		}
+		for (Group t : groups) {
+			if (t == d) {
+				continue;
+			}
+			float from = horizontal ? t.x : t.y;
+			float length = (horizontal ? t.w : t.h) * t.s;
+			float start = horizontal ? t.y : t.x;
+			float end = start + (horizontal ? t.h : t.w) * t.s;
+			for (float line : new float[] {from, from + length}) {
+				for (float[] m : mine) {
+					if (Math.abs(m[0] - line) < best) {
+						best = Math.abs(m[0] - line);
+						out = line - m[1];
+						guide = new float[] {line, Math.min(start, other), Math.max(end, other + across)};
+					}
+				}
+			}
+		}
+		if (horizontal) {
+			guideX = guide;
+		} else {
+			guideY = guide;
+		}
+		return out;
+	}
+
+	private static void guides(GuiGraphicsExtractor g) {
+		// uniti o quasi: si vede già l'animazione
+		if (drag != Drag.MOVE || merge != null && merge.in) {
+			return;
+		}
+		g.nextStratum();
+		if (guideX != null) {
+			int at = Math.min(Math.round(guideX[0]), screenW() - 1);
+			g.fill(at, (int) guideX[1] - 6, at + 1, (int) guideX[2] + 6, GUIDE);
+		}
+		if (guideY != null) {
+			int at = Math.min(Math.round(guideY[0]), screenH() - 1);
+			g.fill((int) guideY[1] - 6, at, (int) guideY[2] + 6, at + 1, GUIDE);
+		}
+	}
+
+	/** Un titolo che non è il primo: in su e in giù cambia posto, di lato si stacca. */
+	private static void item(Group group, float dx, float dy) {
+		float top = startTop + dy / group.s;
+		if (Math.abs(dx) > PULL || top + held.h < -6 || top > group.h + 6) {
+			detach(group, dx, dy);
+			return;
+		}
+		held.off = top;
+		held.ox = dx / 2 / group.s;
+		List<Panel> rest = new ArrayList<>(group.panels);
+		rest.remove(held);
+		int at = 0;
+		int y = 0;
+		for (Panel p : rest) {
+			if (top + 11 > y + p.h / 2f) {
+				at++;
+			}
+			y += p.h;
+		}
+		if (at != group.panels.indexOf(held)) {
+			List<Panel> stack = new ArrayList<>(group.stack);
+			stack.remove(held);
+			stack.add(at < rest.size() ? stack.indexOf(rest.get(at)) : stack.size(), held);
+			save(stack);
+		}
+	}
+
+	private static void detach(Group group, float dx, float dy) {
+		float seenX = group.x + held.ox * group.s;
+		float seenY = group.y + held.off * group.s;
+		place(group.stack, group.x, group.y);
+		leave(held);
+		held.grouped = false;
+		held.measure(Minecraft.getInstance().font, screen() instanceof SettingsScreen);
+		// il mouse resta sul titolo anche se da solo è più stretto
+		startX = (float) pressX - Math.min((float) pressX - startX, (held.w - 12) * group.s);
+		startY += startTop * group.s;
+		lagX = seenX - startX - dx;
+		lagY = seenY - startY - dy;
+		held.off = 0;
+		held.ox = 0;
+		held.vh = held.h;
+		armed = false;
+		drag = Drag.MOVE;
+		settle = System.currentTimeMillis() + 700;
+		place(List.of(held), startX + dx, startY + dy);
+	}
+
+	// ----------------------------------------------------------------- esempio
+
+	/** Riquadro finto per l'esempio nelle impostazioni. */
+	private static final class Sample extends Panel {
+		private final String title;
+		private final ItemStack icon;
+		private final Consumer<Drawer> row;
+
+		private record Drawer(GuiGraphicsExtractor g, Font font, int right) {
+		}
+
+		Sample(String title, ItemStack icon, int height, Consumer<Drawer> row) {
+			super("", -1);
+			this.title = title;
+			this.icon = icon;
+			this.row = row;
+			w = 132;
+			h = height;
+		}
+
+		@Override
+		protected Config.Spot spot() {
+			return new Config.Spot();
+		}
+
+		@Override
+		protected boolean measure(Font font, boolean settings) {
+			return true;
+		}
+
+		@Override
+		protected void content(GuiGraphicsExtractor g, Font font, int line) {
+			g.item(icon, 4, 3);
+			g.text(font, title, TEXT, 7, WHITE, true);
+			g.fill(4, 21, w - 4, 22, line);
+			row.accept(new Drawer(g, font, w - 5));
+		}
+
+		@Override
+		protected void reset() {
+		}
+	}
+
+	private static List<Panel> samples;
+	private static MergeAnim sample;
+	private static long sampleStart;
+	private static int sampleStyle;
+
+	/** L'animazione scelta, in un riquadro di w × h, che ricomincia da sola. */
+	static void example(GuiGraphicsExtractor g, int x, int y, int w, int h, float ms) {
+		if (samples == null) {
+			samples = List.of(new Sample("Commissions", PinData.model(Items.PAPER, "menu_commissions"), 45, d -> {
+				d.g.text(d.font, "Mine any node", 6, 26, Panel.WHITE, true);
+				d.g.text(d.font, "3/8", d.right - d.font.width("3/8"), 26, Panel.YELLOW, true);
+				d.g.fill(6, 37, d.right, 40, 0xFF2E2E35);
+				d.g.fill(6, 37, 6 + (d.right - 6) * 3 / 8, 40, Panel.GREEN);
+			}), new Sample("Timers", PinData.model(Items.RAW_GOLD, "weather_rich_veins"), 38, d -> {
+				d.g.text(d.font, "Rich Veins", 6, 26, Panel.WHITE, true);
+				d.g.text(d.font, "3:12", d.right - d.font.width("3:12"), 26, Panel.YELLOW, true);
+			}));
+		}
+		long now = System.currentTimeMillis();
+		if (sample == null || sampleStyle != Config.get().mergeAnimation || now - sampleStart > 3600) {
+			sample = new MergeAnim(samples.subList(0, 1), samples.subList(1, 2), 1);
+			sampleStyle = Config.get().mergeAnimation;
+			sampleStart = now;
+		}
+		float s = 0.7f;
+		Panel a = samples.get(0);
+		Panel b = samples.get(1);
+		float tx = x + 6;
+		float ty = y + 5;
+		float time = Math.clamp((now - sampleStart - 350) / 900f, 0f, 1f);
+		time = time * time * (3 - 2 * time);
+		float dx = (x + w - b.w * s - 4 - tx - 3) * (1 - time) + 3;
+		float dy = a.h * s + 7 + (h - 5 - b.h * s - a.h * s - 7) * (1 - time);
+		sample.t = new MergeAnim.Geo(tx, ty, s, a.w, a.h);
+		sample.d = new MergeAnim.Geo(tx + dx, ty + dy, s, b.w, b.h);
+		sample.m = new MergeAnim.Geo(tx, ty, s, a.w, a.h + b.h);
+		sample.pre = Math.clamp((time - 0.45f) / 0.5f, 0f, 1f);
+		sample.in = time >= 1;
+		sample.advance(ms);
+		g.enableScissor(x, y, x + w, y + h);
+		sample.draw(g, true);
+		g.disableScissor();
+	}
+}

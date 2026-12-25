@@ -1,0 +1,285 @@
+package caveqol.client;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.UUID;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.LightCoordsUtil;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+
+import org.joml.Matrix4f;
+
+/**
+ * Effetti di uccisione (cosmetics.sk). Il server manda "kill <uuid> <drop>
+ * <effetto>" e poi toglie il mob: qui se ne tiene una copia ferma e la si disegna
+ * nel mondo fino alla fine. Misure in pixel del modello, come in MobSpawn e in
+ * tools/dust_cosmetics_preview.py.
+ */
+final class MobKill {
+	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite");
+	private static final int POP = 0;
+	private static final int ASCEND = 1;
+	private static final int FIREWORKS = 2;
+	private static final int SMITE = 3;
+	/** Durata in secondi: i suoni di cosmetics.sk seguono questi tempi. */
+	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f};
+	private static final int[] PARTY = {0xFF505A, 0xFFC83C, 0x50D278, 0x50A0FF, 0xDC6EFF};
+	private static final int MAX = 24;
+	private static final List<MobKill> ACTIVE = new ArrayList<>();
+
+	private final int kind;
+	private final MobModels.Pose pose;
+	private final Vec3 at;
+	private final float yaw;
+	private final float size;
+	private final int light;
+	private final int seed;
+	private final long start = System.nanoTime();
+	/** Altezza del modello in pixel. */
+	private final float tall;
+
+	private MobKill(int kind, MobModels.Pose pose, LivingEntity e) {
+		this.kind = kind;
+		this.pose = pose;
+		this.at = e.position();
+		this.yaw = e.yBodyRot;
+		this.size = e.getScale();
+		this.light = LightCoordsUtil.getLightCoords(e.level(), BlockPos.containing(e.position().add(0, 0.5, 0)));
+		this.seed = e.getUUID().hashCode();
+		this.tall = pose.look.top() * 16 / pose.look.scale();
+	}
+
+	static void register() {
+		LevelRenderEvents.COLLECT_SUBMITS.register(MobKill::draw);
+	}
+
+	static void reset() {
+		ACTIVE.clear();
+	}
+
+	static void handle(String line) {
+		String[] p = line.trim().split(" ");
+		Minecraft mc = Minecraft.getInstance();
+		if (p.length < 3 || !NAMES.contains(p[2]) || mc.level == null) {
+			return;
+		}
+		try {
+			MobModels.Look look = MobModels.look(p[1]);
+			if (look.parts() == null || !(mc.level.getEntity(UUID.fromString(p[0])) instanceof LivingEntity e)) {
+				return;
+			}
+			MobModels.Pose pose = new MobModels.Pose();
+			pose.look = look;
+			pose.walk = e.walkAnimation.position();
+			pose.speed = Math.min(1, e.walkAnimation.speed());
+			pose.age = e.tickCount;
+			pose.progress = 1;
+			pose.kill = new MobKill(NAMES.indexOf(p[2]), pose, e);
+			if (ACTIVE.size() >= MAX) {
+				ACTIVE.removeFirst();
+			}
+			ACTIVE.add(pose.kill);
+		} catch (IllegalArgumentException e) {
+			CaveQol.LOGGER.warn("Riga kill non valida: {}", line);
+		}
+	}
+
+	private static void draw(LevelRenderContext context) {
+		if (ACTIVE.isEmpty()) {
+			return;
+		}
+		ACTIVE.removeIf(k -> k.time() >= 1);
+		Vec3 eye = context.levelState().cameraRenderState.pos;
+		for (MobKill k : ACTIVE) {
+			PoseStack stack = context.poseStack();
+			stack.pushPose();
+			stack.translate(k.at.x - eye.x, k.at.y - eye.y, k.at.z - eye.z);
+			stack.scale(k.size, k.size, k.size);
+			// 180 gradi del corpo, più i 180 dei nostri modelli (MobModels.submit)
+			stack.mulPose(Axis.YP.rotationDegrees(-k.yaw));
+			float s = k.pose.look.scale() / 16;
+			stack.scale(s, s, s);
+			k.submit(stack, context.submitNodeCollector());
+			stack.popPose();
+		}
+	}
+
+	private float time() {
+		return (System.nanoTime() - start) / 1e9f / SECONDS[kind];
+	}
+
+	// ------------------------------------------------------------------- corpo
+
+	private void submit(PoseStack stack, SubmitNodeCollector out) {
+		float p = Math.min(1, time());
+		pose.progress = p;
+		boolean body = switch (kind) {
+			case POP -> p < 0.5f;
+			case FIREWORKS -> p < 0.38f;
+			default -> true;
+		};
+		if (body) {
+			int tint = -1;
+			int glow = light;
+			float white = 0;
+			if (kind == ASCEND) {
+				float g = Math.min(1, p / 0.3f);
+				float fade = 1 - Math.clamp((p - 0.45f) / 0.5f, 0f, 1f);
+				white = 0.55f * g;
+				tint = (int) (255 * (1 - 0.35f * g) * fade) << 24 | MobSpawn.mix(0xFFFFFF, 0xA0DCFF, g);
+				glow = MobModels.FULL_LIGHT;
+			} else if (kind == SMITE && p > 0.1f) {
+				if (p < 0.2f) {
+					white = p < 0.15f ? 1 : 0.6f;
+					glow = MobModels.FULL_LIGHT;
+				} else {
+					tint = 0xFF000000 | 0x3C3840;
+				}
+			}
+			if (tint >>> 24 > 4) {
+				out.submitModel(pose.look.mesh(), pose, stack, kind == ASCEND ? RenderTypes.entityTranslucent(pose.look.texture()) : RenderTypes.entityCutout(pose.look.texture()),
+						glow, OverlayTexture.pack(OverlayTexture.u(white), 10), tint, null, 0, null);
+			}
+		}
+		List<MobSpawn.Bit> bits = new ArrayList<>();
+		effects(bits, p);
+		if (!bits.isEmpty()) {
+			out.submitCustomGeometry(stack, RenderTypes.entityCutout(MobSpawn.WHITE), (at, buffer) -> bits.forEach(b -> MobSpawn.cube(at, buffer, b, light)));
+		}
+		if (kind == SMITE && p > 0.1f && p < 0.3f) {
+			out.submitCustomGeometry(stack, RenderTypes.lightning(), (at, buffer) -> bolt(at, buffer, p));
+		}
+	}
+
+	/** Come si muove tutto il corpo in questo istante. */
+	void move(Matrix4f m) {
+		float p = pose.progress;
+		if (kind == POP) {
+			float u = p / 0.5f;
+			float k = 1 + 0.5f * MobSpawn.ease(u) + (u > 0.6f ? 0.05f * MobSpawn.sin(p * 70) : 0);
+			m.translate(0, tall / 2, 0).scale(k, 1 + (k - 1) * 0.7f, k).translate(0, -tall / 2, 0);
+		} else if (kind == ASCEND) {
+			m.translate(2.5f * MobSpawn.sin(p * 11), 26 * MobSpawn.ease(Math.max(0, p - 0.15f)), 0).scale(1 - 0.15f * p);
+		} else if (kind == FIREWORKS) {
+			float u = Math.min(1, p / 0.38f);
+			m.translate(0, 38 * u * u, 0).rotateY((float) Math.toRadians(500 * u * u)).scale(1 - 0.75f * u);
+		}
+	}
+
+	/** Smite: sopra questa altezza il mob è già cenere, con il bordo acceso. */
+	float cut() {
+		return kind == SMITE && pose.progress > 0.45f ? (tall + 8) * (1 - (pose.progress - 0.45f) / 0.5f) : Float.MAX_VALUE;
+	}
+
+	int hot(int k) {
+		return k == 0 ? 0xFFFFB43C : 0xFFE6641E;
+	}
+
+	// ------------------------------------------------------------------ effetti
+
+	private void effects(List<MobSpawn.Bit> bits, float p) {
+		Random r = new Random(seed);
+		if (kind == POP) {
+			float u = (p - 0.5f) / 0.5f;
+			for (int k = 0; k < 90 && u > 0; k++) {
+				double a = r.nextFloat() * Math.PI * 2;
+				float side = 4 + 34 * (0.3f + 0.7f * r.nextFloat()) * MobSpawn.ease(u);
+				float y = tall * r.nextFloat() + 34 * r.nextFloat() * u - 40 * u * u;
+				float s = 2.6f * (0.6f + 0.6f * r.nextFloat()) * Math.min(1, (1 - u) * 3);
+				if (y > 0 && s > 0.15f) {
+					// coriandoli: quadratini sottili che girano
+					bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * side, y, MobSpawn.sin(a) * side, s, s * 0.25f, PARTY[k % 5], true, u * 700 + k * 40, k * 57, 0));
+				}
+			}
+		} else if (kind == ASCEND) {
+			float h = MobSpawn.sin(Math.min(1, p * 1.05f) * Math.PI);
+			for (int k = 0; k < 20; k++) {
+				double a = k * 0.314;
+				float d = 10 + MobSpawn.sin(p * 9 + k);
+				bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * d, 0, MobSpawn.sin(a) * d, 1.2f, (4 + k * 7 % 5) * h + 0.2f, k % 3 == 0 ? 0xF0FCFF : 0xAAE6FF, true, 0, 0, 0));
+			}
+			for (int k = 0; k < 22; k++) {
+				float t = p * 1.6f - r.nextFloat() * 0.8f;
+				double a = r.nextFloat() * Math.PI * 2;
+				float d = 4 + 8 * r.nextFloat();
+				if (t > 0 && t < 0.8f) {
+					MobSpawn.bit(bits, MobSpawn.cos(a + t) * d, 4 + t * 60, MobSpawn.sin(a + t) * d, 1.5f * (1 - t / 0.8f), 0xD2F5FF, true);
+				}
+			}
+		} else if (kind == FIREWORKS) {
+			float u = Math.min(1, p / 0.38f);
+			for (int k = 0; k < 14 && p < 0.44f; k++) {
+				float y = 38 * u * u - k * 2.2f;
+				if (y > 0) {
+					MobSpawn.bit(bits, MobSpawn.sin(k * 5 + p * 60), y, MobSpawn.cos(k * 3 + p * 50), 2.4f - k * 0.13f, k % 2 == 0 ? PARTY[0] : PARTY[1], true);
+				}
+			}
+			float[][] shells = {{0, 0, 46, 0.38f}, {3, -15, 34, 0.5f}, {2, 15, 38, 0.56f}};
+			for (float[] c : shells) {
+				float v = (p - c[3]) / 0.44f;
+				for (int k = 0; k < 70 && v > 0 && v < 1; k++) {
+					double f = Math.acos(1 - 2 * (k + 0.5) / 70);
+					double a = k * 2.4;
+					float d = 20 * MobSpawn.ease(v) * (k % 3 == 0 ? 0.6f : 1);
+					MobSpawn.bit(bits, c[1] + (float) (Math.sin(f) * Math.cos(a)) * d, c[2] + (float) Math.cos(f) * d - 9 * v * v, (float) (Math.sin(f) * Math.sin(a)) * d,
+							2 * (1 - v) + 0.2f, k % 3 == 0 ? 0xFFFFFF : PARTY[(int) c[0]], true);
+				}
+			}
+		} else {
+			float u = (p - 0.1f) / 0.35f;
+			for (int k = 0; k < 26 && u > 0 && u < 1; k++) {
+				double a = r.nextFloat() * Math.PI * 2;
+				float d = 4 + 34 * (0.4f + 0.6f * r.nextFloat()) * u;
+				float y = 26 * r.nextFloat() * u - 34 * u * u + 3;
+				if (y > 0) {
+					MobSpawn.bit(bits, MobSpawn.cos(a) * d, y, MobSpawn.sin(a) * d, 1.7f * (1 - u) + 0.2f, k % 3 == 0 ? 0xFFFFFF : 0x96C8FF, true);
+				}
+			}
+			float ash = (p - 0.45f) / 0.5f;
+			for (int k = 0; k < 46; k++) {
+				float v = ash * 1.5f - k / 46f * 0.9f;
+				if (v > 0 && v < 0.6f) {
+					double a = k * 2.4;
+					float d = 5 + 4 * MobSpawn.sin(k * 5.1) + 14 * v;
+					MobSpawn.bit(bits, MobSpawn.cos(a) * d + 8 * v, tall * (1 - k / 46f) + 14 * v, MobSpawn.sin(a) * d, 2 * (1 - v / 0.6f), k % 5 == 0 ? 0xFF8C32 : k % 2 == 0 ? 0x4A464E : 0x2C2A30, k % 5 == 0);
+				}
+			}
+			for (int k = 0; k < 14 && ash > 0; k++) {
+				// un mucchietto di cenere, che poi sparisce
+				float s = Math.min(1, ash * 2) * Math.min(1, (1 - ash) * 5);
+				double a = k * 2.4;
+				float d = 1.9f * (float) Math.sqrt(k);
+				bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * d, 0, MobSpawn.sin(a) * d, 3 * s, (2.6f - d * 0.3f) * s, k % 2 == 0 ? 0x3A363E : 0x2A282E, false, 0, k * 30, 0));
+			}
+		}
+	}
+
+	private void bolt(PoseStack.Pose at, com.mojang.blaze3d.vertex.VertexConsumer out, float p) {
+		if ((int) (p * 60) % 3 == 1) {
+			return;
+		}
+		Random r = new Random((long) (p * 18) + seed);
+		float x = 0;
+		float z = 0;
+		for (int j = 0; j < 10; j++) {
+			float nx = x + (r.nextFloat() - 0.5f) * 14;
+			float nz = z + (r.nextFloat() - 0.5f) * 14;
+			MobSpawn.column(at, out, x, j * 14, z, nx, nz, (j + 1) * 14, 3, 0x78AAFF, 110, 110);
+			MobSpawn.column(at, out, x, j * 14, z, nx, nz, (j + 1) * 14, 1.2f, 0xF5FAFF, 255, 255);
+			x = nx;
+			z = nz;
+		}
+	}
+}

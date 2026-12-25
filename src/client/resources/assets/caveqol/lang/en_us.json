@@ -1,0 +1,13 @@
+{
+	"key.category.caveqol.main": "Cave QoL",
+	"key.caveqol.open_guild_tree": "Open Guild Tree",
+	"key.caveqol.open_hotc": "Open Heart of the Cave",
+	"key.caveqol.open_library": "Open Enchant Library",
+	"key.caveqol.open_settings": "Open Settings",
+	"key.caveqol.toggle_commissions": "Show/Hide Commissions",
+	"key.caveqol.toggle_guild": "Show/Hide Guild Quests",
+	"key.caveqol.toggle_panel": "Show/Hide Pinned Recipe",
+	"key.caveqol.toggle_sack": "Show/Hide Guild Sack",
+	"key.caveqol.toggle_session": "Show/Hide Session",
+	"key.caveqol.toggle_timers": "Show/Hide Timers"
+}

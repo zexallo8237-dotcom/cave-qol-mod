@@ -1,0 +1,117 @@
+package caveqol.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.brigadier.Command;
+
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class CaveQol implements ClientModInitializer {
+	public static final String MOD_ID = "caveqol";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	/** Comandi che ha solo il nostro server: le funzioni valgono solo lì. */
+	private static final String[] SERVER_COMMANDS = {"skriptjei", "miningindex"};
+
+	private static boolean openSettings;
+
+	@Override
+	public void onInitializeClient() {
+		Config.load();
+		PinPanel.register();
+		MobKill.register();
+		Updater.start();
+		// /caveqol menus: accende e spegne i clic fermi nei menu
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
+				ClientCommands.literal(MOD_ID).executes(context -> {
+					// la chat si chiude dopo il comando: il menu si apre al tick dopo
+					openSettings = true;
+					return Command.SINGLE_SUCCESS;
+				}).then(ClientCommands.literal("update").executes(context -> {
+					Updater.update();
+					return Command.SINGLE_SUCCESS;
+				})).then(ClientCommands.literal("menus").executes(context -> {
+					Config config = Config.get();
+					config.stillMenuIcons = !config.stillMenuIcons;
+					Config.save();
+					context.getSource().sendFeedback(Component.literal(
+							"§aCave QoL: §7menu icons stay still: " + (config.stillMenuIcons ? "§a§lON" : "§c§lOFF")));
+					return Command.SINGLE_SUCCESS;
+				}))));
+		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
+		KeyMapping settings = key("open_settings", InputConstants.KEY_O, category);
+		KeyMapping toggle = key("toggle_panel", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping commissions = key("toggle_commissions", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping guild = key("toggle_guild", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping sack = key("toggle_sack", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping timers = key("toggle_timers", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping session = key("toggle_session", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping hotc = key("open_hotc", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping guildTree = key("open_guild_tree", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping library = key("open_library", InputConstants.UNKNOWN.getValue(), category);
+		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			Updater.tick(mc);
+			while (settings.consumeClick()) {
+				openSettings = true;
+			}
+			toggle(toggle, Config.get().pin);
+			toggle(commissions, Config.get().commissions);
+			toggle(guild, Config.get().guildQuests);
+			toggle(sack, Config.get().guildSack);
+			toggle(timers, Config.get().timers);
+			toggle(session, Config.get().session);
+			command(hotc, "hotc");
+			command(guildTree, "guild tree");
+			command(library, "library");
+			if (openSettings) {
+				openSettings = false;
+				mc.gui.setScreen(new SettingsScreen(null));
+			}
+		});
+	}
+
+	/** Tasto nei comandi di Minecraft, categoria Cave QoL. */
+	private static KeyMapping key(String name, int code, KeyMapping.Category category) {
+		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.caveqol." + name, code, category));
+	}
+
+	private static void toggle(KeyMapping key, Config.Spot spot) {
+		while (key.consumeClick()) {
+			spot.show = !spot.show;
+			Config.save();
+		}
+	}
+
+	private static void command(KeyMapping key, String command) {
+		while (key.consumeClick()) {
+			if (onCaveServer()) {
+				Minecraft.getInstance().getConnection().sendCommand(command);
+			}
+		}
+	}
+
+	public static boolean onCaveServer() {
+		ClientPacketListener connection = Minecraft.getInstance().getConnection();
+		if (connection == null || Minecraft.getInstance().hasSingleplayerServer()) {
+			return false;
+		}
+		for (String command : SERVER_COMMANDS) {
+			if (connection.getCommands().getRoot().getChild(command) != null) {
+				return true;
+			}
+		}
+		return false;
+	}
+}

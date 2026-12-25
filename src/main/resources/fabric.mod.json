@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "caveqol",
+	"version": "${version}",
+	"name": "Cave QoL",
+	"description": "Small quality of life features for the CAVE 8237 server.",
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"caveqol.client.CaveQol"
+		],
+		"jei_mod_plugin": [
+			"caveqol.client.JeiLink"
+		],
+		"modmenu": [
+			"caveqol.client.ModMenuIntegration"
+		]
+	},
+	"mixins": [
+		{
+			"config": "caveqol.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

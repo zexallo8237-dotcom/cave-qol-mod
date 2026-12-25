@@ -1,0 +1,19 @@
+{
+	"required": true,
+	"package": "caveqol.client.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"AbstractContainerScreenMixin",
+		"EntityRendererMixin",
+		"GameRendererAccessor",
+		"GuiRendererMixin",
+		"LivingEntityRendererMixin",
+		"LocalPlayerMixin",
+		"MouseHandlerMixin",
+		"MultiPlayerGameModeMixin",
+		"ScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

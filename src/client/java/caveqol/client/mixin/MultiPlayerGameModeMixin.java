@@ -1,0 +1,26 @@
+package caveqol.client.mixin;
+
+import caveqol.client.StillMenuIcons;
+
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+
+@Mixin(MultiPlayerGameMode.class)
+public class MultiPlayerGameModeMixin {
+	/** Salta solo lo spostamento locale: il pacchetto del clic parte comunque. */
+	@WrapOperation(method = "handleContainerInput", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;clicked(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V"))
+	private void caveqol$stillMenuIcons(AbstractContainerMenu menu, int slot, int button, ContainerInput input, Player player, Operation<Void> original) {
+		if (!StillMenuIcons.skipPrediction(menu, slot, input)) {
+			original.call(menu, slot, button, input, player);
+		}
+	}
+}
