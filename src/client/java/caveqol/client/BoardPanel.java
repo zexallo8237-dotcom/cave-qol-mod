@@ -27,7 +27,13 @@ abstract class BoardPanel extends Panel {
 	private final Supplier<Config.Spot> spot;
 
 	private BoardPanel(String id, Supplier<Config.Spot> spot) {
-		super(id, SettingsScreen.BOARD);
+		super(id, switch (id) {
+			case "mining" -> SettingsScreen.MINING;
+			case "pet" -> SettingsScreen.PET;
+			case "party" -> SettingsScreen.PARTY;
+			case "objectives" -> SettingsScreen.OBJECTIVES;
+			default -> SettingsScreen.BOARD;
+		});
 		this.spot = spot;
 	}
 

@@ -538,6 +538,8 @@ public final class Dock {
 	/** Sfocatura, sfondo e bordo, uguali per tutti i riquadri. @return colore delle linee */
 	static int frame(GuiGraphicsExtractor g, int w, int h, boolean mouse, float glow, float solid) {
 		back(g, 0, 0, w, h, mouse, background(solid));
+		// a dimensioni non intere il gioco sbaglia l'ingombro dello sfondo e il bordo destro o in basso finiva sotto
+		g.nextStratum();
 		int line = line(glow);
 		if (Config.get().border || glow > 0.1f) {
 			g.outline(0, 0, w, h, line);
@@ -975,6 +977,33 @@ public final class Dock {
 		@Override
 		protected void reset() {
 		}
+	}
+
+	/** Il riquadro p com'è in gioco, al centro di uno spazio di w × h (impostazioni). @return false se non c'è niente da mostrare */
+	static boolean sample(GuiGraphicsExtractor g, Panel p, int x, int y, int w, int h) {
+		int pw = p.w;
+		int ph = p.h;
+		int room = p.room;
+		boolean grouped = p.grouped;
+		boolean over = p.over;
+		p.room = h;
+		p.grouped = false;
+		p.over = false;
+		boolean any = p.measure(Minecraft.getInstance().font, true);
+		if (any) {
+			float s = Math.min(1, Math.min(w / (float) p.w, h / (float) p.h));
+			g.pose().pushMatrix();
+			g.pose().translate(x + Math.round((w - p.w * s) / 2), y + Math.round((h - p.h * s) / 2));
+			g.pose().scale(s, s);
+			section(g, p, p.w, 0, false, frame(g, p.w, p.h, true, 0, 0));
+			g.pose().popMatrix();
+		}
+		p.w = pw;
+		p.h = ph;
+		p.room = room;
+		p.grouped = grouped;
+		p.over = over;
+		return any;
 	}
 
 	private static List<Panel> samples;
