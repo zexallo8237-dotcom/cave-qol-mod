@@ -78,6 +78,12 @@ public final class PinPanel extends Panel {
 			}
 			g.nextStratum();
 		});
+		// la scoreboard diventa riquadri (BoardPanel)
+		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> (g, delta) -> {
+			if (!BoardPanel.hidesSidebar()) {
+				vanilla.extractRenderState(g, delta);
+			}
+		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (screen instanceof ChatScreen) {
 				// la chat aperta la disegna la sua schermata: i riquadri vanno prima
@@ -85,13 +91,17 @@ public final class PinPanel extends Panel {
 					Dock.draw(g, true);
 					g.nextStratum();
 				});
-			} else if (Dock.onScreen(screen) && !(screen instanceof SettingsScreen)) {
-				ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
-					g.nextStratum();
-					Dock.draw(g, true);
-				});
 			}
+			// negli altri menu li disegna ScreenMixin, sotto alle descrizioni degli oggetti
 		});
+	}
+
+	/** In un menu del gioco o di JEI (ScreenMixin). */
+	public static void drawInMenu(net.minecraft.client.gui.screens.Screen screen, GuiGraphicsExtractor g) {
+		if (Dock.onScreen(screen) && !(screen instanceof ChatScreen) && !(screen instanceof SettingsScreen)) {
+			g.nextStratum();
+			Dock.draw(g, true);
+		}
 	}
 
 	/** Nelle impostazioni, senza un pin, si vede un esempio. */

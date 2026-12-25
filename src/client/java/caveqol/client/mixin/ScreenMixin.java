@@ -1,5 +1,7 @@
 package caveqol.client.mixin;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -26,5 +28,11 @@ public class ScreenMixin {
 		Minecraft mc = Minecraft.getInstance();
 		// l'oggetto sul cursore deve continuare a seguirlo
 		return (mc.player == null || mc.player.containerMenu.getCarried().isEmpty()) && Dock.hovered();
+	}
+
+	/** I riquadri vanno sopra al menu ma sotto alle descrizioni degli oggetti, che il gioco disegna qui in fondo. */
+	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
+	private void caveqol$panels(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+		caveqol.client.PinPanel.drawInMenu((Screen) (Object) this, g);
 	}
 }

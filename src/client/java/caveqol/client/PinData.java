@@ -137,7 +137,7 @@ public final class PinData {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",abil=on";
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",abil=on,board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
 	}
 
 	private static String on(boolean on) {
@@ -186,6 +186,16 @@ public final class PinData {
 			case "gsack" -> Panel.SACK.handle(rest);
 			case "coll" -> Panel.COLLECTIONS.handle(rest);
 			case "goals" -> Panel.GOALS.handle(rest);
+			case "mining" -> Panel.MINING.handle(rest);
+			case "pet" -> Panel.PET.handle(rest);
+			case "party" -> Panel.PARTY.handle(rest);
+			case "obj" -> Panel.OBJECTIVES.handle(rest);
+			case "show" -> {
+				// Pin Pet e Scoreboard Objectives, premuti nei menu del server
+				boolean on = rest.endsWith(" on");
+				(rest.startsWith("pet") ? Config.get().pet : Config.get().objectives).show = on;
+				Config.save();
+			}
 			case "nav" -> Compass.handle(rest);
 			case "timers" -> Panel.TIMERS.handle(rest);
 			case "sess" -> Panel.SESSION.handle(rest);

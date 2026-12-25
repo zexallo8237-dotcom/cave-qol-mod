@@ -39,6 +39,19 @@ public class Config {
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 
+	/** La scoreboard a riquadri (BoardPanel). */
+	public boolean boardPanels = true;
+	public Spot board = boardSpot();
+	public Spot mining = boardSpot();
+	public Spot pet = boardSpot();
+	public Spot party = boardSpot();
+	public Spot objectives = boardSpot();
+	/** I riquadri della scoreboard sono già stati uniti una prima volta. */
+	private boolean boardJoined;
+	/** Il pin era unito alla scoreboard quando è stata spenta: riaccendendola ci torna. */
+	private boolean pinWasJoined;
+	/** Ordine all'inizio, come nella scoreboard: i pin finiscono qui. */
+	private static final List<String> BOARD = List.of("board", "mining", "pet", "party", "pin", "objectives");
 	/** Riquadro del pin (PinPanel). */
 	public Spot pin;
 	public boolean onlyMissing = false;
@@ -133,6 +146,8 @@ public class Config {
 	public int background = 60;
 	public int blur = 40;
 	public boolean border = true;
+	/** Striscia colorata a sinistra, un colore per riquadro (Panel.accent). */
+	public boolean accents = true;
 	/** RRGGBB */
 	public String borderColor = GRAY;
 	public static final String GRAY = "5C5C68";
@@ -153,6 +168,15 @@ public class Config {
 		keepInScoreboard = d.keepInScoreboard;
 	}
 
+	public void resetBoard() {
+		Config d = new Config();
+		boardPanels = d.boardPanels;
+		for (Spot s : List.of(board, mining, pet, party, objectives)) {
+			s.show = true;
+		}
+		attachBoard(false);
+	}
+
 	/** Aspetto e unione di tutti i riquadri; i gruppi restano. */
 	public void resetLook() {
 		Config d = new Config();
@@ -162,6 +186,7 @@ public class Config {
 		background = d.background;
 		blur = d.blur;
 		border = d.border;
+		accents = d.accents;
 		borderColor = d.borderColor;
 	}
 
@@ -237,6 +262,58 @@ public class Config {
 		damageSize = d.damageSize;
 	}
 
+	private static Spot boardSpot() {
+		return new Spot(1f, 0.25f);
+	}
+
+	/**
+	 * Unisce i riquadri della scoreboard a destra. Il pin ci va anche lui, ma se
+	 * all = false resta dov'è quando il giocatore lo ha già unito ad altri.
+	 */
+	public void attachBoard(boolean all) {
+		int size = pin.size;
+		List<String> ids = new ArrayList<>(BOARD);
+		if (!all && groups.stream().anyMatch(g -> g.contains("pin"))) {
+			ids.remove("pin");
+		}
+		for (List<String> g : groups) {
+			g.removeAll(ids);
+		}
+		groups.removeIf(g -> g.size() < 2);
+		mergePanels = true;
+		groups.add(ids);
+		float y = boardSpot().y;
+		for (Spot s : List.of(board, mining, pet, party, objectives, ids.contains("pin") ? pin : board)) {
+			s.x = 1f;
+			s.y = y;
+			s.size = size;
+		}
+	}
+
+	/** Accende o spegne i riquadri della scoreboard; il pin unito a loro non deve coprire la scoreboard vera. */
+	public void showBoard(boolean on) {
+		boardPanels = on;
+		boolean joined = groups.stream().anyMatch(g -> g.contains("pin") && g.contains("board"));
+		if (!on && joined) {
+			Dock.leave(Panel.PIN);
+			Spot left = defaultPin();
+			pin.x = left.x;
+			pin.y = left.y;
+			pinWasJoined = true;
+		} else if (on && pinWasJoined) {
+			pinWasJoined = false;
+			for (List<String> g : groups) {
+				if (g.contains("board") && groups.stream().noneMatch(o -> o.contains("pin"))) {
+					int at = g.indexOf("objectives");
+					g.add(at < 0 ? g.size() : at, "pin");
+					pin.x = board.x;
+					pin.y = board.y;
+					pin.size = board.size;
+				}
+			}
+		}
+	}
+
 	private static Spot defaultPin() {
 		return new Spot(0.01f, 0.3f);
 	}
@@ -306,6 +383,18 @@ public class Config {
 		panelY = null;
 		panelSize = null;
 		pin = fix(pin, null);
+		board = fix(board, d.board);
+		mining = fix(mining, d.mining);
+		pet = fix(pet, d.pet);
+		party = fix(party, d.party);
+		objectives = fix(objectives, d.objectives);
+		if (groups == null) {
+			groups = new ArrayList<>();
+		}
+		if (!boardJoined) {
+			boardJoined = true;
+			attachBoard(false);
+		}
 		mergeAnimation = Math.clamp(mergeAnimation, 0, MergeAnim.NAMES.length - 1);
 		fixGroups();
 		background = Math.clamp(background, 0, 100);

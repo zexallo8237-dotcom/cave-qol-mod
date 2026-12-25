@@ -18,6 +18,11 @@ public abstract class Panel {
 	protected static final int YELLOW = 0xFFFFFF55;
 	protected static final int GREEN = 0xFF55FF55;
 
+	public static final BoardPanel BOARD = BoardPanel.title();
+	public static final BoardPanel MINING = BoardPanel.mining();
+	public static final BoardPanel PET = BoardPanel.pet();
+	public static final BoardPanel PARTY = BoardPanel.party();
+	public static final BoardPanel OBJECTIVES = BoardPanel.objectives();
 	public static final PinPanel PIN = new PinPanel();
 	public static final QuestPanel COMMISSIONS = QuestPanel.commissions();
 	public static final QuestPanel GUILD = QuestPanel.guild();
@@ -27,7 +32,7 @@ public abstract class Panel {
 	public static final GoalsPanel GOALS = new GoalsPanel();
 	public static final SessionPanel SESSION = new SessionPanel();
 	/** Dal più in basso al più in alto. */
-	static final List<Panel> ALL = List.of(PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, SESSION, GOALS);
+	static final List<Panel> ALL = List.of(BOARD, MINING, PET, PARTY, OBJECTIVES, PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, SESSION, GOALS);
 
 	/** Nome in Config.groups. */
 	final String id;
@@ -56,6 +61,25 @@ public abstract class Panel {
 	protected Panel(String id, int tab) {
 		this.id = id;
 		this.tab = tab;
+	}
+
+	/** Colore della striscia a sinistra: quelli delle sezioni della scoreboard; 0 = nessuna. */
+	int accent() {
+		return switch (id) {
+			case "mining" -> 0xFFFFAA00;
+			case "pet" -> 0xFFFF55FF;
+			case "party" -> 0xFF5555FF;
+			case "pin" -> 0xFF55FFFF;
+			case "commissions" -> 0xFF55FF55;
+			case "guild" -> 0xFFAA00AA;
+			case "objectives" -> 0xFFFFFF55;
+			case "sack" -> 0xFFC39BFF;
+			case "collections" -> 0xFF3FE0B8;
+			case "timers" -> 0xFF5C9BFF;
+			case "session" -> 0xFFFF8A70;
+			case "goals" -> 0xFFFF5555;
+			default -> 0;
+		};
 	}
 
 	protected abstract Config.Spot spot();

@@ -66,6 +66,7 @@ public final class Dock {
 	}
 
 	private static List<Group> groups = List.of();
+	private static List<net.minecraft.client.renderer.Rect2i> areas = List.of();
 	private static Drag drag = Drag.NONE;
 	private static Panel held;
 	private static double pressX;
@@ -227,7 +228,7 @@ public final class Dock {
 			}
 			List<Panel> stack = stack(first);
 			List<Panel> visible = new ArrayList<>();
-			for (Panel p : single ? List.of(first) : stack) {
+			for (Panel p : single ? stack.stream().filter(q -> q.tab == first.tab).toList() : stack) {
 				seen.add(p);
 				p.room = Integer.MAX_VALUE;
 				p.grouped = false;
@@ -283,6 +284,15 @@ public final class Dock {
 			}
 		}
 		return null;
+	}
+
+	/** Spazio coperto dai riquadri: JEI sposta i suoi oggetti (JeiLink). */
+	static List<net.minecraft.client.renderer.Rect2i> areas() {
+		// mentre se ne trascina uno la lista di JEI non deve saltare di continuo
+		if (drag == Drag.NONE || areas.isEmpty()) {
+			areas = groups.stream().map(p -> new net.minecraft.client.renderer.Rect2i((int) p.x, (int) p.y, (int) Math.ceil(p.w * p.s) + 1, (int) Math.ceil(p.h * p.s) + 1)).toList();
+		}
+		return areas;
 	}
 
 	/** Il mouse è su un riquadro: il menu sotto non lo vede. */
@@ -452,6 +462,9 @@ public final class Dock {
 		}
 		if (separator) {
 			g.fill(0, 0, w, 1, line);
+		}
+		if (Config.get().accents && p.accent() != 0) {
+			g.fill(0, separator ? 1 : 0, 2, p.h, p.accent());
 		}
 		int own = p.w;
 		p.w = w;

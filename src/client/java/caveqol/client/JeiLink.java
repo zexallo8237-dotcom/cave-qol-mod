@@ -22,6 +22,17 @@ public class JeiLink implements IModPlugin {
 		return Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "plugin");
 	}
 
+	/** Gli oggetti di JEI lasciano libero il posto dei riquadri. */
+	@Override
+	public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {
+		registration.addGlobalGuiHandler(new mezz.jei.api.gui.handlers.IGlobalGuiHandler() {
+			@Override
+			public java.util.Collection<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas() {
+				return Dock.areas();
+			}
+		});
+	}
+
 	@Override
 	public void onRuntimeAvailable(IJeiRuntime jei) {
 		runtime = jei;

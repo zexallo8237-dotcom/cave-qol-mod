@@ -22,7 +22,7 @@ public class SettingsScreen extends Screen {
 	private static final int H = 240;
 	private static final int SIDE = 90;
 	/** Altezza di una scheda. */
-	private static final int TAB = 15;
+	private static final int TAB = 14;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
 	private static final int BACK = 0xFF1A1A1E;
@@ -30,26 +30,27 @@ public class SettingsScreen extends Screen {
 	private static final int EDGE = 0xFF4E4E58;
 	private static final int ON = 0xFF55FF55;
 	private static final int OFF = 0xFF787882;
-	private static final String[] TABS = {"Menus", "Panels", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Collections", "Timers", "Session", "Drop Goals", "Compass", "Rare Drops", "Mobs", "Mob Models"};
+	private static final String[] TABS = {"Menus", "Panels", "Scoreboard", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Collections", "Timers", "Session", "Drop Goals", "Compass", "Rare Drops", "Mobs", "Mob Models"};
 	private static final String CUSTOM = "Custom";
 	private static final String[][] COLORS = {{"Gray", Config.GRAY}, {"White", "F0F0F5"}, {"Gold", "FFAA00"}, {"Aqua", "55DDFF"},
 			{"Green", "55FF55"}, {"Purple", "AA55FF"}, {"Pink", "FF7AC8"}, {CUSTOM, null}};
 	/** Schede (TABS). */
 	static final int PANELS = 1;
-	static final int PIN = 2;
-	static final int COMMISSIONS = 3;
-	static final int GUILD = 4;
-	static final int SACK = 5;
-	static final int COLLECTIONS = 6;
-	static final int TIMERS = 7;
-	static final int SESSION = 8;
-	static final int GOALS = 9;
-	static final int COMPASS = 10;
-	static final int DROPS = 11;
-	static final int MOBS = 12;
-	static final int MODELS = 13;
+	static final int BOARD = 2;
+	static final int PIN = 3;
+	static final int COMMISSIONS = 4;
+	static final int GUILD = 5;
+	static final int SACK = 6;
+	static final int COLLECTIONS = 7;
+	static final int TIMERS = 8;
+	static final int SESSION = 9;
+	static final int GOALS = 10;
+	static final int COMPASS = 11;
+	static final int DROPS = 12;
+	static final int MOBS = 13;
+	static final int MODELS = 14;
 	/** Riga di Border Color nella scheda Panels. */
-	private static final int COLOR_ROW = 6;
+	private static final int COLOR_ROW = 7;
 	private static int tab;
 
 	/** Scheda aperta (TABS). */
@@ -186,6 +187,19 @@ public class SettingsScreen extends Screen {
 			options.add(new Toggle("Spawn Animations", "Each new mob appears in its own way, with more effects if it is rare.", () -> c.mobSpawns, v -> c.mobSpawns = v));
 			options.add(new Toggle("Kill Effects", "Shows the kill effects from /cosmetics on the mob itself. Off: only particles.", () -> c.mobKills, v -> c.mobKills = v));
 			reset(right, null, c::resetModels);
+		} else if (tab == BOARD) {
+			options.add(new Toggle("Scoreboard as Panels", "Turns the scoreboard on the right into panels you can move and join. Off: the normal scoreboard is back.", () -> c.boardPanels, c::showBoard));
+			options.add(new Toggle("Title", "Shows the name of the server.", () -> c.board.show, v -> c.board.show = v));
+			options.add(new Toggle("Mining Level", "Shows your Mining level and how much exp you need for the next one.", () -> c.mining.show, v -> c.mining.show = v));
+			options.add(new Toggle("Pet", "Shows the level and exp of the pet you summoned.", () -> c.pet.show, v -> c.pet.show = v));
+			options.add(new Toggle("Party", "Shows the members of your party and their health.", () -> c.party.show, v -> c.party.show = v));
+			options.add(new Toggle("Objectives", "Shows your next objectives from the Guide.", () -> c.objectives.show, v -> c.objectives.show = v));
+			options.add(size(Panel.BOARD));
+			buttons.add(new Button("Join All", right - 228, () -> {
+				c.attachBoard(true);
+				rebuildWidgets();
+			}));
+			reset(right, null, c::resetBoard);
 		} else if (tab == PIN) {
 			options.add(show("Shows the pinned recipe in its own panel.", c.pin));
 			options.add(new Toggle("Only Missing Items", "Hides the items you already have enough of.", () -> c.onlyMissing, v -> c.onlyMissing = v));
@@ -202,6 +216,7 @@ public class SettingsScreen extends Screen {
 			options.add(new Choice("Merge Animation", "How two panels join.", MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v));
 			options.add(new Toggle("Align Panels", "A panel you drag sticks to the edges of the other panels and of the screen when it is close.", () -> c.alignPanels, v -> c.alignPanels = v));
 			options.add(new Toggle("Border", "Draws a line around the panels.", () -> c.border, v -> c.border = v));
+			options.add(new Toggle("Colored Edge", "Draws a colored line on the left of each panel, with its own color, like in the scoreboard.", () -> c.accents, v -> c.accents = v));
 			options.add(new Slider("Background", "How dark the panels are behind the text.", 0, 100, 5, () -> c.background, v -> c.background = v));
 			options.add(new Slider("Blur", "How blurry the world behind the panels is.", 0, 100, 5, () -> c.blur, v -> c.blur = v));
 			options.add(new Color("Border Color", "Color of the border and of the lines in the panels."));
@@ -318,7 +333,7 @@ public class SettingsScreen extends Screen {
 			if (i == tab) {
 				g.fill(x + 1, ty, x + SIDE, ty + TAB, MID);
 			}
-			g.text(font, TABS[i], x + 10, ty + 4, i == tab || over ? WHITE : SUB, true);
+			g.text(font, TABS[i], x + 10, ty + 3, i == tab || over ? WHITE : SUB, true);
 		}
 		int a = x + SIDE + 10;
 		int right = x + W - 10;
@@ -364,7 +379,7 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		boolean example = tab == PANELS || tab == MOBS;
-		int line = example ? y + 113 : y + 150;
+		int line = tab == PANELS ? y + 127 : example ? y + 113 : y + 150;
 		int help = W - SIDE - 20;
 		g.fill(x + SIDE + 1, line, x + W - 1, line + 1, EDGE);
 		if (example) {
