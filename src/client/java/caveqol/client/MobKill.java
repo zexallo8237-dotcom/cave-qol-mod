@@ -28,13 +28,20 @@ import org.joml.Matrix4f;
  * tools/dust_cosmetics_preview.py.
  */
 final class MobKill {
-	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite");
+	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite", "swallowed", "burn", "fall_apart", "whirlpool", "shatter", "gilded");
 	private static final int POP = 0;
 	private static final int ASCEND = 1;
 	private static final int FIREWORKS = 2;
 	private static final int SMITE = 3;
+	/** Da 4 a 7: le animazioni di nascita (MobSpawn) al contrario. */
+	private static final int SWALLOWED = 4;
+	private static final int SHATTER = 8;
+	private static final int GILDED = 9;
+	private static final String[] REVERSED = {"cobblestone", "coal", "copper_ingot", "lapis_lazuli"};
+	private static final int[] REVERSED_COLOR = {0x707074, 0xFF7A1E, 0xFFE8A0, 0x46A0DC};
+	private static final int ICE = 0x5CE2E8;
 	/** Durata in secondi: i suoni di cosmetics.sk seguono questi tempi. */
-	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f};
+	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f, 1.5f, 1.6f, 1.3f, 1.5f, 1.5f, 1.8f};
 	private static final int[] PARTY = {0xFF505A, 0xFFC83C, 0x50D278, 0x50A0FF, 0xDC6EFF};
 	private static final int MAX = 24;
 	private static final List<MobKill> ACTIVE = new ArrayList<>();
@@ -50,6 +57,9 @@ final class MobKill {
 	/** Altezza del modello in pixel. */
 	private final float tall;
 
+	/** Animazione di nascita riusata, o null. */
+	private final MobSpawn spawn;
+
 	private MobKill(int kind, MobModels.Pose pose, LivingEntity e) {
 		this.kind = kind;
 		this.pose = pose;
@@ -59,6 +69,8 @@ final class MobKill {
 		this.light = LightCoordsUtil.getLightCoords(e.level(), BlockPos.containing(e.position().add(0, 0.5, 0)));
 		this.seed = e.getUUID().hashCode();
 		this.tall = pose.look.top() * 16 / pose.look.scale();
+		this.spawn = kind == SHATTER ? MobSpawn.still("diamond", ICE, seed) : kind == GILDED ? MobSpawn.still("diamond", 0xFAC438, seed)
+				: kind >= SWALLOWED ? MobSpawn.still(REVERSED[kind - SWALLOWED], REVERSED_COLOR[kind - SWALLOWED], seed) : null;
 	}
 
 	static void register() {
@@ -86,11 +98,16 @@ final class MobKill {
 			pose.speed = Math.min(1, e.walkAnimation.speed());
 			pose.age = e.tickCount;
 			pose.progress = 1;
-			pose.kill = new MobKill(NAMES.indexOf(p[2]), pose, e);
+			MobKill kill = new MobKill(NAMES.indexOf(p[2]), pose, e);
+			if (kill.reversed()) {
+				pose.spawn = kill.spawn;
+			} else {
+				pose.kill = kill;
+			}
 			if (ACTIVE.size() >= MAX) {
 				ACTIVE.removeFirst();
 			}
-			ACTIVE.add(pose.kill);
+			ACTIVE.add(kill);
 		} catch (IllegalArgumentException e) {
 			CaveQol.LOGGER.warn("Riga kill non valida: {}", line);
 		}
@@ -125,9 +142,17 @@ final class MobKill {
 	private void submit(PoseStack stack, SubmitNodeCollector out) {
 		float p = Math.min(1, time());
 		pose.progress = p;
+		if (reversed()) {
+			pose.progress = 1 - p;
+			out.submitModel(pose.look.mesh(), pose, stack, RenderTypes.entityCutout(pose.look.texture()), light, OverlayTexture.NO_OVERLAY, -1, null, 0, null);
+			spawn.effects(pose, light, stack, out);
+			return;
+		}
 		boolean body = switch (kind) {
 			case POP -> p < 0.5f;
 			case FIREWORKS -> p < 0.38f;
+			case SHATTER -> p < 0.55f;
+			case GILDED -> p < 0.62f;
 			default -> true;
 		};
 		if (body) {
@@ -148,10 +173,23 @@ final class MobKill {
 					tint = 0xFF000000 | 0x3C3840;
 				}
 			}
+			if (kind == SHATTER) {
+				// si congela
+				float f = Math.min(1, p / 0.4f);
+				tint = 0xFF000000 | MobSpawn.mix(0xFFFFFF, ICE, 0.8f * f);
+				white = 0.3f * f;
+			}
 			if (tint >>> 24 > 4) {
 				out.submitModel(pose.look.mesh(), pose, stack, kind == ASCEND ? RenderTypes.entityTranslucent(pose.look.texture()) : RenderTypes.entityCutout(pose.look.texture()),
 						glow, OverlayTexture.pack(OverlayTexture.u(white), 10), tint, null, 0, null);
 			}
+		}
+		if (kind == SHATTER) {
+			// i cristalli crescono fino a 0.62 di MobSpawn, poi scoppiano
+			pose.progress = p < 0.55f ? p * 0.6199f / 0.55f : 0.62f + (p - 0.55f) / 0.45f * 0.38f;
+			spawn.effects(pose, light, stack, out);
+			pose.progress = p;
+			return;
 		}
 		List<MobSpawn.Bit> bits = new ArrayList<>();
 		effects(bits, p);
@@ -178,6 +216,15 @@ final class MobKill {
 		}
 	}
 
+	private boolean reversed() {
+		return kind >= SWALLOWED && kind < SHATTER;
+	}
+
+	/** Gilded: sotto questa altezza il mob è già d'oro. */
+	float gold() {
+		return kind == GILDED ? (tall + 8) * pose.progress / 0.5f : Float.NaN;
+	}
+
 	/** Smite: sopra questa altezza il mob è già cenere, con il bordo acceso. */
 	float cut() {
 		return kind == SMITE && pose.progress > 0.45f ? (tall + 8) * (1 - (pose.progress - 0.45f) / 0.5f) : Float.MAX_VALUE;
@@ -191,7 +238,11 @@ final class MobKill {
 
 	private void effects(List<MobSpawn.Bit> bits, float p) {
 		Random r = new Random(seed);
-		if (kind == POP) {
+		if (kind == GILDED) {
+			for (int k = 0; k < 4; k++) {
+				spawn.burst(bits, (p - 0.6f) / 0.4f, 14, k + 40, 26, 40, 90, 2.2f, 4 + tall * 0.22f * k, true);
+			}
+		} else if (kind == POP) {
 			float u = (p - 0.5f) / 0.5f;
 			for (int k = 0; k < 90 && u > 0; k++) {
 				double a = r.nextFloat() * Math.PI * 2;

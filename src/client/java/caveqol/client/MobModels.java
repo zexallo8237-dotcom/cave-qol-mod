@@ -279,6 +279,13 @@ public final class MobModels {
 				m.transformPosition(v.set(b[0] + b[3] * k[0], b[1] + b[4] * k[1], b[2] + b[5] * k[2]));
 				q[3 - c] = new float[] {v.x, v.y, v.z, c == 0 || c == 3 ? uv[0] : uv[2], c < 2 ? uv[1] : uv[3]};
 			}
+			float gold = p.kill == null ? Float.NaN : p.kill.gold();
+			if (!Float.isNaN(gold)) {
+				quad(at, out, clip(q, gold - 1.5f, true), light, OverlayTexture.pack(5, 10), 0xFFFFC83C);
+				quad(at, out, clip(clip(q, gold - 1.5f, false), gold, true), FULL_LIGHT, OverlayTexture.pack(12, 10), 0xFFFFFAC8);
+				quad(at, out, clip(q, gold, false), light, overlay, color);
+				return;
+			}
 			if (cut == Float.MAX_VALUE) {
 				quad(at, out, q, light, overlay, color);
 				return;

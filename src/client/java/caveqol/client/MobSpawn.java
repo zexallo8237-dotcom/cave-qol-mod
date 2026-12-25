@@ -59,6 +59,11 @@ final class MobSpawn {
 		this.size = size;
 	}
 
+	/** Per MobKill: la stessa animazione, che là scorre al contrario. */
+	static MobSpawn still(String drop, int color, int seed) {
+		return new MobSpawn(new Style(STYLES.get(drop).kind, color), 0, 1, seed, 1);
+	}
+
 	static void reset() {
 		ACTIVE.clear();
 	}
@@ -206,7 +211,7 @@ final class MobSpawn {
 	}
 
 	/** Schegge che saltano via, p da 0 a 1. */
-	private void burst(List<Bit> out, float p, int count, int salt, float side, float up, float fall, float size, float from, boolean glow) {
+	void burst(List<Bit> out, float p, int count, int salt, float side, float up, float fall, float size, float from, boolean glow) {
 		if (p <= 0 || p >= 1) {
 			return;
 		}
