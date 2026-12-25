@@ -90,6 +90,9 @@ public final class TimersPanel extends Panel {
 	protected boolean measure(Font font, boolean settings) {
 		rows = received.isEmpty() && settings ? List.of(row("#weather", 'a', 192, "&6Rich Veins"), row("#guild", 'w', 2480, "New guild quests"),
 				row("#paper", 'r', 0, "Commission change"), row("#surge", 'w', 24, "Copper Surge")) : received;
+		if (Panel.GUILD.showsTime()) {
+			rows = rows.stream().filter(r -> !r.icon().equals("guild_menu")).toList();
+		}
 		if (rows.isEmpty()) {
 			return false;
 		}

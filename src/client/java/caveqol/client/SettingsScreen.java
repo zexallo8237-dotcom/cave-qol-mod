@@ -130,6 +130,8 @@ public class SettingsScreen extends Screen {
 			options.add(show("Shows the quests of your guild and when they change.", c.guildQuests));
 			options.add(new Toggle("Keep in Scoreboard", "Also keeps the pinned guild quests in the scoreboard.",
 					() -> c.guildInScoreboard, v -> c.guildInScoreboard = v));
+			options.add(new Toggle("Hide Completed", "Hides the quests you have finished. When all are done the panel disappears, and Timers shows when new ones come.",
+					() -> c.guildHideDone, v -> c.guildHideDone = v));
 			options.add(size(Panel.GUILD));
 			reset(right, Panel.GUILD, c::resetGuild);
 		} else if (tab == SACK) {

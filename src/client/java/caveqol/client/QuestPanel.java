@@ -173,17 +173,33 @@ public final class QuestPanel extends Panel {
 		};
 	}
 
+	/** Solo gli incarichi non finiti. */
+	private static List<Row> left(List<Row> rows) {
+		return rows.stream().filter(r -> !r.max()).toList();
+	}
+
+	/** Il riquadro si vede e ha già il suo tempo? Allora i Timers non lo ripetono. */
+	boolean showsTime() {
+		return spot().show && !(Config.get().guildHideDone ? left(received) : received).isEmpty();
+	}
+
 	private String time() {
 		if (!timed) {
 			return "";
 		}
-		return rows == example ? "41:20" : clock(Math.max(0, (end - System.currentTimeMillis() + 999) / 1000));
+		return received.isEmpty() ? "41:20" : clock(Math.max(0, (end - System.currentTimeMillis() + 999) / 1000));
 	}
 
 	@Override
 	protected boolean measure(Font font, boolean settings) {
 		// nelle impostazioni, senza incarichi, si vede un esempio
 		rows = received.isEmpty() && settings ? example : received;
+		if (this == Panel.GUILD && Config.get().guildHideDone) {
+			rows = left(rows);
+			if (rows.isEmpty() && settings) {
+				rows = left(example);
+			}
+		}
 		if (pick != null) {
 			rows = pick.apply(rows);
 		}

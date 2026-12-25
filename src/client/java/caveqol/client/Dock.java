@@ -545,6 +545,18 @@ public final class Dock {
 
 	// ------------------------------------------------------------------- mouse
 
+	/** Con la chat aperta: sotto il mouse c'è un testo da cliccare? La chat sta sopra ai riquadri. */
+	private static boolean chatLink() {
+		Minecraft mc = Minecraft.getInstance();
+		if (!(screen() instanceof ChatScreen)) {
+			return false;
+		}
+		var finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, (int) mouseX(), (int) mouseY());
+		mc.gui.hud.getChat().captureClickableText(finder, screenH(), mc.gui.hud.getGuiTicks(),
+				net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);
+		return finder.result() != null && finder.result().getClickEvent() != null;
+	}
+
 	/** @return true se il clic era su un riquadro: il menu sotto non lo riceve */
 	public static boolean button(int button, boolean pressed) {
 		if (!pressed) {
@@ -565,7 +577,7 @@ public final class Dock {
 			return true;
 		}
 		Group group = under(mouseX(), mouseY());
-		if (group == null) {
+		if (group == null || chatLink()) {
 			return false;
 		}
 		Panel p = group.panels.getFirst();

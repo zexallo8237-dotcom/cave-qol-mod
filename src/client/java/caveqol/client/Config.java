@@ -82,6 +82,8 @@ public class Config {
 	public boolean commissionsInScoreboard = false;
 	public Spot guildQuests = new Spot(1f, 0.66f);
 	public boolean guildInScoreboard = false;
+	/** Quest finite nascoste; finite tutte, sparisce il riquadro e il tempo resta nei Timers. */
+	public boolean guildHideDone = true;
 	/** Guild Sack: righe in QuestPanel.ROWS. */
 	public Spot guildSack = new Spot(0.99f, 0.4f);
 	public int sackRows = 0;
@@ -173,6 +175,7 @@ public class Config {
 		Config d = new Config();
 		guildQuests = d.guildQuests;
 		guildInScoreboard = d.guildInScoreboard;
+		guildHideDone = d.guildHideDone;
 	}
 
 	public void resetSack() {

@@ -10,10 +10,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -63,7 +65,8 @@ public final class PinPanel extends Panel {
 		ClientReceiveMessageEvents.ALLOW_GAME.register(PinData::onGameMessage);
 		// sotto a tutto il resto dell'interfaccia
 		HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "mobs"), MobBars::draw);
-		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "pin"), (g, delta) -> {
+		// sotto la chat: i suoi messaggi si leggono sempre
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "pin"), (g, delta) -> {
 			// con un menu aperto lo disegna lui, sopra il menu
 			if (!Dock.onScreen(Dock.screen())) {
 				Dock.draw(g, false);
@@ -73,9 +76,16 @@ public final class PinPanel extends Panel {
 			if (!(Dock.screen() instanceof AbstractContainerScreen<?>) && !(Dock.screen() instanceof SettingsScreen)) {
 				Compass.draw(g, false);
 			}
+			g.nextStratum();
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-			if (Dock.onScreen(screen) && !(screen instanceof SettingsScreen)) {
+			if (screen instanceof ChatScreen) {
+				// la chat aperta la disegna la sua schermata: i riquadri vanno prima
+				ScreenEvents.beforeExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
+					Dock.draw(g, true);
+					g.nextStratum();
+				});
+			} else if (Dock.onScreen(screen) && !(screen instanceof SettingsScreen)) {
 				ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, delta) -> {
 					g.nextStratum();
 					Dock.draw(g, true);
