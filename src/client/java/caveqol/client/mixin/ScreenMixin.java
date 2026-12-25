@@ -33,6 +33,7 @@ public class ScreenMixin {
 	/** I riquadri vanno sopra al menu ma sotto alle descrizioni degli oggetti, che il gioco disegna qui in fondo. */
 	@Inject(method = "extractRenderStateWithTooltipAndSubtitles", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;extractDeferredElements(IIF)V"))
 	private void caveqol$panels(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+		caveqol.client.Preview.draw((Screen) (Object) this, g);
 		caveqol.client.PinPanel.drawInMenu((Screen) (Object) this, g);
 	}
 }

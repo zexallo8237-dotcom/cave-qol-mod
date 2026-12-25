@@ -15,7 +15,7 @@ import caveqol.client.Dock;
 public class MouseHandlerMixin {
 	@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
 	private void caveqol$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-		if (Dock.button(info.button(), action != 0)) {
+		if (Dock.button(info.button(), action != 0) || caveqol.client.Preview.button(info.button(), action != 0)) {
 			ci.cancel();
 		}
 	}

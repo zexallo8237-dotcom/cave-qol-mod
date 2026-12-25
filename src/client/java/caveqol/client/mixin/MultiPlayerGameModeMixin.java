@@ -21,7 +21,7 @@ public class MultiPlayerGameModeMixin {
 	/** Oggetti bloccati: il clic non parte nemmeno. */
 	@Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
 	private void caveqol$lock(int id, int slot, int button, ContainerInput input, Player player, CallbackInfo ci) {
-		if (ItemLock.stops(player.containerMenu, slot, button, input)) {
+		if (ItemLock.stops(player.containerMenu, slot, button, input) || caveqol.client.Preview.click(player.containerMenu, slot, button, input)) {
 			ci.cancel();
 		}
 	}

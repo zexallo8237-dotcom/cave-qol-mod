@@ -24,6 +24,21 @@ public class AbstractContainerScreenMixin implements ItemLock.Hovered {
 	protected AbstractContainerMenu menu;
 	@Shadow
 	protected Slot hoveredSlot;
+	@Shadow
+	protected int leftPos;
+	@Shadow
+	protected int topPos;
+	@Shadow
+	@Final
+	protected int imageWidth;
+	@Shadow
+	@Final
+	protected int imageHeight;
+
+	@Override
+	public int[] caveqol$box() {
+		return new int[] {leftPos, topPos, imageWidth, imageHeight};
+	}
 
 	@Override
 	public Slot caveqol$hovered() {

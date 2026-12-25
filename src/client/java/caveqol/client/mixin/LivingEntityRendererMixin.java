@@ -34,6 +34,12 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 
 	@Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"), cancellable = true)
 	private void caveqol$submit(S state, PoseStack pose, SubmitNodeCollector out, CameraRenderState camera, CallbackInfo ci) {
+		caveqol.client.Preview preview = state.getData(caveqol.client.Preview.KEY);
+		if (preview != null) {
+			preview.submit(pose, out);
+			ci.cancel();
+			return;
+		}
 		MobModels.Pose mob = state.getData(MobModels.KEY);
 		if (mob == null || state.isInvisible) {
 			return;

@@ -128,12 +128,12 @@ public final class Dock {
 		return groups.stream().noneMatch(p -> x < p.x + p.w * p.s && x + w > p.x && y < p.y + p.h * p.s && y + h > p.y);
 	}
 
-	private static double mouseX() {
+	static double mouseX() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.mouseHandler.getScaledXPos(mc.getWindow());
 	}
 
-	private static double mouseY() {
+	static double mouseY() {
 		Minecraft mc = Minecraft.getInstance();
 		return mc.mouseHandler.getScaledYPos(mc.getWindow());
 	}
@@ -345,7 +345,9 @@ public final class Dock {
 		if (drag == Drag.NONE || areas.isEmpty()) {
 			areas = groups.stream().map(p -> new net.minecraft.client.renderer.Rect2i((int) p.x, (int) p.y, (int) Math.ceil(p.w * p.s) + 1, (int) Math.ceil(p.h * p.s) + 1)).toList();
 		}
-		return areas;
+		List<net.minecraft.client.renderer.Rect2i> all = new java.util.ArrayList<>(areas);
+		all.addAll(Preview.area());
+		return all;
 	}
 
 	/** Il mouse è su un riquadro: il menu sotto non lo vede. */

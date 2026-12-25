@@ -13,7 +13,8 @@
 		"LocalPlayerMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
-		"ScreenMixin"
+		"ScreenMixin",
+		"TooltipPositionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

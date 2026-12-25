@@ -53,7 +53,7 @@ final class MobKill {
 	private final float size;
 	private final int light;
 	private final int seed;
-	private final long start = System.nanoTime();
+	private long start = System.nanoTime();
 	/** Altezza del modello in pixel. */
 	private final float tall;
 
@@ -61,16 +61,48 @@ final class MobKill {
 	private final MobSpawn spawn;
 
 	private MobKill(int kind, MobModels.Pose pose, LivingEntity e) {
+		this(kind, pose, e.position(), e.yBodyRot, e.getScale(), LightCoordsUtil.getLightCoords(e.level(), BlockPos.containing(e.position().add(0, 0.5, 0))), e.getUUID().hashCode());
+	}
+
+	private MobKill(int kind, MobModels.Pose pose, Vec3 at, float yaw, float size, int light, int seed) {
 		this.kind = kind;
 		this.pose = pose;
-		this.at = e.position();
-		this.yaw = e.yBodyRot;
-		this.size = e.getScale();
-		this.light = LightCoordsUtil.getLightCoords(e.level(), BlockPos.containing(e.position().add(0, 0.5, 0)));
-		this.seed = e.getUUID().hashCode();
+		this.at = at;
+		this.yaw = yaw;
+		this.size = size;
+		this.light = light;
+		this.seed = seed;
 		this.tall = pose.look.top() * 16 / pose.look.scale();
 		this.spawn = kind == SHATTER ? MobSpawn.still("diamond", ICE, seed) : kind == GILDED ? MobSpawn.still("diamond", 0xFAC438, seed)
 				: kind >= SWALLOWED ? MobSpawn.still(REVERSED[kind - SWALLOWED], REVERSED_COLOR[kind - SWALLOWED], seed) : null;
+	}
+
+	/** Per il riquadro di anteprima (Preview): sta fermo un attimo, poi parte. Null se non c'è. */
+	static MobKill preview(String effect, String drop) {
+		MobModels.Look look = MobModels.look(drop);
+		if (look.parts() == null || !NAMES.contains(effect)) {
+			return null;
+		}
+		MobModels.Pose pose = new MobModels.Pose();
+		pose.look = look;
+		pose.progress = 1;
+		MobKill kill = new MobKill(NAMES.indexOf(effect), pose, Vec3.ZERO, 0, 1, MobModels.FULL_LIGHT, new Random().nextInt());
+		kill.start += 700_000_000L;
+		if (kill.reversed()) {
+			pose.spawn = kill.spawn;
+		} else {
+			pose.kill = kill;
+		}
+		return kill;
+	}
+
+	/** Finita da mezzo secondo. */
+	boolean over() {
+		return (time() - 1) * SECONDS[kind] > 0.5f;
+	}
+
+	float scale() {
+		return pose.look.scale();
 	}
 
 	static void register() {
@@ -139,8 +171,11 @@ final class MobKill {
 
 	// ------------------------------------------------------------------- corpo
 
-	private void submit(PoseStack stack, SubmitNodeCollector out) {
-		float p = Math.min(1, time());
+	void submit(PoseStack stack, SubmitNodeCollector out) {
+		float p = Math.clamp(time(), 0f, 1f);
+		if (p >= 1) {
+			return;
+		}
 		pose.progress = p;
 		if (reversed()) {
 			pose.progress = 1 - p;

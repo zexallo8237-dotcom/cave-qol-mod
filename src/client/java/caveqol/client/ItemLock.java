@@ -58,6 +58,9 @@ public final class ItemLock {
 	/** Casella sotto il mouse (AbstractContainerScreenMixin). */
 	public interface Hovered {
 		Slot caveqol$hovered();
+
+		/** Il menu: x, y, larghezza, altezza. */
+		int[] caveqol$box();
 	}
 
 	private static boolean active() {
