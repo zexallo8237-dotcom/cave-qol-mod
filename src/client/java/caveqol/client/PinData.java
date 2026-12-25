@@ -137,7 +137,7 @@ public final class PinData {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",abil=on";
 	}
 
 	private static String on(boolean on) {

@@ -186,7 +186,7 @@ public class TreeScreen extends Screen {
 
 	private TreeData.Node nodeAt(double mx, double my) {
 		for (TreeData.Node n : nodes()) {
-			if (in(mx, my, nodeX(n.col) - 18, nodeY(n.row) - 18, 36, 47)) {
+			if (in(mx, my, nodeX(n.col) - 18, nodeY(n.row) - 18, 36, 36)) {
 				return n;
 			}
 		}
@@ -295,11 +295,25 @@ public class TreeScreen extends Screen {
 			if (n.can && !n.maxed()) {
 				arrow(g, cx + 13, cy - 18);
 			}
-			String name = shortName(n);
-			int nw = font.width(name);
-			g.fill(cx - nw / 2 - 2, cy + 18, cx - nw / 2 + nw + 2, cy + 28, TREE_BACK);
-			g.text(font, name, cx - nw / 2, cy + 19, have ? WHITE : DIM, true);
 		}
+		// nome solo sotto al nodo scelto e a quello sotto il mouse: i collegamenti restano interi
+		g.nextStratum();
+		if (selected != null && open(selected) && selected != hover) {
+			label(g, selected, SUB);
+		}
+		if (hover != null) {
+			label(g, hover, WHITE);
+		}
+	}
+
+	private void label(GuiGraphicsExtractor g, TreeData.Node n, int edge) {
+		String name = shortName(n);
+		int nw = font.width(name);
+		int left = nodeX(n.col) - nw / 2;
+		int top = nodeY(n.row) + 21;
+		g.fill(left - 4, top, left + nw + 3, top + 12, 0xFF1A1A1E);
+		g.outline(left - 4, top, nw + 7, 12, edge);
+		g.text(font, name, left, top + 2, WHITE, true);
 	}
 
 	/** Sotto ai nodi della Library basta "Fortune" al posto di "Empowered Fortune". */

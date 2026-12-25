@@ -5,6 +5,8 @@ import java.util.List;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -127,7 +129,7 @@ public final class TimersPanel extends Panel {
 				if (hover >= 0 && r == rows.get(hover)) {
 					g.fill(xx, top + 1, xx + cell, h - 1, 0x28FFFFFF);
 				}
-				g.item(stack(r.icon()), xx + cell / 2 - 8, top + 3);
+				rowIcon(g, r.icon(), xx + cell / 2 - 8, top + 3);
 				String time = r.time();
 				g.text(font, time, xx + (cell - font.width(time)) / 2, top + 21, r.color(), true);
 				xx += cell;
@@ -140,7 +142,7 @@ public final class TimersPanel extends Panel {
 			if (hover >= 0 && r == rows.get(hover)) {
 				g.fill(1, yy - 1, w - 1, yy + ROW - 1, 0x28FFFFFF);
 			}
-			g.item(stack(r.icon()), 4, yy);
+			rowIcon(g, r.icon(), 4, yy);
 			g.text(font, r.name(), TEXT, yy + 4, WHITE, true);
 			String time = r.time();
 			g.text(font, time, w - 5 - font.width(time), yy + 4, r.color(), true);
@@ -160,6 +162,16 @@ public final class TimersPanel extends Panel {
 		return i >= 0 && i < rows.size() ? i : -1;
 	}
 
+	/** Le abilità del piccone usano il disegno dell'albero senza la cornice, che qui uscirebbe dalla riga. */
+	private void rowIcon(GuiGraphicsExtractor g, String icon, int x, int y) {
+		if (icon.equals("t_throw") || icon.equals("t_rush") || icon.equals("t_hunt")) {
+			g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/hotc/icon_ab_" + icon.substring(2) + ".png"),
+					x + 3, y + 3, 0, 0, 10, 10, 16, 16);
+		} else {
+			g.item(stack(icon), x, y);
+		}
+	}
+
 	@Override
 	protected void clicked(int button) {
 		int i = hovered();
@@ -172,6 +184,7 @@ public final class TimersPanel extends Panel {
 			case "guild_menu", "#guild" -> menu("Guild Quests", "guild quests");
 			case "comm_menu", "#paper" -> menu("Commissions", "commissions");
 			case "t_surge", "t_sonic", "#surge" -> menu("Pets", "pets");
+			case "t_throw", "t_rush", "t_hunt" -> menu("Pickaxe Ability", "ability");
 			case "t_seismic" -> menu("Armor Wardrobe", "wardrobe");
 			default -> {
 				if (icon.startsWith("weather_") || icon.equals("#weather")) {
