@@ -38,6 +38,8 @@ public class Config {
 	public boolean fullLibrary = true;
 	/** E per l'enchanting table. */
 	public boolean fullEnchants = true;
+	/** Animazione dell'estrazione degli aspetti: RollScreen.STYLES. */
+	public int roll = 0;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 
@@ -428,6 +430,7 @@ public class Config {
 			boardJoined = true;
 			attachBoard(false);
 		}
+		roll = Math.clamp(roll, 0, RollScreen.STYLES.length - 1);
 		hideInMenus = Math.clamp(hideInMenus, 0, Dock.HIDE.length - 1);
 		mergeAnimation = Math.clamp(mergeAnimation, 0, MergeAnim.NAMES.length - 1);
 		fixGroups();

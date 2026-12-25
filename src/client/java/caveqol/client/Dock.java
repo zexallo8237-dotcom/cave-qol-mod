@@ -308,6 +308,9 @@ public final class Dock {
 			return false;
 		}
 		boolean right = group.x + group.w * group.s / 2 > screenW() / 2f;
+		if (Preview.hides(group.x, group.x + group.w * group.s, screenW() / 2f)) {
+			return true;
+		}
 		return switch (Config.get().hideInMenus) {
 			case 0 -> right;
 			case 1 -> !right;

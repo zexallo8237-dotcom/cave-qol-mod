@@ -236,6 +236,7 @@ public class SettingsScreen extends Screen {
 					() -> c.fullLibrary, v -> c.fullLibrary = v));
 			options.add(new Toggle("Custom Enchanting", "Shows all your gear and its enchants on one screen when you use the enchanting table. Turn it off to go back to the normal server menu.",
 					() -> c.fullEnchants, v -> c.fullEnchants = v));
+			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
 			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
 					() -> c.menuSearch, v -> c.menuSearch = v));
 			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
@@ -415,7 +416,7 @@ public class SettingsScreen extends Screen {
 
 	/** Distanza tra le opzioni: più stretta dove sono tante. */
 	private static int step() {
-		return tab == PANELS ? 12 : tab == MOBS ? 13 : 17;
+		return tab == PANELS ? 12 : tab == MOBS ? 13 : tab == 0 ? 15 : 17;
 	}
 
 	private int optionY(int i) {

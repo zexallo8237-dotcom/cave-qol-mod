@@ -43,8 +43,8 @@ import org.joml.Vector3f;
 /**
  * Riquadro di anteprima accanto al menu: tasto destro su un'icona che ha
  * "preview" nel custom data (cosmetics.sk, pet_skins.sk): "kill <effetto> <drop>",
- * "trail <scia>" o "pet <oggetto> <aspetto>". Con il riquadro aperto basta passare
- * il mouse sulle altre icone. Il disegno 3D passa da uno zombie finto: il gioco sa
+ * "trail <scia>" o "pet <oggetto> <aspetto>". Resta quella cliccata
+ * finché non se ne clicca un'altra. Il disegno 3D passa da uno zombie finto: il gioco sa
  * mettere un'entità nell'interfaccia, e LivingEntityRendererMixin al posto suo
  * disegna la scena.
  */
@@ -56,6 +56,10 @@ public final class Preview {
 	/** Verso in cui cammina il giocatore, in gradi, e passo in blocchi al secondo. */
 	private static final float YAW = 115;
 	private static final float PACE = 2.6f;
+
+	/** Inquadratura scelta dall'utente (C): tre quarti davanti, un po' dall'alto. */
+	private static final float FROM_ABOVE = 24;
+	private static final float TURN = -30;
 
 	private static Preview open;
 	private static LivingEntity dummy;
@@ -95,7 +99,7 @@ public final class Preview {
 		if (what.isEmpty()) {
 			return false;
 		}
-		// già aperta (basta passarci sopra con il mouse): ricomincia
+		// quella già aperta ricomincia da capo
 		open = new Preview(what, title(stack));
 		return true;
 	}
@@ -120,6 +124,11 @@ public final class Preview {
 	/** Fin dove possono arrivare le descrizioni: al bordo del riquadro, se il mouse è alla sua sinistra. */
 	public static int edge(int width) {
 		return open == null || w == 0 || Dock.mouseX() >= x ? width : x - 2;
+	}
+
+	/** Un gruppo di riquadri a destra, o sotto l'anteprima, sparisce finché è aperta. */
+	static boolean hides(float left, float right, float middle) {
+		return open != null && w > 0 && (left + right > middle * 2 || right > x);
 	}
 
 	/** @return true se il clic è sul riquadro: la X (o il tasto destro) lo chiude */
@@ -157,15 +166,11 @@ public final class Preview {
 			}
 			return;
 		}
-		Slot over = hovered.caveqol$hovered();
-		if (over != null && !tag(over.getItem()).isEmpty() && !tag(over.getItem()).equals(open.what)) {
-			open = new Preview(tag(over.getItem()), title(over.getItem()));
-		}
 		int[] box = hovered.caveqol$box();
 		x = box[0] + box[2] + 4;
 		y = box[1];
-		h = Math.min(box[3], 170);
-		w = Math.min(116, screen.width - x - 2);
+		h = box[3];
+		w = Math.min(172, screen.width - x - 4);
 		if (w < 60) {
 			w = 0;
 			return;
@@ -210,19 +215,21 @@ public final class Preview {
 		int tall = h - 21;
 		boolean trail = words[0].equals("trail");
 		boolean isPet = words[0].equals("pet");
-		float scale = isPet ? 62 : trail ? 38 : 30;
-		float feet = isPet ? 0 : (tall / 2f - (trail ? 22 : 20)) / scale;
+		// quanto è grande il riquadro rispetto a quello di partenza (112 x 149)
+		float big = Math.min((w - 2) / 112f, tall / 149f);
+		float scale = (isPet ? 62 : trail ? 46 : 33) * big;
+		float feet = isPet ? 0 : (tall / 2f - (trail ? 32 : 28) * big) / scale;
 		if (trail) {
 			Font font = mc.font;
 			String n = mc.player.getGameProfile().name();
 			int nw = font.width(n);
-			int cx = Math.min(x + w / 2 + 21, x + w - nw / 2 - 5);
-			float ny = top + tall - 22 - 2.12f * scale - 10;
+			int cx = Math.min((int) (x + w / 2 + 21 * big), x + w - nw / 2 - 5);
+			float ny = top + tall - 32 * big - 2.12f * scale - 10;
 			g.fill(cx - nw / 2 - 2, (int) ny - 1, cx + nw / 2 + 2, (int) ny + 9, 0x50000000);
 			g.text(font, n, cx - nw / 2, (int) ny, 0xFFFFFFFF, false);
 		}
-		Quaternionf turn = new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(isPet ? 12 : 14));
-		g.entity(state, scale, new Vector3f(trail ? 0.55f : 0, feet, 0), turn, null, x + 1, top, x + w - 1, top + tall);
+		Quaternionf turn = new Quaternionf().rotateZ((float) Math.PI).rotateX((float) Math.toRadians(-FROM_ABOVE));
+		g.entity(state, scale, new Vector3f(trail ? 0.42f : 0, feet, 0), turn, null, x + 1, top, x + w - 1, top + tall);
 	}
 
 	private float seconds() {
@@ -232,6 +239,7 @@ public final class Preview {
 	/** Dal mixin: disegna la scena, in blocchi, con l'alto in su e chi guarda verso -Z. */
 	public void submit(PoseStack stack, SubmitNodeCollector out) {
 		stack.pushPose();
+		stack.mulPose(Axis.YP.rotationDegrees(TURN));
 		switch (words[0]) {
 			case "kill" -> killScene(stack, out);
 			case "trail" -> trailScene(stack, out);
