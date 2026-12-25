@@ -36,6 +36,8 @@ public class Config {
 	/** Lo stesso per Guild Tree ed Enchant Library. */
 	public boolean fullGuildTree = true;
 	public boolean fullLibrary = true;
+	/** E per l'enchanting table. */
+	public boolean fullEnchants = true;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 
@@ -112,6 +114,8 @@ public class Config {
 	/** Oggetti bloccati con L (ItemLock): chiavi item_id. */
 	public boolean itemLock = true;
 	public List<String> lockedItems = new ArrayList<>();
+	/** Cosa sta facendo Claude (ClaudePanel), solo per gli owner. */
+	public Spot claude = new Spot(0.01f, 0.85f);
 	public Spot timers = new Spot(0.01f, 0.02f);
 	/** TimersPanel.STYLES */
 	public int timerStyle = 0;
@@ -223,6 +227,10 @@ public class Config {
 		Config d = new Config();
 		goals = d.goals;
 		goalStyle = d.goalStyle;
+	}
+
+	public void resetClaude() {
+		claude = new Config().claude;
 	}
 
 	public void resetTimers() {
@@ -361,6 +369,7 @@ public class Config {
 		if (lockedItems == null) {
 			lockedItems = new ArrayList<>();
 		}
+		claude = fix(claude, d.claude);
 		timers = fix(timers, d.timers);
 		session = fix(session, d.session);
 		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);

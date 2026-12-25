@@ -13,13 +13,16 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 
 /**
  * Un albero di potenziamenti come lo manda il server: Heart of the Cave (righe
- * "hotc", qol_hotc.sk), Guild Tree ("gtree") ed Enchant Library ("lib", qol_trees.sk).
+ * "hotc", qol_hotc.sk), Guild Tree ("gtree"), Enchant Library ("lib", qol_trees.sk)
+ * ed enchanting table ("ench").
  */
 public final class TreeData {
 	public static final TreeData HOTC = new TreeData("Heart of the Cave", "up", "pinnode", "Menu", "menu", "Active Bonuses");
 	public static final TreeData GUILD = new TreeData("Guild Tree", "gup", null, "Guild", "guild", "Overview");
 	public static final TreeData LIBRARY = new TreeData("Enchant Library", "lup", "lpin", "Enchanting", "enchanting", "Your Tomes");
-	private static final List<TreeData> ALL = List.of(HOTC, GUILD, LIBRARY);
+	/** Enchanting table (righe "ench", qol_enchants.sk): le icone sono oggetti di PinData. */
+	public static final TreeData ENCHANTS = new TreeData("Enchanting", "eup", "epin", "Library", "library", "Your Experience");
+	private static final List<TreeData> ALL = List.of(HOTC, GUILD, LIBRARY, ENCHANTS);
 
 	private static final String SEPARATOR = " ;; ";
 	/** Il server espelle chi manda troppi comandi: ognuno costa COST punti, che calano di uno a tick. */

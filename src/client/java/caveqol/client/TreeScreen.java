@@ -18,7 +18,8 @@ import net.minecraft.world.item.ItemStack;
 /**
  * Un albero intero su una schermata (Heart of the Cave, Guild Tree, Enchant
  * Library): albero a sinistra, nodo scelto a destra. La Enchant Library ha un
- * albero per pezzo e un elenco dei pezzi ancora più a sinistra.
+ * albero per pezzo e un elenco dei pezzi ancora più a sinistra; l'enchanting table
+ * ("books") ha in mezzo l'oggetto e intorno i libri dei suoi enchant.
  */
 public class TreeScreen extends Screen {
 	private static final int SIDE_W = 222;
@@ -28,6 +29,11 @@ public class TreeScreen extends Screen {
 	private static final int PART_H = 24;
 	/** Pezzo aperto, ricordato tra una volta e l'altra. */
 	private static int part = 1;
+
+	/** Enchanting table: mezza casella di un libro e dell'oggetto al centro. */
+	private static final int BOOK = 22;
+	private static final int ITEM = 26;
+	private static final String[] ROMAN = {"-", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
@@ -50,6 +56,7 @@ public class TreeScreen extends Screen {
 	}
 
 	private final TreeData data;
+	private final boolean books;
 	/** Distanza tra i nodi. */
 	private final int px;
 	private final int py;
@@ -68,9 +75,10 @@ public class TreeScreen extends Screen {
 	public TreeScreen(TreeData data) {
 		super(Component.literal(data.title));
 		this.data = data;
-		boolean parts = data == TreeData.LIBRARY;
-		px = parts ? 62 : 80;
-		py = parts ? 62 : 52;
+		books = data == TreeData.ENCHANTS;
+		boolean parts = books || data == TreeData.LIBRARY;
+		px = books ? 104 : parts ? 62 : 80;
+		py = books ? 74 : parts ? 57 : 52;
 		treeW = parts ? 332 : 4 * px + 108;
 		partsW = parts ? PART_W + 6 : 0;
 		w = 12 + partsW + treeW + 16 + SIDE_W + 12;
@@ -111,7 +119,11 @@ public class TreeScreen extends Screen {
 		return tree == 0 || tree == part;
 	}
 
-	private static int treeHeight(TreeData.Tree tree) {
+	private int treeHeight(TreeData.Tree tree) {
+		if (data == TreeData.LIBRARY) {
+			// con il nodo segreto le righe sono cinque
+			return 4 * py + 62;
+		}
 		return Math.max((tree.rows - 1) * 52 + 62, 246);
 	}
 
@@ -127,11 +139,11 @@ public class TreeScreen extends Screen {
 			low = nodes().stream().mapToInt(n -> n.row).min().orElse(1);
 			high = nodes().stream().mapToInt(n -> n.row).max().orElse(5);
 		}
-		return y + TOP + (treeHeight(built) - (high - low) * py) / 2 - 5 + (high - row) * py;
+		return y + TOP + (treeHeight(built) - (high - low) * py) / 2 - (books ? 10 : 5) + (high - row) * py;
 	}
 
 	/** Collegamenti tra caselle vicine (righe e colonne, non pixel). */
-	private static List<Segment> segments(TreeData.Tree tree) {
+	private List<Segment> segments(TreeData.Tree tree) {
 		List<Segment> list = new ArrayList<>();
 		for (int t = tree.parts.isEmpty() ? 0 : 1; t <= tree.parts.size(); t++) {
 			for (int row = 1; row <= tree.rows; row++) {
@@ -139,7 +151,8 @@ public class TreeScreen extends Screen {
 					if (side(tree, t, row, col, 'R') && side(tree, t, row, col + 1, 'L')) {
 						list.add(new Segment(col, row, col + 1, row, on(tree, t, row, col) && on(tree, t, row, col + 1), t));
 					}
-					if (side(tree, t, row, col, 'U') && side(tree, t, row + 1, col, 'D')) {
+					// tra due libri niente linea: li unisce solo quella centrale
+					if ((!books || col == 3) && side(tree, t, row, col, 'U') && side(tree, t, row + 1, col, 'D')) {
 						list.add(new Segment(col, row, col, row + 1, on(tree, t, row, col) && on(tree, t, row + 1, col), t));
 					}
 				}
@@ -186,7 +199,8 @@ public class TreeScreen extends Screen {
 
 	private TreeData.Node nodeAt(double mx, double my) {
 		for (TreeData.Node n : nodes()) {
-			if (in(mx, my, nodeX(n.col) - 18, nodeY(n.row) - 18, 36, 36)) {
+			int half = books ? BOOK : 18;
+			if (in(mx, my, nodeX(n.col) - half, nodeY(n.row) - half, half * 2, half * 2)) {
 				return n;
 			}
 		}
@@ -239,9 +253,18 @@ public class TreeScreen extends Screen {
 			if (open) {
 				g.fill(x + 12, py, x + 14, py + PART_H - 2, GREEN);
 			}
-			Panel.icon(g, p.icon(), x + 18, py + 3);
+			ItemStack item = books ? PinData.item(p.icon()) : ItemStack.EMPTY;
+			if (item.isEmpty()) {
+				Panel.icon(g, books ? PARTS[p.index() - 1] : p.icon(), x + 18, py + 3);
+				if (books) {
+					// manca l'oggetto: l'icona del pezzo, spenta
+					g.fill(x + 18, py + 3, x + 34, py + 19, (open || over ? MID : TREE_BACK) & 0xFFFFFF | 0xA0000000);
+				}
+			} else {
+				g.item(item, x + 18, py + 3);
+			}
 			g.text(font, p.name(), x + 38, py + 3, open || over ? WHITE : SUB, true);
-			g.text(font, p.level() + "/" + p.max(), x + 38, py + 12, p.level() >= p.max() ? GOLD : DIM, true);
+			g.text(font, p.max() == 0 ? "None" : p.level() + "/" + p.max(), x + 38, py + 12, p.max() > 0 && p.level() >= p.max() ? GOLD : DIM, true);
 			// freccia: c'è qualcosa da migliorare
 			if (built.nodes.values().stream().anyMatch(n -> n.tree == p.index() && n.can && !n.maxed())) {
 				arrow(g, x + 12 + PART_W - 7, py + 9);
@@ -268,6 +291,10 @@ public class TreeScreen extends Screen {
 			// bordi: prima gli accesi, così dove si toccano non resta un pezzo chiaro
 			rails(g, RAIL[i], i == 0);
 			rails(g, RAIL[i], i != 0);
+		}
+		if (books) {
+			books(g, mx, my);
+			return;
 		}
 		TreeData.Node hover = nodeAt(mx, my);
 		TreeData.Node selected = data.selected();
@@ -303,6 +330,63 @@ public class TreeScreen extends Screen {
 		}
 		if (hover != null) {
 			label(g, hover, WHITE);
+		}
+	}
+
+	/** Icone dei pezzi, nell'ordine di qolEnchKinds. */
+	private static final String[] PARTS = {"pickaxe", "helmet", "chestplate", "leggings", "boots", "sack"};
+
+	private static void item(GuiGraphicsExtractor g, ItemStack stack, int cx, int cy) {
+		g.pose().pushMatrix();
+		g.pose().translate(cx - 16, cy - 16);
+		g.pose().scale(2, 2);
+		g.item(stack, 0, 0);
+		g.pose().popMatrix();
+	}
+
+	private static void frame(GuiGraphicsExtractor g, int cx, int cy, int half, int fill, int edge) {
+		g.fill(cx - half, cy - half, cx + half, cy + half, edge);
+		g.fill(cx - half + 2, cy - half + 2, cx + half - 2, cy + half - 2, fill);
+	}
+
+	private static String roman(int level) {
+		return level < ROMAN.length ? ROMAN[level] : "" + level;
+	}
+
+	/** Enchanting table: l'oggetto al centro e i suoi enchant ai lati. */
+	private void books(GuiGraphicsExtractor g, int mx, int my) {
+		int center = nodeX(3);
+		TreeData.Part open = built.parts.get(part - 1);
+		ItemStack held = PinData.item(open.icon());
+		if (held.isEmpty()) {
+			int middle = y + TOP + treeHeight(built) / 2;
+			g.centeredText(font, "No " + open.name() + " found", center, middle - 10, WHITE);
+			g.centeredText(font, open.name().equals("Pickaxe") || open.name().equals("Sack") ? "Keep one in your inventory" : "Wear one or keep it in your inventory", center, middle + 4, SUB);
+			return;
+		}
+		g.centeredText(font, held.getHoverName(), center, y + TOP + 7, WHITE);
+		List<TreeData.Node> nodes = nodes();
+		int low = nodes.stream().mapToInt(n -> n.row).min().orElse(1);
+		int high = nodes.stream().mapToInt(n -> n.row).max().orElse(1);
+		int cy = (nodeY(low) + nodeY(high)) / 2;
+		frame(g, center, cy, ITEM, 0xFF16161B, WHITE);
+		item(g, held, center, cy);
+		TreeData.Node hover = nodeAt(mx, my);
+		for (TreeData.Node n : nodes) {
+			int bx = nodeX(n.col);
+			int by = nodeY(n.row);
+			boolean have = n.level > 0;
+			if (n == data.selected() || n == hover) {
+				g.outline(bx - BOOK - 2, by - BOOK - 2, BOOK * 2 + 4, BOOK * 2 + 4, n == data.selected() ? WHITE : SUB);
+			}
+			frame(g, bx, by, BOOK, n.maxed() ? 0xFF30240F : have ? 0xFF1A2A22 : 0xFF1E1E24, n.maxed() ? GOLD : have ? 0xFF46DC78 : 0xFF5C5C68);
+			item(g, PinData.item(n.icon), bx, by);
+			g.centeredText(font, n.name, bx, by + BOOK + 4, have ? WHITE : SUB);
+			g.centeredText(font, roman(n.level) + " / " + roman(n.max), bx, by + BOOK + 14, n.maxed() ? GOLD : n.can ? GREEN : have ? WHITE : DIM);
+			if (n.can && !n.maxed()) {
+				g.nextStratum();
+				arrow(g, bx + BOOK - 3, by - BOOK - 1);
+			}
 		}
 	}
 
@@ -349,7 +433,7 @@ public class TreeScreen extends Screen {
 		buttons.add(new Button("Done", right - 70, bottom, 70, true, null, this::onClose));
 		int yy = y + 36;
 		TreeData.Node n = data.selected();
-		if (n != null) {
+		if (n != null && (!books || open(n))) {
 			yy = node(g, n, a, yy, mx, my) + 6;
 			g.fill(a, yy, right, yy + 1, EDGE);
 			yy += 7;
@@ -382,8 +466,13 @@ public class TreeScreen extends Screen {
 	/** @return dove finisce */
 	private int node(GuiGraphicsExtractor g, TreeData.Node n, int a, int yy, int mx, int my) {
 		int right = a + SIDE_W;
-		g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/hotc/icon_" + n.icon + ".png"), a, yy, 0, 0, 10, 10, 10, 10, 16, 16);
-		g.text(font, Component.literal(n.name).withStyle(s -> s.withBold(true)), a + 15, yy + 1, n.level > 0 ? GREEN : RED, true);
+		if (books) {
+			g.item(PinData.item(n.icon), a, yy - 3);
+		} else {
+			g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/hotc/icon_" + n.icon + ".png"), a, yy, 0, 0, 10, 10, 10, 10, 16, 16);
+		}
+		String title = books && n.level > 0 ? n.name + " " + roman(n.level) : n.name;
+		g.text(font, Component.literal(title).withStyle(s -> s.withBold(true)), a + (books ? 20 : 15), yy + 1, n.level > 0 ? GREEN : RED, true);
 		if (n.mega) {
 			String kind = data == TreeData.LIBRARY ? "Modifier" : "Mega Perk";
 			g.text(font, kind, right - font.width(kind), yy + 1, DIM, true);
@@ -453,7 +542,7 @@ public class TreeScreen extends Screen {
 		int buttonCount = 2 + (many ? 1 : 0) + (data.canPin() ? 1 : 0);
 		int bw = (SIDE_W - 4 * (buttonCount - 1)) / buttonCount;
 		int bx = a;
-		buttons.add(new Button(n.level == 0 ? "Unlock" : "+1", bx, by, bw, data.canUpgrade(n, 1), "1", () -> data.upgrade(n, 1)));
+		buttons.add(new Button(books ? n.level == 0 ? "Enchant" : "Upgrade" : n.level == 0 ? "Unlock" : "+1", bx, by, bw, data.canUpgrade(n, 1), "1", () -> data.upgrade(n, 1)));
 		bx += bw + 4;
 		if (many) {
 			buttons.add(new Button("+10", bx, by, bw, ten != null && ten.levels() == 10 && data.canUpgrade(n, 10), "10", () -> data.upgrade(n, 10)));
@@ -515,8 +604,8 @@ public class TreeScreen extends Screen {
 				part = p.index();
 				click();
 				// a destra un nodo da migliorare, altrimenti il più in basso
-				nodes().stream().min(java.util.Comparator.comparingInt(o -> o.row + (o.can && !o.maxed() ? 0 : 10))).ifPresent(o -> data.select(o.key));
-				shown = data.selected().key;
+				nodes().stream().min(java.util.Comparator.comparingInt(o -> (books ? o.col * 5 - o.row : o.row) + (o.can && !o.maxed() ? 0 : 50))).ifPresent(o -> data.select(o.key));
+				shown = data.selected() == null ? null : data.selected().key;
 				return true;
 			}
 		}

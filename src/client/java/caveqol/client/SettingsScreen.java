@@ -55,6 +55,7 @@ public class SettingsScreen extends Screen {
 	static final int PET = 15;
 	static final int PARTY = 16;
 	static final int OBJECTIVES = 17;
+	static final int CLAUDE = 18;
 	/** Riga di Border Color nella pagina Look and Merging. */
 	private static final int COLOR_ROW = 8;
 	/** Elenco dei riquadri: da SIDE a LIST_END. */
@@ -67,7 +68,15 @@ public class SettingsScreen extends Screen {
 
 	private static List<Entry> list;
 
+	/** Con il riquadro degli owner le righe sono una in più: un po' più strette. */
+	private static int row() {
+		return Panel.CLAUDE.allowed() ? ROW - 1 : ROW;
+	}
+
 	private static List<Entry> list() {
+		if (list != null && Panel.CLAUDE.allowed() != (list.getLast().panel() == Panel.CLAUDE)) {
+			list = null;
+		}
 		if (list == null) {
 			list = List.of(
 					new Entry(Panel.BOARD, "Title", PinData.model(Items.COMPASS, "guide_menu"), null),
@@ -83,6 +92,10 @@ public class SettingsScreen extends Screen {
 					new Entry(Panel.TIMERS, "Timers", null, "timers"),
 					new Entry(Panel.SESSION, "Session", null, "session"),
 					new Entry(Panel.GOALS, "Drop Goals", PinData.model(Items.BOOK, "mob_index"), null));
+			if (Panel.CLAUDE.allowed()) {
+				list = new ArrayList<>(list);
+				list.add(new Entry(Panel.CLAUDE, "Claude", null, "claude"));
+			}
 		}
 		return list;
 	}
@@ -207,6 +220,8 @@ public class SettingsScreen extends Screen {
 					() -> c.fullGuildTree, v -> c.fullGuildTree = v));
 			options.add(new Toggle("Custom Enchant Library", "Shows all the trees of the Enchant Library on one screen. Turn it off to go back to the normal server menu.",
 					() -> c.fullLibrary, v -> c.fullLibrary = v));
+			options.add(new Toggle("Custom Enchanting", "Shows all your gear and its enchants on one screen when you use the enchanting table. Turn it off to go back to the normal server menu.",
+					() -> c.fullEnchants, v -> c.fullEnchants = v));
 			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
 					() -> c.menuSearch, v -> c.menuSearch = v));
 			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
@@ -249,6 +264,10 @@ public class SettingsScreen extends Screen {
 			options.add(size(Panel.SESSION));
 			buttons.add(new Button("Restart", right - 188, SessionPanel::restart));
 			reset(right, Panel.SESSION, c::resetSession);
+		} else if (tab == CLAUDE) {
+			options.add(show("Shows what Claude is working on, step by step, and when it needs an answer from you. Only owners can see it.", Panel.CLAUDE));
+			options.add(size(Panel.CLAUDE));
+			reset(right, Panel.CLAUDE, c::resetClaude);
 		} else if (tab == GOALS) {
 			options.add(show("Shows how many kills are left at most for the drops you want. Right-click a mob in the Mob Index to add its drop.", Panel.GOALS));
 			options.add(new Choice("Style", "List: up to three drops. Full and Compact: only the last one you added.", GoalsPanel.STYLES, () -> c.goalStyle, v -> c.goalStyle = v));
@@ -412,7 +431,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int rowY(int i) {
-		return y + 27 + i * ROW;
+		return y + 27 + i * row();
 	}
 
 	/** Riga dell'elenco sotto il mouse; -1 = Look and Merging, -2 = nessuna. */
@@ -424,7 +443,7 @@ public class SettingsScreen extends Screen {
 			return -1;
 		}
 		for (int i = 0; i < list().size(); i++) {
-			if (in(mx, my, x + SIDE + 1, rowY(i), LIST_END - SIDE - 1, ROW)) {
+			if (in(mx, my, x + SIDE + 1, rowY(i), LIST_END - SIDE - 1, row())) {
 				return i;
 			}
 		}
@@ -611,10 +630,10 @@ public class SettingsScreen extends Screen {
 			boolean on = shown(e.panel());
 			boolean open = e.panel().tab == tab;
 			if (open) {
-				g.fill(from, ry, to, ry + ROW, MID);
+				g.fill(from, ry, to, ry + row(), MID);
 			}
 			int color = e.panel().accent() == 0 ? 0xFF55FFFE : e.panel().accent();
-			g.fill(from, ry, from + 2, ry + ROW, on ? color : 0xFF3A3A42);
+			g.fill(from, ry, from + 2, ry + row(), on ? color : 0xFF3A3A42);
 			icon(g, e, from + 5, ry);
 			g.text(font, e.name(), from + 24, ry + 4, on ? WHITE : over == i || open ? SUB : 0xFF787882, true);
 			boolean dot = over == i && dot(mouseX);
@@ -625,7 +644,7 @@ public class SettingsScreen extends Screen {
 		g.nextStratum();
 		for (int i = 0; i < list().size(); i++) {
 			if (!shown(list().get(i).panel())) {
-				g.fill(from + 5, rowY(i), from + 21, rowY(i) + ROW, (list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
+				g.fill(from + 5, rowY(i), from + 21, rowY(i) + row(), (list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
 			}
 		}
 		Entry e = entry();

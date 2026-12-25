@@ -137,7 +137,7 @@ public final class PinData {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",abil=on,board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",abil=on,ench=" + on(c.fullEnchants) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
 	}
 
 	private static String on(boolean on) {
@@ -181,6 +181,8 @@ public final class PinData {
 			case "hotc" -> TreeData.HOTC.handle(rest);
 			case "gtree" -> TreeData.GUILD.handle(rest);
 			case "lib" -> TreeData.LIBRARY.handle(rest);
+			case "ench" -> TreeData.ENCHANTS.handle(rest);
+			case "claude" -> Panel.CLAUDE.handle(rest);
 			case "comms" -> Panel.COMMISSIONS.handle(rest);
 			case "guild" -> Panel.GUILD.handle(rest);
 			case "gsack" -> Panel.SACK.handle(rest);
