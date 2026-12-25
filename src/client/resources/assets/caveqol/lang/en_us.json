@@ -13,5 +13,6 @@
 	"key.caveqol.toggle_goals": "Show/Hide Drop Goals",
 	"key.caveqol.lock_item": "Lock Item (in inventory)",
 	"key.caveqol.toggle_session": "Show/Hide Session",
+	"key.caveqol.toggle_bonuses": "Show/Hide Bonuses",
 	"key.caveqol.toggle_timers": "Show/Hide Timers"
 }

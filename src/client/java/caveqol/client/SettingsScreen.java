@@ -56,6 +56,7 @@ public class SettingsScreen extends Screen {
 	static final int PARTY = 16;
 	static final int OBJECTIVES = 17;
 	static final int CLAUDE = 18;
+	static final int BONUSES = 19;
 	/** Riga di Border Color nella pagina Look and Merging. */
 	private static final int COLOR_ROW = 8;
 	/** Elenco dei riquadri: da SIDE a LIST_END. */
@@ -75,7 +76,7 @@ public class SettingsScreen extends Screen {
 
 	/** Con il riquadro degli owner le righe sono una in più: un po' più strette. */
 	private static int row() {
-		return Panel.CLAUDE.allowed() ? ROW - 1 : ROW;
+		return Math.min(ROW, (H - 39) / list().size());
 	}
 
 	private static List<Entry> list() {
@@ -95,6 +96,7 @@ public class SettingsScreen extends Screen {
 					new Entry(Panel.SACK, "Guild Sack", PinData.model(Items.PLAYER_HEAD, "menu_sack"), null),
 					new Entry(Panel.COLLECTIONS, "Collections", PinData.model(Items.PAINTING, "menu_collections"), null),
 					new Entry(Panel.TIMERS, "Timers", null, "timers"),
+					new Entry(Panel.BONUSES, "Bonuses", null, "bonuses"),
 					new Entry(Panel.SESSION, "Session", null, "session"),
 					new Entry(Panel.GOALS, "Drop Goals", PinData.model(Items.BOOK, "mob_index"), null));
 			if (Panel.CLAUDE.allowed()) {
@@ -271,6 +273,11 @@ public class SettingsScreen extends Screen {
 			options.add(new Choice("Style", "Strip: only icons and times. List: also the names.", TimersPanel.STYLES, () -> c.timerStyle, v -> c.timerStyle = v));
 			options.add(size(Panel.TIMERS));
 			reset(right, Panel.TIMERS, c::resetTimers);
+		} else if (tab == BONUSES) {
+			options.add(show("Shows the bonuses you have right now, such as Momentum, your pickaxe ability or the weather. Timers then only shows what you are waiting for.", Panel.BONUSES));
+			options.add(new Choice("Style", "List: with a bar for the time left. Strip: small icons. Totals: added up for each stat.", BonusPanel.STYLES, () -> c.bonusStyle, v -> c.bonusStyle = v));
+			options.add(size(Panel.BONUSES));
+			reset(right, Panel.BONUSES, c::resetBonuses);
 		} else if (tab == SESSION) {
 			options.add(show("Shows what you did since you joined. The time stops when you don't mine for a minute.", Panel.SESSION));
 			options.add(new Choice("Style", "Short: only the speed. Full: also what you collected.", SessionPanel.STYLES, () -> c.sessionStyle, v -> c.sessionStyle = v));

@@ -29,11 +29,12 @@ public abstract class Panel {
 	public static final QuestPanel SACK = QuestPanel.sack();
 	public static final QuestPanel COLLECTIONS = QuestPanel.collections();
 	public static final TimersPanel TIMERS = new TimersPanel();
+	public static final BonusPanel BONUSES = new BonusPanel();
 	public static final GoalsPanel GOALS = new GoalsPanel();
 	public static final SessionPanel SESSION = new SessionPanel();
 	public static final ClaudePanel CLAUDE = new ClaudePanel();
 	/** Dal più in basso al più in alto. */
-	static final List<Panel> ALL = List.of(BOARD, MINING, PET, PARTY, OBJECTIVES, PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, SESSION, GOALS, CLAUDE);
+	static final List<Panel> ALL = List.of(BOARD, MINING, PET, PARTY, OBJECTIVES, PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, BONUSES, SESSION, GOALS, CLAUDE);
 
 	/** Nome in Config.groups. */
 	final String id;
@@ -79,6 +80,7 @@ public abstract class Panel {
 			case "sack" -> 0xFFC39BFF;
 			case "collections" -> 0xFF3FE0B8;
 			case "timers" -> 0xFF5C9BFF;
+			case "bonuses" -> 0xFFFF9A2E;
 			case "session" -> 0xFFFF8A70;
 			case "goals" -> 0xFFFF5555;
 			case "claude" -> 0xFFE08A5B;

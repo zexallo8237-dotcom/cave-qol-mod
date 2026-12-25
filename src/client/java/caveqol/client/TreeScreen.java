@@ -442,6 +442,10 @@ public class TreeScreen extends Screen {
 		yy += 13;
 		int col = 0;
 		for (Component bonus : built.bonuses) {
+			if (yy > bottom - 12) {
+				// finirebbe sotto ai pulsanti
+				break;
+			}
 			boolean wide = data == TreeData.GUILD || font.width(bonus) > SIDE_W / 2 - 4;
 			if (wide && col == 1) {
 				yy += 11;

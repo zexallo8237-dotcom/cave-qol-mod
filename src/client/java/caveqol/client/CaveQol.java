@@ -62,6 +62,7 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping sack = key("toggle_sack", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping collections = key("toggle_collections", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping timers = key("toggle_timers", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping bonuses = key("toggle_bonuses", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping session = key("toggle_session", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping goals = key("toggle_goals", InputConstants.UNKNOWN.getValue(), category);
 		ItemLock.register(category);
@@ -80,6 +81,7 @@ public class CaveQol implements ClientModInitializer {
 			toggle(sack, Config.get().guildSack);
 			toggle(collections, Config.get().collections);
 			toggle(timers, Config.get().timers);
+			toggle(bonuses, Config.get().bonuses);
 			toggle(goals, Config.get().goals);
 			toggle(session, Config.get().session);
 			command(hotc, "hotc");

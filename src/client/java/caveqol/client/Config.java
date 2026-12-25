@@ -121,6 +121,9 @@ public class Config {
 	public Spot timers = new Spot(0.01f, 0.02f);
 	/** TimersPanel.STYLES */
 	public int timerStyle = 0;
+	/** Bonus temporanei: BonusPanel.STYLES */
+	public Spot bonuses = new Spot(0.49f, 0.6f);
+	public int bonusStyle = 0;
 	public Spot session = new Spot(1f, 0.02f);
 	/** SessionPanel.STYLES */
 	public int sessionStyle = 0;
@@ -186,7 +189,7 @@ public class Config {
 	}
 
 	private List<Spot> spots() {
-		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, session, goals, claude, board, mining, pet, party, objectives);
+		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, bonuses, session, goals, claude, board, mining, pet, party, objectives);
 	}
 
 	/** Posizione, dimensione e gruppi di tutti i riquadri come all'inizio; accesi e spenti restano così. */
@@ -260,6 +263,12 @@ public class Config {
 		Config d = new Config();
 		timers = d.timers;
 		timerStyle = d.timerStyle;
+	}
+
+	public void resetBonuses() {
+		Config d = new Config();
+		bonuses = d.bonuses;
+		bonusStyle = d.bonusStyle;
 	}
 
 	public void resetSession() {
@@ -394,6 +403,8 @@ public class Config {
 		}
 		claude = fix(claude, d.claude);
 		timers = fix(timers, d.timers);
+		bonuses = fix(bonuses, d.bonuses);
+		bonusStyle = Math.clamp(bonusStyle, 0, BonusPanel.STYLES.length - 1);
 		session = fix(session, d.session);
 		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);
 		sessionStyle = Math.clamp(sessionStyle, 0, SessionPanel.STYLES.length - 1);
