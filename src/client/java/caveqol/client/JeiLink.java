@@ -32,6 +32,11 @@ public class JeiLink implements IModPlugin {
 		runtime = null;
 	}
 
+	/** Si sta scrivendo nella barra di ricerca. */
+	static boolean typing() {
+		return runtime != null && runtime.getIngredientListOverlay().hasKeyboardFocus();
+	}
+
 	/** Testo nella barra di ricerca, vuoto se la lista di JEI è nascosta. */
 	public static String filter() {
 		return runtime == null || !runtime.getIngredientListOverlay().isListDisplayed() ? "" : runtime.getIngredientFilter().getFilterText();

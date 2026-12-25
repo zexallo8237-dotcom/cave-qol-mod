@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -68,6 +69,10 @@ public final class PinPanel extends Panel {
 				Dock.draw(g, false);
 			}
 			DropAlert.draw(g);
+			// con un menu aperto finirebbe sotto
+			if (!(Dock.screen() instanceof AbstractContainerScreen<?>) && !(Dock.screen() instanceof SettingsScreen)) {
+				Compass.draw(g, false);
+			}
 		});
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
 			if (Dock.onScreen(screen) && !(screen instanceof SettingsScreen)) {

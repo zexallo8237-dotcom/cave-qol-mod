@@ -1,7 +1,8 @@
 # Cave QoL
 A free, optional client mod for the **CAVE 8237** Minecraft server (Fabric, Minecraft 26.2).
 
-- Movable panels: pinned recipe, commissions, guild quests, collections, timers, session
+- Movable panels: pinned recipe, commissions, guild quests, collections, timers, session, drop goals
+- Compass to the places you discovered, item lock (L)
 - Mob health bars and damage numbers in several styles
 - Animated models, moves and spawns for the cave mobs
 - Heart of the Cave, Enchant Library and Guild Tree on a single screen

@@ -9,6 +9,8 @@
 	"key.caveqol.toggle_panel": "Show/Hide Pinned Recipe",
 	"key.caveqol.toggle_sack": "Show/Hide Guild Sack",
 	"key.caveqol.toggle_collections": "Show/Hide Collections",
+	"key.caveqol.toggle_goals": "Show/Hide Drop Goals",
+	"key.caveqol.lock_item": "Lock Item (in inventory)",
 	"key.caveqol.toggle_session": "Show/Hide Session",
 	"key.caveqol.toggle_timers": "Show/Hide Timers"
 }

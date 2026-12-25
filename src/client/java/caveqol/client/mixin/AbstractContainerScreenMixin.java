@@ -6,21 +6,40 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
 
+import caveqol.client.ItemLock;
 import caveqol.client.MenuSearch;
 
 @Mixin(AbstractContainerScreen.class)
-public class AbstractContainerScreenMixin {
+public class AbstractContainerScreenMixin implements ItemLock.Hovered {
 	@Shadow
 	@Final
 	protected AbstractContainerMenu menu;
+	@Shadow
+	protected Slot hoveredSlot;
+
+	@Override
+	public Slot caveqol$hovered() {
+		return hoveredSlot;
+	}
+
+	@Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
+	private void caveqol$lock(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
+		if (ItemLock.pressed(event, hoveredSlot)) {
+			cir.setReturnValue(true);
+		}
+	}
 
 	@Inject(method = "extractSlots", at = @At("TAIL"))
 	private void caveqol$search(GuiGraphicsExtractor g, int mouseX, int mouseY, CallbackInfo ci) {
+		ItemLock.draw(g, menu);
 		MenuSearch.draw(g, menu);
 	}
 }

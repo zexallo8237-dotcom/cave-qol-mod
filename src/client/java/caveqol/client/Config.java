@@ -89,6 +89,14 @@ public class Config {
 	public Spot collections = new Spot(0.3f, 0.1f);
 	public int collectionRows = 0;
 	public int collectionLevels = 0;
+	/** Drop da cercare: GoalsPanel.STYLES. */
+	public Spot goals = new Spot(0.99f, 0.9f);
+	public int goalStyle = 0;
+	/** Bussola in alto: Compass.MODES */
+	public int compass = 0;
+	/** Oggetti bloccati con L (ItemLock): chiavi item_id. */
+	public boolean itemLock = true;
+	public List<String> lockedItems = new ArrayList<>();
 	public Spot timers = new Spot(0.01f, 0.02f);
 	/** TimersPanel.STYLES */
 	public int timerStyle = 0;
@@ -180,6 +188,12 @@ public class Config {
 		collectionLevels = d.collectionLevels;
 	}
 
+	public void resetGoals() {
+		Config d = new Config();
+		goals = d.goals;
+		goalStyle = d.goalStyle;
+	}
+
 	public void resetTimers() {
 		Config d = new Config();
 		timers = d.timers;
@@ -258,6 +272,12 @@ public class Config {
 		collections = fix(collections, d.collections);
 		collectionRows = Math.clamp(collectionRows, 0, QuestPanel.COLLECTION_ROWS.length - 1);
 		collectionLevels = Math.clamp(collectionLevels, 0, QuestPanel.COLLECTION_LEVELS.length - 1);
+		goals = fix(goals, d.goals);
+		goalStyle = Math.clamp(goalStyle, 0, GoalsPanel.STYLES.length - 1);
+		compass = Math.clamp(compass, 0, Compass.MODES.length - 1);
+		if (lockedItems == null) {
+			lockedItems = new ArrayList<>();
+		}
 		timers = fix(timers, d.timers);
 		session = fix(session, d.session);
 		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);

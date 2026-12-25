@@ -19,10 +19,10 @@ import net.minecraft.sounds.SoundEvents;
 /** Impostazioni: categorie a sinistra, opzioni a destra, spiegazione in basso. */
 public class SettingsScreen extends Screen {
 	private static final int W = 340;
-	private static final int H = 230;
+	private static final int H = 240;
 	private static final int SIDE = 90;
 	/** Altezza di una scheda. */
-	private static final int TAB = 17;
+	private static final int TAB = 15;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
 	private static final int BACK = 0xFF1A1A1E;
@@ -30,7 +30,7 @@ public class SettingsScreen extends Screen {
 	private static final int EDGE = 0xFF4E4E58;
 	private static final int ON = 0xFF55FF55;
 	private static final int OFF = 0xFF787882;
-	private static final String[] TABS = {"Menus", "Panels", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Collections", "Timers", "Session", "Rare Drops", "Mobs", "Mob Models"};
+	private static final String[] TABS = {"Menus", "Panels", "Pinned Recipe", "Commissions", "Guild Quests", "Guild Sack", "Collections", "Timers", "Session", "Drop Goals", "Compass", "Rare Drops", "Mobs", "Mob Models"};
 	private static final String CUSTOM = "Custom";
 	private static final String[][] COLORS = {{"Gray", Config.GRAY}, {"White", "F0F0F5"}, {"Gold", "FFAA00"}, {"Aqua", "55DDFF"},
 			{"Green", "55FF55"}, {"Purple", "AA55FF"}, {"Pink", "FF7AC8"}, {CUSTOM, null}};
@@ -43,9 +43,11 @@ public class SettingsScreen extends Screen {
 	static final int COLLECTIONS = 6;
 	static final int TIMERS = 7;
 	static final int SESSION = 8;
-	static final int DROPS = 9;
-	static final int MOBS = 10;
-	static final int MODELS = 11;
+	static final int GOALS = 9;
+	static final int COMPASS = 10;
+	static final int DROPS = 11;
+	static final int MOBS = 12;
+	static final int MODELS = 13;
 	/** Riga di Border Color nella scheda Panels. */
 	private static final int COLOR_ROW = 6;
 	private static int tab;
@@ -116,6 +118,7 @@ public class SettingsScreen extends Screen {
 					() -> c.fullLibrary, v -> c.fullLibrary = v));
 			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
 					() -> c.menuSearch, v -> c.menuSearch = v));
+			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
 			options.add(new Toggle("Update Messages", "Tells you in chat, once an hour, when there is a new version of this mod.", () -> c.updateMessages, v -> c.updateMessages = v));
 		} else if (tab == COMMISSIONS) {
 			options.add(show("Shows your active commissions in their own panel.", c.commissions));
@@ -153,6 +156,14 @@ public class SettingsScreen extends Screen {
 			options.add(size(Panel.SESSION));
 			buttons.add(new Button("Restart", right - 228, SessionPanel::restart));
 			reset(right, Panel.SESSION, c::resetSession);
+		} else if (tab == GOALS) {
+			options.add(show("Shows how many kills are left at most for the drops you want. Right-click a mob in the Mob Index to add its drop.", c.goals));
+			options.add(new Choice("Style", "List: up to three drops. Full and Compact: only the last one you added.", GoalsPanel.STYLES, () -> c.goalStyle, v -> c.goalStyle = v));
+			options.add(size(Panel.GOALS));
+			reset(right, Panel.GOALS, c::resetGoals);
+		} else if (tab == COMPASS) {
+			options.add(new Choice("Compass", "Right-click a place in Fast Travel to see where it is. Always: the compass is there even without a place.", Compass.MODES, () -> c.compass, v -> c.compass = v));
+			reset(right, null, () -> c.compass = 0);
 		} else if (tab == DROPS) {
 			options.add(new Toggle("Show Alerts", "Shows an alert when you find a rare drop.", () -> c.dropAlerts, v -> c.dropAlerts = v));
 			options.add(new Choice("Style", "By Rarity: Legendary drops in the center, the others in the corner.", DropAlert.STYLES, () -> c.dropStyle, v -> c.dropStyle = v));
@@ -291,6 +302,9 @@ public class SettingsScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		Dock.draw(g, true);
 		DropAlert.draw(g);
+		if (tab == COMPASS) {
+			Compass.draw(g, true);
+		}
 		g.nextStratum();
 		g.fill(x, y, x + W, y + H, BACK);
 		g.outline(x, y, W, H, EDGE);
@@ -298,9 +312,9 @@ public class SettingsScreen extends Screen {
 		g.text(font, Component.literal("Cave QoL").withStyle(s -> s.withBold(true)), x + 10, y + 10, WHITE, true);
 		for (int i = 0; i < TABS.length; i++) {
 			int ty = y + 24 + i * TAB;
-			boolean over = in(mouseX, mouseY, x + 1, ty, SIDE - 1, 16);
+			boolean over = in(mouseX, mouseY, x + 1, ty, SIDE - 1, TAB);
 			if (i == tab) {
-				g.fill(x + 1, ty, x + SIDE, ty + 16, MID);
+				g.fill(x + 1, ty, x + SIDE, ty + TAB, MID);
 			}
 			g.text(font, TABS[i], x + 10, ty + 4, i == tab || over ? WHITE : SUB, true);
 		}
@@ -446,7 +460,7 @@ public class SettingsScreen extends Screen {
 			return true;
 		}
 		for (int i = 0; i < TABS.length; i++) {
-			if (i != tab && in(mx, my, x + 1, y + 24 + i * TAB, SIDE - 1, 16)) {
+			if (i != tab && in(mx, my, x + 1, y + 24 + i * TAB, SIDE - 1, TAB)) {
 				tab = i;
 				click();
 				rebuildWidgets();

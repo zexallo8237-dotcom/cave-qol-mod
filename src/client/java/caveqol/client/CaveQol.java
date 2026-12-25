@@ -59,6 +59,8 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping collections = key("toggle_collections", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping timers = key("toggle_timers", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping session = key("toggle_session", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping goals = key("toggle_goals", InputConstants.UNKNOWN.getValue(), category);
+		ItemLock.register(category);
 		KeyMapping hotc = key("open_hotc", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping guildTree = key("open_guild_tree", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping library = key("open_library", InputConstants.UNKNOWN.getValue(), category);
@@ -73,6 +75,7 @@ public class CaveQol implements ClientModInitializer {
 			toggle(sack, Config.get().guildSack);
 			toggle(collections, Config.get().collections);
 			toggle(timers, Config.get().timers);
+			toggle(goals, Config.get().goals);
 			toggle(session, Config.get().session);
 			command(hotc, "hotc");
 			command(guildTree, "guild tree");
@@ -85,7 +88,7 @@ public class CaveQol implements ClientModInitializer {
 	}
 
 	/** Tasto nei comandi di Minecraft, categoria Cave QoL. */
-	private static KeyMapping key(String name, int code, KeyMapping.Category category) {
+	static KeyMapping key(String name, int code, KeyMapping.Category category) {
 		return KeyMappingHelper.registerKeyMapping(new KeyMapping("key.caveqol." + name, code, category));
 	}
 

@@ -1,5 +1,6 @@
 package caveqol.client.mixin;
 
+import caveqol.client.ItemLock;
 import caveqol.client.StillMenuIcons;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,9 +13,19 @@ import net.minecraft.world.inventory.ContainerInput;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(MultiPlayerGameMode.class)
 public class MultiPlayerGameModeMixin {
+	/** Oggetti bloccati: il clic non parte nemmeno. */
+	@Inject(method = "handleContainerInput", at = @At("HEAD"), cancellable = true)
+	private void caveqol$lock(int id, int slot, int button, ContainerInput input, Player player, CallbackInfo ci) {
+		if (ItemLock.stops(player.containerMenu, slot, button, input)) {
+			ci.cancel();
+		}
+	}
+
 	/** Salta solo lo spostamento locale: il pacchetto del clic parte comunque. */
 	@WrapOperation(method = "handleContainerInput", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;clicked(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V"))
