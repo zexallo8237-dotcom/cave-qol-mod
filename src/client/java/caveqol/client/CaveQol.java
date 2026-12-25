@@ -26,6 +26,7 @@ public class CaveQol implements ClientModInitializer {
 	private static final String[] SERVER_COMMANDS = {"skriptjei", "miningindex"};
 
 	private static boolean openSettings;
+	private static boolean openMove;
 
 	@Override
 	public void onInitializeClient() {
@@ -41,6 +42,9 @@ public class CaveQol implements ClientModInitializer {
 					return Command.SINGLE_SUCCESS;
 				}).then(ClientCommands.literal("update").executes(context -> {
 					Updater.update();
+					return Command.SINGLE_SUCCESS;
+				})).then(ClientCommands.literal("move").executes(context -> {
+					openMove = true;
 					return Command.SINGLE_SUCCESS;
 				})).then(ClientCommands.literal("menus").executes(context -> {
 					Config config = Config.get();
@@ -82,6 +86,10 @@ public class CaveQol implements ClientModInitializer {
 			command(guildTree, "guild tree");
 			command(library, "library");
 			command(enchants, "enchanting");
+			if (openMove) {
+				openMove = false;
+				mc.gui.setScreen(new MoveScreen(null));
+			}
 			if (openSettings) {
 				openSettings = false;
 				mc.gui.setScreen(new SettingsScreen(null));

@@ -60,7 +60,12 @@ public class SettingsScreen extends Screen {
 	private static final int COLOR_ROW = 8;
 	/** Elenco dei riquadri: da SIDE a LIST_END. */
 	private static final int LIST_END = 200;
-	private static final int ROW = 16;
+	private static final int ROW = 15;
+	/** I due pulsanti sopra all'elenco: Look (l'aspetto) e Move (MoveScreen). */
+	private static final int TOP_W = 52;
+	private static final int TOP_H = 27;
+	private static ItemStack look;
+	private static ItemStack move;
 
 	/** Un riquadro nell'elenco; l'icona è un oggetto o, se vuoto, un disegno della mod. */
 	private record Entry(Panel panel, String name, ItemStack item, String icon) {
@@ -98,6 +103,15 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		return list;
+	}
+
+	/** Nome e icona di un riquadro, per Dock. */
+	static String name(Panel p) {
+		return list().stream().filter(e -> e.panel() == p).map(Entry::name).findFirst().orElse(p.id);
+	}
+
+	static void icon(GuiGraphicsExtractor g, Panel p, int x, int y) {
+		list().stream().filter(e -> e.panel() == p).findFirst().ifPresent(e -> icon(g, e, x, y));
 	}
 
 	private static void icon(GuiGraphicsExtractor g, Entry e, int x, int y) {
@@ -333,7 +347,7 @@ public class SettingsScreen extends Screen {
 			}));
 			options.add(new Choice("Merge Animation", "How two panels join.", MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v));
 			options.add(new Toggle("Align Panels", "A panel you drag sticks to the edges of the other panels and of the screen when it is close.", () -> c.alignPanels, v -> c.alignPanels = v));
-			options.add(new Choice("Hide in Menus", "Hides the panels on this side of the screen while your inventory or a menu is open. To move them, open the chat.", Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v));
+			options.add(new Choice("Hide in Menus", "Hides the panels on this side of the screen while your inventory or a menu is open. To move them, click Move on the left.", Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v));
 			options.add(new Toggle("Border", "Draws a line around the panels.", () -> c.border, v -> c.border = v));
 			options.add(new Toggle("Colored Edge", "Draws a colored line on the left of each panel, with its own color, like in the scoreboard.", () -> c.accents, v -> c.accents = v));
 			options.add(new Slider("Background", "How dark the panels are behind the text.", 0, 100, 5, () -> c.background, v -> c.background = v));
@@ -431,16 +445,18 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int rowY(int i) {
-		return y + 27 + i * row();
+		return y + 37 + i * row();
 	}
 
-	/** Riga dell'elenco sotto il mouse; -1 = Look and Merging, -2 = nessuna. */
+	/** Riga dell'elenco sotto il mouse; -1 = Look, -3 = Move, -2 = nessuna. */
 	private int rowAt(double mx, double my) {
 		if (!panels()) {
 			return -2;
 		}
-		if (in(mx, my, x + SIDE + 1, y + 5, LIST_END - SIDE - 1, 18)) {
-			return -1;
+		for (int i = 0; i < 2; i++) {
+			if (in(mx, my, topX(i), y + 6, TOP_W, TOP_H)) {
+				return i == 0 ? -1 : -3;
+			}
 		}
 		for (int i = 0; i < list().size(); i++) {
 			if (in(mx, my, x + SIDE + 1, rowY(i), LIST_END - SIDE - 1, row())) {
@@ -448,6 +464,10 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		return -2;
+	}
+
+	private int topX(int i) {
+		return x + SIDE + 5 + i * (TOP_W + 4);
 	}
 
 	/** Il quadratino a destra della riga, che accende e spegne. */
@@ -619,11 +639,18 @@ public class SettingsScreen extends Screen {
 		int to = x + LIST_END;
 		int over = rowAt(mouseX, mouseY);
 		g.fill(to, y + 1, to + 1, y + H - 1, EDGE);
-		if (tab == PANELS) {
-			g.fill(from, y + 5, to, y + 23, MID);
+		if (look == null) {
+			look = PinData.model(Items.REDSTONE_TORCH, "menu_settings");
+			move = PinData.model(Items.ARROW, "menu_up");
 		}
-		g.text(font, "Look and Merging", from + 8, y + 10, tab == PANELS || over == -1 ? WHITE : SUB, true);
-		g.fill(from, y + 24, to, y + 25, MID);
+		for (int i = 0; i < 2; i++) {
+			box(g, topX(i), y + 6, TOP_W, TOP_H, over == (i == 0 ? -1 : -3));
+			if (i == 0 && tab == PANELS) {
+				g.outline(topX(i), y + 6, TOP_W, TOP_H, ON);
+			}
+			g.item(i == 0 ? look : move, topX(i) + TOP_W / 2 - 8, y + 7);
+			g.centeredText(font, i == 0 ? "Look" : "Move", topX(i) + TOP_W / 2, y + 23, WHITE);
+		}
 		for (int i = 0; i < list().size(); i++) {
 			Entry e = list().get(i);
 			int ry = rowY(i);
@@ -634,11 +661,11 @@ public class SettingsScreen extends Screen {
 			}
 			int color = e.panel().accent() == 0 ? 0xFF55FFFE : e.panel().accent();
 			g.fill(from, ry, from + 2, ry + row(), on ? color : 0xFF3A3A42);
-			icon(g, e, from + 5, ry);
-			g.text(font, e.name(), from + 24, ry + 4, on ? WHITE : over == i || open ? SUB : 0xFF787882, true);
+			icon(g, e, from + 5, ry - 1);
+			g.text(font, e.name(), from + 24, ry + 3, on ? WHITE : over == i || open ? SUB : 0xFF787882, true);
 			boolean dot = over == i && dot(mouseX);
-			g.fill(to - 12, ry + 4, to - 4, ry + 12, on ? ON : 0xFF3A3A42);
-			g.outline(to - 12, ry + 4, 8, 8, dot ? WHITE : EDGE);
+			g.fill(to - 12, ry + 3, to - 4, ry + 11, on ? ON : 0xFF3A3A42);
+			g.outline(to - 12, ry + 3, 8, 8, dot ? WHITE : EDGE);
 		}
 		// le icone dei riquadri spenti sono più scure
 		g.nextStratum();
@@ -656,7 +683,7 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
-	private static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean over) {
+	static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean over) {
 		g.fill(x, y, x + w, y + h, over ? 0xFF3C3C45 : MID);
 		g.outline(x, y, w, h, over ? SUB : EDGE);
 	}
@@ -700,6 +727,11 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		int row = rowAt(mx, my);
+		if (row == -3) {
+			click();
+			Minecraft.getInstance().gui.setScreen(new MoveScreen(parent));
+			return true;
+		}
 		if (row >= -1) {
 			Panel p = row < 0 ? null : list().get(row).panel();
 			if (p != null && dot(mx)) {

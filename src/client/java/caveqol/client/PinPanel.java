@@ -98,7 +98,7 @@ public final class PinPanel extends Panel {
 
 	/** In un menu del gioco o di JEI (ScreenMixin). */
 	public static void drawInMenu(net.minecraft.client.gui.screens.Screen screen, GuiGraphicsExtractor g) {
-		if (Dock.onScreen(screen) && !(screen instanceof ChatScreen) && !(screen instanceof SettingsScreen)) {
+		if (Dock.onScreen(screen) && !(screen instanceof ChatScreen) && !(screen instanceof SettingsScreen) && !(screen instanceof MoveScreen)) {
 			g.nextStratum();
 			Dock.draw(g, true);
 		}

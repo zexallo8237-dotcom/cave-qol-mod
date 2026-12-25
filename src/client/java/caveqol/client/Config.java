@@ -95,19 +95,19 @@ public class Config {
 	/** Riquadri (Panel); sfondo e bordo sono come quello del pin. */
 	public Spot commissions;
 	public boolean commissionsInScoreboard = false;
-	public Spot guildQuests = new Spot(1f, 0.66f);
+	public Spot guildQuests = new Spot(0.01f, 0.27f);
 	public boolean guildInScoreboard = false;
 	/** Quest finite nascoste; finite tutte, sparisce il riquadro e il tempo resta nei Timers. */
 	public boolean guildHideDone = true;
 	/** Guild Sack: righe in QuestPanel.ROWS. */
-	public Spot guildSack = new Spot(0.99f, 0.4f);
+	public Spot guildSack = new Spot(0.3f, 0.55f);
 	public int sackRows = 0;
 	/** Collezioni: QuestPanel.COLLECTION_ROWS e COLLECTION_LEVELS. */
 	public Spot collections = new Spot(0.3f, 0.1f);
 	public int collectionRows = 0;
 	public int collectionLevels = 0;
 	/** Drop da cercare: GoalsPanel.STYLES. */
-	public Spot goals = new Spot(0.99f, 0.9f);
+	public Spot goals = new Spot(0.3f, 0.26f);
 	public int goalStyle = 0;
 	/** Bussola in alto: Compass.MODES */
 	public int compass = 0;
@@ -179,6 +179,27 @@ public class Config {
 		boardPanels = d.boardPanels;
 		for (Spot s : List.of(board, mining, pet, party, objectives)) {
 			s.show = true;
+		}
+		attachBoard(false);
+	}
+
+	private List<Spot> spots() {
+		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, session, goals, claude, board, mining, pet, party, objectives);
+	}
+
+	/** Posizione, dimensione e gruppi di tutti i riquadri come all'inizio; accesi e spenti restano così. */
+	void resetPositions() {
+		// prima: lascia ogni riquadro dove si vede
+		Dock.splitAll();
+		List<Spot> now = spots();
+		Config d = new Config();
+		d.pin = defaultPin();
+		d.commissions = defaultCommissions();
+		List<Spot> first = d.spots();
+		for (int i = 0; i < now.size(); i++) {
+			now.get(i).x = first.get(i).x;
+			now.get(i).y = first.get(i).y;
+			now.get(i).size = first.get(i).size;
 		}
 		attachBoard(false);
 	}

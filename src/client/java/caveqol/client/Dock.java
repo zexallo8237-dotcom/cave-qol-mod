@@ -110,8 +110,22 @@ public final class Dock {
 
 	/** Schermate in cui i riquadri si possono usare con il mouse. */
 	static boolean onScreen(Screen s) {
-		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen
+		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen
 				|| s != null && s.getClass().getName().startsWith("mezz.jei.");
+	}
+
+	/** Schermo vuoto per spostare i riquadri. */
+	public static boolean moving() {
+		return screen() instanceof MoveScreen;
+	}
+
+	static boolean dragging() {
+		return drag != Drag.NONE && drag != Drag.PRESSED;
+	}
+
+	/** Nessun riquadro in questo rettangolo. */
+	static boolean empty(int x, int y, int w, int h) {
+		return groups.stream().noneMatch(p -> x < p.x + p.w * p.s && x + w > p.x && y < p.y + p.h * p.s && y + h > p.y);
 	}
 
 	private static double mouseX() {
@@ -214,6 +228,24 @@ public final class Dock {
 		return max;
 	}
 
+	/** Misure di un riquadro; in MoveScreen quelli accesi ma vuoti diventano un segnaposto grigio. */
+	private static boolean measure(Panel p, Font font, boolean settings) {
+		p.ghost = false;
+		if (p.measure(font, settings)) {
+			return true;
+		}
+		// con true si misura l'esempio: se non c'è neanche quello il riquadro non esiste per questo giocatore
+		if (!moving() || !p.measure(font, true)) {
+			return false;
+		}
+		p.ghost = true;
+		p.w = Math.max(Panel.TEXT + font.width(SettingsScreen.name(p)) + 8, 6 + font.width(EMPTY) + 6);
+		p.h = 36;
+		return true;
+	}
+
+	private static final String EMPTY = "Empty right now";
+
 	private static void layout() {
 		Screen s = screen();
 		boolean settings = s instanceof SettingsScreen;
@@ -232,7 +264,7 @@ public final class Dock {
 				seen.add(p);
 				p.room = Integer.MAX_VALUE;
 				p.grouped = false;
-				if (p.spot().show && p.measure(font, settings)) {
+				if (p.spot().show && measure(p, font, settings)) {
 					visible.add(p);
 				}
 			}
@@ -243,13 +275,13 @@ public final class Dock {
 			for (Panel p : visible) {
 				if (visible.size() > 1 || merge != null && merge.has(p) && (merge.in || merge.p > 0)) {
 					p.grouped = true;
-					p.measure(font, settings);
+					measure(p, font, settings);
 				}
 			}
 			group.s = visible.getFirst().spot().size / 100f;
 			int room = screenH() - 4;
 			group.h = height(visible);
-			if (group.h * group.s > room && visible.contains(Panel.PIN)) {
+			if (group.h * group.s > room && visible.contains(Panel.PIN) && !Panel.PIN.ghost) {
 				// le righe del pin che non entrano si scorrono con la rotella
 				Panel.PIN.room = (int) (room / group.s) - (group.h - Panel.PIN.h);
 				Panel.PIN.measure(font, settings);
@@ -272,7 +304,7 @@ public final class Dock {
 	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI. */
 	private static boolean hidden(Group group) {
 		Screen s = screen();
-		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || drag != Drag.NONE && group.panels.contains(held)) {
+		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || drag != Drag.NONE && group.panels.contains(held)) {
 			return false;
 		}
 		boolean right = group.x + group.w * group.s / 2 > screenW() / 2f;
@@ -295,7 +327,8 @@ public final class Dock {
 
 	private static Group under(double mx, double my) {
 		Screen s = screen();
-		if (!onScreen(s) || s instanceof SettingsScreen settings && settings.covers(mx, my)) {
+		if (!onScreen(s) || s instanceof SettingsScreen settings && settings.covers(mx, my)
+				|| s instanceof MoveScreen move && move.covers(mx, my)) {
 			return null;
 		}
 		for (int i = groups.size() - 1; i >= 0; i--) {
@@ -484,12 +517,44 @@ public final class Dock {
 			g.fill(0, 0, w, 1, line);
 		}
 		if (Config.get().accents && p.accent() != 0) {
-			g.fill(0, separator ? 1 : 0, 2, p.h, p.accent());
+			g.fill(0, separator ? 1 : 0, 2, p.h, p.ghost ? 0xFF3A3A42 : p.accent());
+		}
+		if (p.ghost) {
+			Font font = Minecraft.getInstance().font;
+			SettingsScreen.icon(g, p, 4, 3);
+			g.text(font, SettingsScreen.name(p), Panel.TEXT, 7, GHOST, true);
+			g.text(font, EMPTY, 6, 24, GHOST, true);
+			g.nextStratum();
+			g.fill(4, 3, 20, 19, 0x9018181C);
+			return;
 		}
 		int own = p.w;
 		p.w = w;
 		p.content(g, Minecraft.getInstance().font, line);
 		p.w = own;
+	}
+
+	private static final int GHOST = 0xFF787882;
+
+	/** In MoveScreen: contorno e dimensione del riquadro sotto il mouse o trascinato. */
+	static void outline(GuiGraphicsExtractor g, Font font) {
+		Group group = drag == Drag.NONE ? under(mouseX(), mouseY()) : group(held);
+		if (group == null || drag == Drag.ITEM || merge != null && merge.in) {
+			return;
+		}
+		int x = Math.round(group.x + (drag == Drag.MOVE ? lagX : 0));
+		int y = Math.round(group.y + (drag == Drag.MOVE ? lagY : 0));
+		int w = Math.round(group.w * group.s);
+		int h = Math.round(group.h * group.s);
+		g.nextStratum();
+		g.outline(x - 2, y - 2, w + 4, h + 4, Panel.WHITE);
+		String size = Math.round(group.s * 100) + "%";
+		int tw = font.width(size) + 8;
+		int tx = x + w + 4 + tw <= screenW() ? x + w + 4 : x - 4 - tw;
+		int ty = Math.clamp(y - 2, 0, screenH() - 13);
+		g.fill(tx, ty, tx + tw, ty + 13, 0xFF1A1A1E);
+		g.outline(tx, ty, tw, 13, 0xFF4E4E58);
+		g.text(font, size, tx + 4, ty + 3, Panel.WHITE, true);
 	}
 
 	/** Più riquadri uno sotto l'altro, senza la cornice; band = quanto si vede la fascia dei titoli. */
@@ -527,7 +592,7 @@ public final class Dock {
 		int blur = Config.get().blur;
 		if (blur > 0) {
 			PanelBlur.draw(g, blur, x0, y0, x1, y1);
-			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen)) {
+			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen || moving())) {
 				// i menu scuriscono il mondo: lo stesso per la parte sfocata
 				g.fillGradient(x0, y0, x1, y1, 0xC0101010, 0xD0101010);
 			}
@@ -622,7 +687,9 @@ public final class Dock {
 		p.my = (mouseY() - group.y) / group.s - group.top(p);
 		p.mx = (mouseX() - group.x) / group.s;
 		if (button != 0) {
-			p.clicked(button);
+			if (!moving()) {
+				p.clicked(button);
+			}
 			return true;
 		}
 		merge = null;
@@ -654,7 +721,7 @@ public final class Dock {
 		}
 		for (Panel p : group.panels) {
 			// sul titolo cambia sempre la dimensione, anche se le righe si possono scorrere
-			if (inside(group, p) && (mouseY() - group.y) / group.s - group.top(p) >= TITLE && p.scrolled(amount)) {
+			if (!moving() && inside(group, p) && (mouseY() - group.y) / group.s - group.top(p) >= TITLE && p.scrolled(amount)) {
 				return true;
 			}
 		}
@@ -715,7 +782,10 @@ public final class Dock {
 		Drag was = drag;
 		drag = Drag.NONE;
 		if (was == Drag.PRESSED) {
-			held.clicked(0);
+			// nello schermo per spostarli i riquadri non aprono niente
+			if (!moving()) {
+				held.clicked(0);
+			}
 			return;
 		}
 		if (was == Drag.ITEM) {

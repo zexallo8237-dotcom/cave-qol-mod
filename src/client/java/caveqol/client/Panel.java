@@ -46,6 +46,8 @@ public abstract class Panel {
 	protected int room;
 	/** Unito ad altri: deve avere un titolo. */
 	protected boolean grouped;
+	/** Acceso ma vuoto: in MoveScreen si vede in grigio. */
+	boolean ghost;
 	/** Il mouse ci sta sopra; mx e my sono la sua posizione dentro al riquadro. */
 	protected boolean over;
 	protected double mx;
