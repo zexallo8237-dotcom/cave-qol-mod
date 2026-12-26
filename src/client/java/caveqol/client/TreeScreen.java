@@ -58,12 +58,12 @@ public class TreeScreen extends Screen {
 	private final TreeData data;
 	private final boolean books;
 	/** Distanza tra i nodi. */
-	private final int px;
+	private int px;
 	private final int py;
-	private final int treeW;
+	private int treeW;
 	/** Quanto spazio prende l'elenco dei pezzi. */
 	private final int partsW;
-	private final int w;
+	private int w;
 	private final List<Button> buttons = new ArrayList<>();
 	private List<Segment> segments = List.of();
 	private TreeData.Tree built;
@@ -87,11 +87,6 @@ public class TreeScreen extends Screen {
 	/** Misure e rotaie, quando arrivano dati nuovi o cambia la finestra. */
 	private void layout() {
 		TreeData.Tree tree = data.tree();
-		h = TOP + treeHeight(tree) + 16;
-		// su uno schermo piccolo si rimpicciolisce tutto
-		scale = Math.min(1f, Math.min((width - 8f) / w, (height - 8f) / h));
-		x = Math.round((width / scale - w) / 2);
-		y = Math.round((height / scale - h) / 2);
 		if (built != tree) {
 			built = tree;
 			segments = segments(tree);
@@ -102,6 +97,18 @@ public class TreeScreen extends Screen {
 			}
 			shown = selected == null ? null : selected.key;
 		}
+		if (books) {
+			// i drill hanno più di dieci enchant: quattro colonne invece di due
+			boolean wide = tree.nodes.values().stream().anyMatch(n -> (n.tree == 0 || n.tree == part) && (n.col == 1 || n.col == 5));
+			px = wide ? 86 : 104;
+			treeW = wide ? 432 : 332;
+			w = 12 + partsW + treeW + 16 + SIDE_W + 12;
+		}
+		h = TOP + treeHeight(tree) + 16;
+		// su uno schermo piccolo si rimpicciolisce tutto
+		scale = Math.min(1f, Math.min((width - 8f) / w, (height - 8f) / h));
+		x = Math.round((width / scale - w) / 2);
+		y = Math.round((height / scale - h) / 2);
 	}
 
 	private String shown;

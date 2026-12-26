@@ -36,7 +36,10 @@ final class MobSpawn {
 			Map.entry("diamond", new Style(Kind.CRYSTAL, 0x5CE2E8)), Map.entry("iron_ingot", new Style(Kind.DROP, 0x787068)),
 			Map.entry("lapis_lazuli", new Style(Kind.VORTEX, 0x46A0DC)), Map.entry("prismarine_shard", new Style(Kind.VORTEX, 0x5CC8B8)),
 			Map.entry("prismarine_crystals", new Style(Kind.VORTEX, 0x8FC4F0)), Map.entry("coal", new Style(Kind.IGNITE, 0xFF7A1E)),
-			Map.entry("redstone", new Style(Kind.IGNITE, 0xF02A1C)));
+			Map.entry("redstone", new Style(Kind.IGNITE, 0xF02A1C)),
+			// gemme (gem_mobs.sk)
+			Map.entry("sunset", new Style(Kind.CRYSTAL, 0xF6963A)), Map.entry("aurora", new Style(Kind.VORTEX, 0x8CF0D8)),
+			Map.entry("eclipse", new Style(Kind.ASSEMBLE, 0xD8D0FF)));
 	private static final List<String> RARITIES = List.of("common", "uncommon", "rare", "epic", "legendary");
 	private static final int[] COLORS = {0xFFFFFF, 0x55FF55, 0x5578FF, 0xBE46F0, 0xFFB41E};
 	static final Identifier WHITE = Identifier.fromNamespaceAndPath("caveqol", "textures/mobs/white.png");

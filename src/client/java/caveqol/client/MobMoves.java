@@ -12,7 +12,7 @@ import java.util.UUID;
  */
 final class MobMoves {
 	private static final List<String> NAMES = List.of("slam", "charge", "fireball", "static", "fuse", "trident", "gems", "crystals", "rain", "beam",
-			"spikes", "whirl", "sweep", "boulder", "breath", "steps", "leap", "cross", "orbs", "blink", "cage", "hook");
+			"spikes", "whirl", "sweep", "boulder", "breath", "steps", "leap", "cross", "orbs", "blink", "cage", "hook", "cannon", "twins", "halves", "crescent");
 	/** Tick per tornare alla posa normale. */
 	private static final float BACK = 6;
 	private static final Map<UUID, MobMoves> ACTIVE = new HashMap<>();
@@ -220,6 +220,32 @@ final class MobMoves {
 				if (right) {
 					return hit ? -150 + 70 * ease(a * 6) + 40 * a : -150 * ease(w * 1.4f);
 				}
+			}
+			case "cannon" -> {
+				// il corno si alza mentre si carica, poi il contraccolpo
+				if (group.equals("hd")) {
+					return hit ? 12 * (1 - ease(a * 2)) - 4 : -16 * ease(w * 1.5f);
+				}
+			}
+			case "twins" -> {
+				if (arm) {
+					return hit ? -100 + 100 * ease(a) : -100 * ease(w * 4) + 6 * sin(t * 0.5 + (left ? 0 : 2));
+				}
+			}
+			case "halves" -> {
+				// due colpi: prima un braccio, poi l'altro (17 tick dopo il primo)
+				if (left) {
+					return hit ? -30 * (1 - ease(a * 2)) : -150 * ease(w * 1.5f);
+				}
+				if (right) {
+					return !hit ? 0 : a < 0.81f ? -150 * ease(a * 2) : -150 + 130 * ease((a - 0.81f) * 6);
+				}
+			}
+			case "crescent" -> {
+				if (left) {
+					return hit ? -150 + 140 * ease(a * 3) : -150 * ease(w * 1.5f);
+				}
+				return right ? -15 * w * (1 - a) : Float.NaN;
 			}
 			default -> {
 			}

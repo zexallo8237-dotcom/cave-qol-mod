@@ -199,7 +199,7 @@ public class MobDropCategory implements IRecipeCategory<MobDrop> {
 		}
 		orbs.add(Component.literal(" "));
 		orbs.add(note("Experienced and Scholar increase it"));
-		stat(builder, xp, x, first.xp() + "-" + last.xp() + " XP", orbs);
+		stat(builder, xp, x, first.xp() + "-" + last.xp(), orbs);
 	}
 
 	/** Icona e valore nella riga delle statistiche; restituisce dove inizia la prossima. */
@@ -209,7 +209,7 @@ public class MobDropCategory implements IRecipeCategory<MobDrop> {
 		builder.addText(Component.literal(value).withStyle(Theme.c(ChatFormatting.DARK_GRAY)), w + 2, 10)
 			.setPosition(x + 11, INFO_Y + 1);
 		builder.addTooltipArea(x, INFO_Y, w + 12, 10).setTooltip(tooltip);
-		return x + w + 21;
+		return x + w + 17;
 	}
 
 	@Override
