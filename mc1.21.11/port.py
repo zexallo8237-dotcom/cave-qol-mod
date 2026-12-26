@@ -46,6 +46,11 @@ FILES = {
         ('import net.minecraft.util.LightCoordsUtil;', 'import net.minecraft.client.renderer.LevelRenderer;'),
         ('LightCoordsUtil.getLightCoords(', 'LevelRenderer.getLightColor('),
     ],
+    'Trails.java': [
+        ('WorldRenderEvents.COLLECT_SUBMITS', 'WorldRenderEvents.BEFORE_ENTITIES'),
+        ('context.levelState()', 'context.worldState()'), ('context.poseStack()', 'context.matrices()'),
+        ('context.submitNodeCollector()', 'context.commandQueue()'),
+    ],
     'Dock.java': [('net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND', 'true')],
     'MobBars.java': [
         ('''			CameraRenderState c = renderer.gameRenderState().levelRenderState.cameraRenderState;

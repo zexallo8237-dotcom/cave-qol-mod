@@ -2,7 +2,6 @@ package caveqol.client;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -24,8 +23,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FontDescription;
-import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,7 +32,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -51,11 +49,9 @@ import org.joml.Vector3f;
 public final class Preview {
 	public static final RenderStateDataKey<Preview> KEY = RenderStateDataKey.create(() -> "caveqol preview");
 	private static final int FULL = MobModels.FULL_LIGHT;
-	private static final Item[] GEMS = {Items.DIAMOND, Items.EMERALD, Items.LAPIS_LAZULI, Items.REDSTONE, Items.RAW_GOLD, Items.AMETHYST_SHARD, Items.RAW_COPPER, Items.COAL, Items.PRISMARINE_CRYSTALS};
-	private static final float[] HOPS = {0.15f, 0.35f, 0.55f, 0.62f, 0.55f, 0.35f, 0.05f, 0.22f, 0.28f, 0.2f, 0.03f, 0.09f, 0.03f, 0, 0, 0, 0};
 	/** Verso in cui cammina il giocatore, in gradi, e passo in blocchi al secondo. */
 	private static final float YAW = 115;
-	private static final float PACE = 2.6f;
+	static final float PACE = 2.6f;
 
 	/** Inquadratura scelta dall'utente (C): tre quarti davanti, un po' dall'alto. */
 	private static final float FROM_ABOVE = 24;
@@ -71,9 +67,11 @@ public final class Preview {
 	private final String what;
 	private final String[] words;
 	private final Component name;
-	private final long start = System.nanoTime();
+	private long start = System.nanoTime();
 	private MobKill kill;
 	private ItemStack pet = ItemStack.EMPTY;
+	/** Ingombro del modello, in blocchi. */
+	private AABB petBox;
 
 	private Preview(String what, Component name) {
 		this.what = what;
@@ -99,8 +97,13 @@ public final class Preview {
 		if (what.isEmpty()) {
 			return false;
 		}
-		// quella già aperta ricomincia da capo
+		Preview before = open;
 		open = new Preview(what, title(stack));
+		// un altro pet, piccone o scia: continua a girare o a camminare da dov'era.
+		// Un effetto di uccisione invece ricomincia da capo
+		if (before != null && before.words[0].equals(open.words[0]) && !open.words[0].equals("kill")) {
+			open.start = before.start;
+		}
 		return true;
 	}
 
@@ -218,6 +221,15 @@ public final class Preview {
 		// quanto è grande il riquadro rispetto a quello di partenza (112 x 149)
 		float big = Math.min((w - 2) / 112f, tall / 149f);
 		float scale = (isPet ? 62 : trail ? 46 : 33) * big;
+		if (isPet) {
+			ItemStackRenderState model = new ItemStackRenderState();
+			mc.getItemModelResolver().updateForTopItem(model, pet, ItemDisplayContext.NONE, mc.level, null, 0);
+			petBox = model.getModelBoundingBox();
+			// più piccolo solo se girando non ci starebbe tutto
+			double wide = Math.hypot(petBox.getXsize(), petBox.getZsize());
+			double high = petBox.getYsize() * 0.92 + wide * 0.4;
+			scale = (float) Math.min(scale, Math.min(tall * 0.92 / Math.max(0.1, high), (w - 2) * 0.94 / Math.max(0.1, wide)));
+		}
 		float feet = isPet ? 0 : (tall / 2f - (trail ? 32 : 28) * big) / scale;
 		if (trail) {
 			Font font = mc.font;
@@ -245,21 +257,23 @@ public final class Preview {
 			case "trail" -> trailScene(stack, out);
 			default -> {
 				stack.mulPose(Axis.YP.rotationDegrees(seconds() * 40 + 200));
-				stack.translate(0, 0.04f * (float) Math.sin(seconds() * 1.6f), 0);
+				// gira intorno al suo centro, che sta al centro del riquadro
+				Vec3 c = petBox == null ? Vec3.ZERO : petBox.getCenter();
+				stack.translate((float) -c.x, (float) -c.y + 0.04f * (float) Math.sin(seconds() * 1.6f), (float) -c.z);
 				item(pet, stack, out);
 			}
 		}
 		stack.popPose();
 	}
 
-	private static void item(ItemStack item, PoseStack stack, SubmitNodeCollector out) {
+	static void item(ItemStack item, PoseStack stack, SubmitNodeCollector out) {
 		ItemStackRenderState state = new ItemStackRenderState();
 		Minecraft mc = Minecraft.getInstance();
 		mc.getItemModelResolver().updateForTopItem(state, item, ItemDisplayContext.NONE, mc.level, null, 0);
 		state.submit(stack, out, FULL, OverlayTexture.NO_OVERLAY, 0);
 	}
 
-	private static void bits(List<MobSpawn.Bit> bits, PoseStack stack, SubmitNodeCollector out) {
+	static void bits(List<MobSpawn.Bit> bits, PoseStack stack, SubmitNodeCollector out) {
 		out.submitCustomGeometry(stack, RenderTypes.entityCutout(MobSpawn.WHITE), (at, buffer) -> bits.forEach(b -> MobSpawn.cube(at, buffer, b, FULL)));
 	}
 
@@ -316,75 +330,14 @@ public final class Preview {
 			}
 		}
 		String key = words.length > 1 ? words[1] : "";
-		int rate = switch (key) {
-			case "bubbles", "runes" -> 34;
-			case "gems", "crystal" -> 7;
-			case "gold" -> 16;
-			default -> 26;
-		};
-		float life = key.equals("gems") ? 1.6f : key.equals("crystal") ? 1.5f : key.equals("runes") ? 0.7f : 0.9f;
+		// gli stessi pezzi che si vedono nel mondo
+		int rate = Trails.rate(key);
 		int now = (int) (t * rate);
-		for (int i = Math.max(0, now - (int) (life * rate)); i <= now; i++) {
+		for (int i = Math.max(0, now - (int) (Trails.life(key) * rate)); i <= now; i++) {
 			float age = t - i / (float) rate;
-			float u = age / life;
-			if (u < 0 || u >= 1) {
-				continue;
-			}
-			Random r = new Random(i * 7919L);
-			r.nextFloat();
-			float px = -fx * age * PACE + (r.nextFloat() - 0.5f) * 0.55f;
-			float pz = -fz * age * PACE + (r.nextFloat() - 0.5f) * 0.55f;
-			float fade = 1 - u * u;
-			switch (key) {
-				case "dust" -> bit(bits, px, 0.08f + 0.3f * u + r.nextFloat() * 0.15f, pz, 2.6f * fade, r.nextInt(3) == 0 ? 0x8C806C : 0xC4B69E, false);
-				case "bubbles" -> bit(bits, px, 0.2f + r.nextFloat() * 1.1f + 0.3f * u, pz, (r.nextInt(3) == 0 ? 1.3f : 2.1f) * fade, r.nextInt(3) == 0 ? 0xF0FCFF : 0x78CDFF, true);
-				case "embers" -> bit(bits, px, 0.08f + 0.9f * u * (0.5f + r.nextFloat()), pz, 1.7f * fade, u < 0.25f ? 0xFFDC64 : u < 0.6f ? 0xFF781E : 0x962D1E, true);
-				case "gold" -> bit(bits, px, Math.max(0.02f, 0.7f + r.nextFloat() * 0.9f - 1.5f * u * u), pz, 1.5f * Math.min(1, (1 - u) * 3), r.nextInt(3) == 0 ? 0xFFF5B4 : 0xFFD750, true);
-				case "runes" -> {
-					float py = 0.2f + r.nextFloat() * 1.3f + 0.25f * u;
-					if (i % 5 == 0) {
-						bit(bits, px, py, pz, 1.5f * fade, 0xBE78FF, true);
-					} else {
-						glyph(stack, out, px, py, pz, (char) ('a' + r.nextInt(26)), 0.017f * fade);
-					}
-				}
-				case "crystal" -> {
-					float grow = Math.min(1, u * 5) * Math.min(1, (1 - u) * 4);
-					for (int c = 0; c < 4; c++) {
-						float tall = (3 + r.nextInt(6)) * grow;
-						bits.add(new MobSpawn.Bit(px * 16 + (c % 2) * 2.4f - 1.2f, 0, pz * 16 + (c / 2) * 2.4f - 1.2f, 2, Math.max(0.1f, tall), c == 0 ? 0xE6C8FF : c == 1 ? 0xB48CF0 : 0x8C5AD2, true, 0, r.nextInt(90), 0));
-					}
-				}
-				case "gems" -> {
-					float at = u * (HOPS.length - 1);
-					int n = (int) at;
-					float hop = HOPS[n] + (HOPS[Math.min(HOPS.length - 1, n + 1)] - HOPS[n]) * (at - n);
-					float size = 0.34f * Math.min(1, (1 - u) * 5);
-					stack.pushPose();
-					stack.translate(px, hop + 0.17f, pz);
-					stack.mulPose(Axis.YP.rotationDegrees(r.nextInt(360) + age * 260));
-					stack.scale(size, size, size);
-					item(new ItemStack(GEMS[r.nextInt(GEMS.length)]), stack, out);
-					stack.popPose();
-				}
-				default -> {
-				}
-			}
+			Trails.piece(bits, stack, out, key, i, age, -fx * age * PACE, 0, -fz * age * PACE, null);
 		}
 		stack.scale(1 / 16f, 1 / 16f, 1 / 16f);
 		bits(bits, stack, out);
-	}
-
-	private static void bit(List<MobSpawn.Bit> out, float x, float y, float z, float size, int color, boolean glow) {
-		MobSpawn.bit(out, x * 16, y * 16, z * 16, size, color, glow);
-	}
-
-	private static void glyph(PoseStack stack, SubmitNodeCollector out, float x, float y, float z, char c, float size) {
-		stack.pushPose();
-		stack.translate(x, y, z);
-		stack.scale(-size, -size, size);
-		var text = Component.literal(String.valueOf(c)).withStyle(Style.EMPTY.withFont(new FontDescription.Resource(Identifier.withDefaultNamespace("alt")))).getVisualOrderText();
-		out.submitText(stack, -3, -4, text, false, Font.DisplayMode.NORMAL, FULL, 0xFFDCBEFF, 0, 0);
-		stack.popPose();
 	}
 }

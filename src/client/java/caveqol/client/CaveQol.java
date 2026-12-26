@@ -33,6 +33,7 @@ public class CaveQol implements ClientModInitializer {
 		Config.load();
 		PinPanel.register();
 		MobKill.register();
+		Trails.register();
 		Updater.start();
 		caveqol.client.jei.JeiRecipes.register();
 		// /caveqol menus: accende e spegne i clic fermi nei menu

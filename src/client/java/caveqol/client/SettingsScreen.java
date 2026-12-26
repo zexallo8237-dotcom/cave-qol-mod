@@ -239,6 +239,7 @@ public class SettingsScreen extends Screen {
 			options.add(new Toggle("Custom Enchanting", "Shows all your gear and its enchants on one screen when you use the enchanting table. Turn it off to go back to the normal server menu.",
 					() -> c.fullEnchants, v -> c.fullEnchants = v));
 			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
+			options.add(new Toggle("Trails", "Draws the trails from /cosmetics just like in their preview. Off: the normal game particles.", () -> c.trails, v -> c.trails = v));
 			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
 					() -> c.menuSearch, v -> c.menuSearch = v));
 			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));

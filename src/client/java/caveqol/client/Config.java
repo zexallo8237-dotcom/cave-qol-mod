@@ -40,6 +40,8 @@ public class Config {
 	public boolean fullEnchants = true;
 	/** Animazione dell'estrazione degli aspetti: RollScreen.STYLES. */
 	public int roll = 0;
+	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
+	public boolean trails = true;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 

@@ -95,6 +95,7 @@ public final class MobBars {
 		STATES.clear();
 		MobSpawn.reset();
 		MobKill.reset();
+		Trails.reset();
 		MobMoves.reset();
 		ICONS.clear();
 	}
