@@ -1,5 +1,5 @@
 # Cave QoL
-A free, optional client mod for the **CAVE 8237** Minecraft server (Fabric, Minecraft 26.2).
+A free, optional client mod for the **CAVE 8237** Minecraft server (Fabric, Minecraft 26.2 and 1.21.11).
 
 - Movable panels: pinned recipe, commissions, guild quests, collections, timers, session, drop goals
 - Compass to the places you discovered, item lock (L)
@@ -15,8 +15,8 @@ The features only work on the CAVE 8237 server.
 Like the server, this mod was made with the help of AI, textures included.
 
 ## Install
-1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.2
-2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and the Cave QoL jar from [Releases](../../releases/latest) in your `mods` folder
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) for Minecraft 26.2 or 1.21.11
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and the Cave QoL jar from [Releases](../../releases/latest) in your `mods` folder: `caveqol-<version>.jar` for 26.2, `caveqol-mc1.21.11.jar` for 1.21.11
 
 After that the mod tells you in chat when there is an update, and can install it for you. JEI and Mod Menu are supported but not required.
 
@@ -26,6 +26,8 @@ Help and bug reports: [Discord](https://discord.gg/CQbQ994y8d)
 
 ## Build
 Put the JEI (`jei-*.jar`) and Mod Menu (`modmenu-20.0.5.jar`) jars for 26.2 in `libs`, then run `gradlew build`. The jar is in `build/libs`.
+
+For 1.21.11, put the JEI and Mod Menu jars for that version in `mc1.21.11/libs`, then in `mc1.21.11` run `python port.py` (it rewrites the sources for 1.21.11) and `gradlew build`.
 
 ## License
 All rights reserved, see [LICENSE](LICENSE).
