@@ -6,6 +6,7 @@ A free, optional client mod for the **CAVE 8237** Minecraft server (Fabric, Mine
 - Mob health bars and damage numbers in several styles
 - Animated models, moves and spawns for the cave mobs
 - Heart of the Cave, Enchant Library and Guild Tree on a single screen
+- With [JEI](https://modrinth.com/mod/jei) installed: every server recipe, drop, collection and enchant in JEI, with a button to pin recipes
 - Rare drop alert, menu search, and more in the settings (`O` key)
 
 The features only work on the CAVE 8237 server.
@@ -18,6 +19,8 @@ Like the server, this mod was made with the help of AI, textures included.
 2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and the Cave QoL jar from [Releases](../../releases/latest) in your `mods` folder
 
 After that the mod tells you in chat when there is an update, and can install it for you. JEI and Mod Menu are supported but not required.
+
+If you still have the old SkriptJEI mod, delete it: its recipes are now part of Cave QoL.
 
 Help and bug reports: [Discord](https://discord.gg/CQbQ994y8d)
 

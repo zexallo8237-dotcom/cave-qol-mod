@@ -45,6 +45,7 @@ final class Updater {
 		// resto dell'aggiornamento di prima: ormai siamo la versione nuova
 		try {
 			Files.deleteIfExists(FILE);
+			Files.deleteIfExists(FILE.resolveSibling("caveqol-remove.jar"));
 		} catch (IOException e) {
 			CaveQol.LOGGER.warn("Aggiornamento vecchio non cancellato: {}", e.toString());
 		}
@@ -146,12 +147,15 @@ final class Updater {
 
 	/** Avvia ModSwap dal jar appena scaricato: aspetta che questo gioco si chiuda. */
 	private static void swap(Path jar) throws IOException {
-		boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
-		Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "javaw.exe" : "java");
-		new ProcessBuilder(java.toString(), "-Xmx32m", "-cp", FILE.toAbsolutePath().toString(), ModSwap.class.getName(),
+		new ProcessBuilder(java(), "-Xmx32m", "-cp", FILE.toAbsolutePath().toString(), ModSwap.class.getName(),
 				Long.toString(ProcessHandle.current().pid()), FILE.toAbsolutePath().toString(), jar.toString(),
 				jar.resolveSibling("caveqol-" + version + ".jar").toString())
 				.redirectOutput(ProcessBuilder.Redirect.DISCARD).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+	}
+
+	static String java() {
+		boolean windows = System.getProperty("os.name").toLowerCase().contains("win");
+		return Path.of(System.getProperty("java.home"), "bin", windows ? "javaw.exe" : "java").toString();
 	}
 
 	private static boolean newer(String found) {
@@ -165,15 +169,19 @@ final class Updater {
 
 	/** Il jar da cui gira la mod, o null (per esempio in sviluppo). */
 	private static Path jar() {
-		return FabricLoader.getInstance().getModContainer(CaveQol.MOD_ID).orElseThrow().getOrigin().getPaths().stream()
+		return jar(CaveQol.MOD_ID);
+	}
+
+	static Path jar(String mod) {
+		return FabricLoader.getInstance().getModContainer(mod).orElseThrow().getOrigin().getPaths().stream()
 				.filter(p -> p.toString().endsWith(".jar") && Files.isRegularFile(p)).findFirst().map(Path::toAbsolutePath).orElse(null);
 	}
 
-	private static void say(String text) {
+	static void say(String text) {
 		chat(Component.literal("§b§lCave QoL §8» " + text));
 	}
 
-	private static void chat(Component text) {
+	static void chat(Component text) {
 		Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(text);
 	}
 }

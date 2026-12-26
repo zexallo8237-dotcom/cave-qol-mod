@@ -11,7 +11,8 @@
 			"caveqol.client.CaveQol"
 		],
 		"jei_mod_plugin": [
-			"caveqol.client.JeiLink"
+			"caveqol.client.JeiLink",
+			"caveqol.client.jei.SkriptJeiPlugin"
 		],
 		"modmenu": [
 			"caveqol.client.ModMenuIntegration"
@@ -28,5 +29,8 @@
 		"minecraft": "~26.2",
 		"java": ">=25",
 		"fabric-api": "*"
+	},
+	"suggests": {
+		"jei": ">=30.42.0"
 	}
 }

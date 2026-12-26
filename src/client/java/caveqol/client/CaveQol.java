@@ -34,6 +34,7 @@ public class CaveQol implements ClientModInitializer {
 		PinPanel.register();
 		MobKill.register();
 		Updater.start();
+		caveqol.client.jei.JeiRecipes.register();
 		// /caveqol menus: accende e spegne i clic fermi nei menu
 		ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
 				ClientCommands.literal(MOD_ID).executes(context -> {
@@ -42,6 +43,9 @@ public class CaveQol implements ClientModInitializer {
 					return Command.SINGLE_SUCCESS;
 				}).then(ClientCommands.literal("update").executes(context -> {
 					Updater.update();
+					return Command.SINGLE_SUCCESS;
+				})).then(ClientCommands.literal("removeold").executes(context -> {
+					OldMod.remove();
 					return Command.SINGLE_SUCCESS;
 				})).then(ClientCommands.literal("move").executes(context -> {
 					openMove = true;
@@ -72,6 +76,7 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping library = key("open_library", InputConstants.UNKNOWN.getValue(), category);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			Updater.tick(mc);
+			OldMod.tick(mc);
 			while (settings.consumeClick()) {
 				openSettings = true;
 			}

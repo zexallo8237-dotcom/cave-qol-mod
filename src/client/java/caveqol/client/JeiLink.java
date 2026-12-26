@@ -12,7 +12,7 @@ import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-/** Apre le ricette in JEI. Da usare solo se JEI Ã¨ installato. */
+/** Apre le ricette in JEI. Da usare solo se JEI è installato. */
 public class JeiLink implements IModPlugin {
 	private static final Identifier CRAFTING = Identifier.fromNamespaceAndPath("skriptjei", "crafting");
 	private static IJeiRuntime runtime;
@@ -53,7 +53,7 @@ public class JeiLink implements IModPlugin {
 		return runtime == null || !runtime.getIngredientListOverlay().isListDisplayed() ? "" : runtime.getIngredientFilter().getFilterText();
 	}
 
-	/** @return false se JEI non Ã¨ pronto o l'oggetto non c'Ã¨ */
+	/** @return false se JEI non è pronto o l'oggetto non c'è */
 	public static boolean show(ItemStack stack) {
 		if (runtime == null || stack.isEmpty()) {
 			return false;

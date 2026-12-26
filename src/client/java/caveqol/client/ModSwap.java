@@ -11,10 +11,15 @@ import java.nio.file.StandardCopyOption;
  * ancora leggendo il jar. Solo classi di Java: qui Minecraft non c'è.
  *
  * Argomenti: processo di Minecraft, jar scaricato, jar da togliere, jar da mettere.
+ * Con due soli argomenti (OldMod): processo di Minecraft, jar da togliere.
  */
 public final class ModSwap {
 	public static void main(String[] args) throws Exception {
 		ProcessHandle.of(Long.parseLong(args[0])).ifPresent(game -> game.onExit().join());
+		if (args.length == 2) {
+			delete(Path.of(args[1]));
+			return;
+		}
 		Path fresh = Path.of(args[1]);
 		Path old = Path.of(args[2]);
 		Path target = Path.of(args[3]);
@@ -34,5 +39,17 @@ public final class ModSwap {
 			}
 		}
 		Files.deleteIfExists(temp);
+	}
+
+	/** Con il gioco appena chiuso il file può restare occupato ancora per un attimo. */
+	private static void delete(Path file) throws InterruptedException {
+		for (int i = 0; i < 60; i++) {
+			try {
+				Files.deleteIfExists(file);
+				return;
+			} catch (IOException e) {
+				Thread.sleep(250);
+			}
+		}
 	}
 }
