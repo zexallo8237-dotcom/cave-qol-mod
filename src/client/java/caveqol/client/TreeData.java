@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
@@ -288,12 +289,16 @@ public final class TreeData {
 			selected = tree.nodes.values().stream().filter(n -> n.can).findFirst().or(() -> tree.nodes.values().stream().findFirst())
 					.map(n -> n.key).orElse(null);
 		}
+		show(new TreeScreen(this));
+	}
+
+	static void show(Screen screen) {
 		Minecraft mc = Minecraft.getInstance();
 		// da un menu del server (/menu): si chiude quello, senza riportare il mouse al centro
 		if (mc.gui.screen() instanceof AbstractContainerScreen<?> && mc.player != null) {
 			mc.getConnection().send(new ServerboundContainerClosePacket(mc.player.containerMenu.containerId));
 			mc.player.containerMenu = mc.player.inventoryMenu;
 		}
-		mc.gui.setScreen(new TreeScreen(this));
+		mc.gui.setScreen(screen);
 	}
 }

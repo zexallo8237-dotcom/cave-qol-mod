@@ -57,6 +57,7 @@ public class SettingsScreen extends Screen {
 	static final int OBJECTIVES = 17;
 	static final int CLAUDE = 18;
 	static final int BONUSES = 19;
+	static final int MINIMAP = 20;
 	/** Riga di Border Color nella pagina Look and Merging. */
 	private static final int COLOR_ROW = 8;
 	/** Elenco dei riquadri: da SIDE a LIST_END. */
@@ -97,6 +98,7 @@ public class SettingsScreen extends Screen {
 					new Entry(Panel.COLLECTIONS, "Collections", PinData.model(Items.PAINTING, "menu_collections"), null),
 					new Entry(Panel.TIMERS, "Timers", null, "timers"),
 					new Entry(Panel.BONUSES, "Bonuses", null, "bonuses"),
+					new Entry(Panel.MAP, "Minimap", null, "map"),
 					new Entry(Panel.SESSION, "Session", null, "session"),
 					new Entry(Panel.GOALS, "Drop Goals", PinData.model(Items.BOOK, "mob_index"), null));
 			if (Panel.CLAUDE.allowed()) {
@@ -238,6 +240,8 @@ public class SettingsScreen extends Screen {
 					() -> c.fullLibrary, v -> c.fullLibrary = v));
 			options.add(new Toggle("Custom Enchanting", "Shows all your gear and its enchants on one screen when you use the enchanting table. Turn it off to go back to the normal server menu.",
 					() -> c.fullEnchants, v -> c.fullEnchants = v));
+			options.add(new Toggle("Custom Travel Map", "Shows a map of the cave when you use Fast Travel. Turn it off to go back to the normal server menu.",
+					() -> c.travelMap, v -> c.travelMap = v));
 			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
 			options.add(new Toggle("Trails", "Draws the trails from /cosmetics just like in their preview. Off: the normal game particles.", () -> c.trails, v -> c.trails = v));
 			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
@@ -279,6 +283,13 @@ public class SettingsScreen extends Screen {
 			options.add(new Choice("Style", "List: with a bar for the time left. Strip: small icons. Totals: added up for each stat.", BonusPanel.STYLES, () -> c.bonusStyle, v -> c.bonusStyle = v));
 			options.add(size(Panel.BONUSES));
 			reset(right, Panel.BONUSES, c::resetBonuses);
+		} else if (tab == MINIMAP) {
+			options.add(show("Shows the cave around you. Blue dots are your party, green dots are your guild. Click it to open the full map.", Panel.MAP));
+			options.add(new Choice("Style", "Title: the zone on top. Compact: only the map. Places: also the three closest places.", MapPanel.STYLES, () -> c.miniStyle, v -> c.miniStyle = v));
+			options.add(new Choice("Direction", "Follow You: what is in front of you is always on top. North Up: the map never turns.", MapPanel.DIRECTIONS, () -> c.miniDirection, v -> c.miniDirection = v));
+			options.add(new Choice("Zoom", "How much of the cave you see around you.", MapPanel.ZOOMS, () -> c.miniZoom, v -> c.miniZoom = v));
+			options.add(size(Panel.MAP));
+			reset(right, Panel.MAP, c::resetMiniMap);
 		} else if (tab == SESSION) {
 			options.add(show("Shows what you did since you joined. The time stops when you don't mine for a minute.", Panel.SESSION));
 			options.add(new Choice("Style", "Short: only the speed. Full: also what you collected.", SessionPanel.STYLES, () -> c.sessionStyle, v -> c.sessionStyle = v));
@@ -424,7 +435,7 @@ public class SettingsScreen extends Screen {
 
 	/** Distanza tra le opzioni: più stretta dove sono tante. */
 	private static int step() {
-		return tab == PANELS ? 12 : tab == MOBS ? 13 : tab == 0 ? 15 : 17;
+		return tab == PANELS ? 12 : tab == MOBS ? 13 : tab == 0 ? 13 : 17;
 	}
 
 	private int optionY(int i) {

@@ -38,6 +38,12 @@ public class Config {
 	public boolean fullLibrary = true;
 	/** E per l'enchanting table. */
 	public boolean fullEnchants = true;
+	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
+	public boolean travelMap = true;
+	public float mapZoom = 0;
+	public double mapX = 0;
+	public double mapZ = 0;
+	public List<String> mapKnown = new ArrayList<>();
 	/** Animazione dell'estrazione degli aspetti: RollScreen.STYLES. */
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
@@ -126,6 +132,11 @@ public class Config {
 	/** Bonus temporanei: BonusPanel.STYLES */
 	public Spot bonuses = new Spot(0.49f, 0.6f);
 	public int bonusStyle = 0;
+	/** Minimappa (MapPanel): STYLES, DIRECTIONS e ZOOMS. */
+	public Spot miniMap = new Spot(1f, 1f);
+	public int miniStyle = 0;
+	public int miniDirection = 0;
+	public int miniZoom = 1;
 	public Spot session = new Spot(1f, 0.02f);
 	/** SessionPanel.STYLES */
 	public int sessionStyle = 0;
@@ -191,7 +202,7 @@ public class Config {
 	}
 
 	private List<Spot> spots() {
-		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, bonuses, session, goals, claude, board, mining, pet, party, objectives);
+		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, bonuses, session, goals, miniMap, claude, board, mining, pet, party, objectives);
 	}
 
 	/** Posizione, dimensione e gruppi di tutti i riquadri come all'inizio; accesi e spenti restano così. */
@@ -271,6 +282,14 @@ public class Config {
 		Config d = new Config();
 		bonuses = d.bonuses;
 		bonusStyle = d.bonusStyle;
+	}
+
+	public void resetMiniMap() {
+		Config d = new Config();
+		miniMap = d.miniMap;
+		miniStyle = d.miniStyle;
+		miniDirection = d.miniDirection;
+		miniZoom = d.miniZoom;
 	}
 
 	public void resetSession() {
@@ -407,6 +426,10 @@ public class Config {
 		timers = fix(timers, d.timers);
 		bonuses = fix(bonuses, d.bonuses);
 		bonusStyle = Math.clamp(bonusStyle, 0, BonusPanel.STYLES.length - 1);
+		miniMap = fix(miniMap, d.miniMap);
+		miniStyle = Math.clamp(miniStyle, 0, MapPanel.STYLES.length - 1);
+		miniDirection = Math.clamp(miniDirection, 0, MapPanel.DIRECTIONS.length - 1);
+		miniZoom = Math.clamp(miniZoom, 0, MapPanel.ZOOMS.length - 1);
 		session = fix(session, d.session);
 		timerStyle = Math.clamp(timerStyle, 0, TimersPanel.STYLES.length - 1);
 		sessionStyle = Math.clamp(sessionStyle, 0, SessionPanel.STYLES.length - 1);

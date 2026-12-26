@@ -36,6 +36,11 @@ public final class Compass {
 		place = null;
 	}
 
+	/** Il posto indicato adesso è questo? L'icona si chiama "nv_<posto>" (qolNav). */
+	static boolean shows(String key) {
+		return place != null && place.icon().equals("nv_" + key);
+	}
+
 	/** "icona|x|y|z|nome" o "-" */
 	static void handle(String line) {
 		String[] p = line.split("\\|", 5);

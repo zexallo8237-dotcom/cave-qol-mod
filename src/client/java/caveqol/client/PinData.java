@@ -102,6 +102,7 @@ public final class PinData {
 		Panel.resetAll();
 		DropAlert.reset();
 		Compass.reset();
+		CaveMap.reset();
 		MobBars.reset();
 		DamageNumbers.reset();
 		version++;
@@ -137,7 +138,7 @@ public final class PinData {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",abil=on,preview=on,roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",wide=on" + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",abil=on,preview=on,roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",wide=on,map=" + on(c.travelMap) + ",mini=" + on(c.miniMap.show) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
 	}
 
 	private static String on(boolean on) {
@@ -198,6 +199,8 @@ public final class PinData {
 				(rest.startsWith("pet") ? Config.get().pet : Config.get().objectives).show = on;
 				Config.save();
 			}
+			case "map" -> CaveMap.handle(rest);
+			case "mates" -> CaveMap.handleMates(rest);
 			case "nav" -> Compass.handle(rest);
 			case "timers" -> Panel.TIMERS.handle(rest);
 			case "bonus" -> Panel.BONUSES.handle(rest);
