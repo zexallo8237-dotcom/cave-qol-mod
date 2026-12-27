@@ -133,16 +133,16 @@ public final class PinData {
 		TreeData.tick();
 	}
 
-	/** Tutte le scelte in un comando solo: il server espelle chi ne manda troppi. */
+	/** Tutte le scelte in un comando solo: il server espelle chi ne manda troppi, e anche chi supera 256 caratteri (ora al massimo 235). */
 	private static String options() {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",abil=on,preview=on,roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",wide=on,map=" + on(c.travelMap) + ",mini=" + on(c.miniMap.show) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",abil=1,preview=1,roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",wide=1,hex=1,map=" + on(c.travelMap) + ",mini=" + on(c.miniMap.show) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show);
 	}
 
 	private static String on(boolean on) {
-		return on ? "on" : "off";
+		return on ? "1" : "0";
 	}
 
 	/** on = tolte dalla scoreboard, keep = anche lì */
@@ -269,7 +269,33 @@ public final class PinData {
 		return List.copyOf(list);
 	}
 
+	/** Codici colore con &amp;, anche esadecimali: "&amp;x&amp;B&amp;4&amp;8&amp;C&amp;F&amp;F". */
 	static Component legacy(String text) {
+		java.util.regex.Matcher m = HEX.matcher(text);
+		if (!m.find()) {
+			return plain(text);
+		}
+		net.minecraft.network.chat.MutableComponent out = Component.empty();
+		int from = 0;
+		Integer color = null;
+		do {
+			colored(out, text.substring(from, m.start()), color);
+			color = Integer.parseInt(m.group().substring(2).replaceAll("[&§]", ""), 16);
+			from = m.end();
+		} while (m.find());
+		colored(out, text.substring(from), color);
+		return out;
+	}
+
+	private static final java.util.regex.Pattern HEX = java.util.regex.Pattern.compile("[&§][xX](?:[&§][0-9a-fA-F]){6}");
+
+	private static void colored(net.minecraft.network.chat.MutableComponent out, String part, Integer color) {
+		if (!part.isEmpty()) {
+			out.append(color == null ? plain(part) : plain(part).withColor(color));
+		}
+	}
+
+	private static net.minecraft.network.chat.MutableComponent plain(String text) {
 		return Component.literal(text.replaceAll("&(?=[0-9a-fk-orA-FK-OR])", "§"));
 	}
 
