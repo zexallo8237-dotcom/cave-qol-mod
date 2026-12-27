@@ -230,7 +230,7 @@ public final class DamageNumbers {
 		long now = System.currentTimeMillis();
 		long start = now - now % LOOP;
 		MobBars.State s = new MobBars.State();
-		s.name = "Iron Husk";
+		s.name = "Iron Minotaur";
 		s.icon = "iron_ingot";
 		s.set(40, 40, start);
 		List<Hit> hits = new ArrayList<>();

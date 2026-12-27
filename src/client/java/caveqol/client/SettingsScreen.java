@@ -33,7 +33,7 @@ public class SettingsScreen extends Screen {
 	private static final int ON = 0xFF55FF55;
 	private static final int OFF = 0xFF787882;
 	/** Schede a sinistra e la pagina che aprono; Panels apre l'ultimo riquadro scelto. */
-	private static final String[] TABS = {"General", "Panels", "Compass", "Rare Drops", "Mobs"};
+	private static final String[] TABS = {"General", "Screens", "Panels", "Compass", "Rare Drops", "Mobs"};
 	private static final String CUSTOM = "Custom";
 	private static final String[][] COLORS = {{"Gray", Config.GRAY}, {"White", "F0F0F5"}, {"Gold", "FFAA00"}, {"Aqua", "55DDFF"},
 			{"Green", "55FF55"}, {"Purple", "AA55FF"}, {"Pink", "FF7AC8"}, {CUSTOM, null}};
@@ -58,6 +58,8 @@ public class SettingsScreen extends Screen {
 	static final int CLAUDE = 18;
 	static final int BONUSES = 19;
 	static final int MINIMAP = 20;
+	/** Le schermate della mod al posto dei menu del server. */
+	static final int SCREENS = 21;
 	/** Riga di Border Color nella pagina Look and Merging. */
 	private static final int COLOR_ROW = 8;
 	/** Elenco dei riquadri: da SIDE a LIST_END. */
@@ -159,15 +161,16 @@ public class SettingsScreen extends Screen {
 	private static int page(int i) {
 		return switch (i) {
 			case 0 -> 0;
-			case 1 -> lastPanel;
-			case 2 -> COMPASS;
-			case 3 -> DROPS;
+			case 1 -> SCREENS;
+			case 2 -> lastPanel;
+			case 3 -> COMPASS;
+			case 4 -> DROPS;
 			default -> MOBS;
 		};
 	}
 
 	private static boolean open(int i) {
-		return i == 1 ? panels() : tab == page(i);
+		return i == 2 ? panels() : tab == page(i);
 	}
 
 	/** Ultima pagina aperta nella scheda Panels. */
@@ -232,6 +235,13 @@ public class SettingsScreen extends Screen {
 		if (tab == 0) {
 			options.add(new Toggle("Still Menu Icons", "Icons in the server menus no longer jump to the cursor when you click them.",
 					() -> c.stillMenuIcons, v -> c.stillMenuIcons = v));
+			options.add(new Toggle("Trails", "Draws the trails from /cosmetics just like in their preview. Off: the normal game particles.", () -> c.trails, v -> c.trails = v));
+			options.add(new Toggle("Fishing Bar", "Draws the bar that shows when to reel in. Off: the simple bar of the server.", () -> c.fishBar, v -> c.fishBar = v));
+			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
+					() -> c.menuSearch, v -> c.menuSearch = v));
+			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
+			options.add(new Toggle("Update Messages", "Tells you in chat, once an hour, when there is a new version of this mod.", () -> c.updateMessages, v -> c.updateMessages = v));
+		} else if (tab == SCREENS) {
 			options.add(new Toggle("Custom Heart of the Cave", "Shows the whole Heart of the Cave and Heart of the Tide on one screen. Turn it off to go back to the normal server menu.",
 					() -> c.fullHotc, v -> c.fullHotc = v));
 			options.add(new Toggle("Custom Guild Tree", "Shows the whole Guild Tree on one screen. Turn it off to go back to the normal server menu.",
@@ -247,12 +257,6 @@ public class SettingsScreen extends Screen {
 			options.add(new Toggle("Custom Travel Map", "Shows a map of the cave when you use Fast Travel. Turn it off to go back to the normal server menu.",
 					() -> c.travelMap, v -> c.travelMap = v));
 			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
-			options.add(new Toggle("Trails", "Draws the trails from /cosmetics just like in their preview. Off: the normal game particles.", () -> c.trails, v -> c.trails = v));
-			options.add(new Toggle("Fishing Bar", "Draws the bar that shows when to reel in. Off: the simple bar of the server.", () -> c.fishBar, v -> c.fishBar = v));
-			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
-					() -> c.menuSearch, v -> c.menuSearch = v));
-			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
-			options.add(new Toggle("Update Messages", "Tells you in chat, once an hour, when there is a new version of this mod.", () -> c.updateMessages, v -> c.updateMessages = v));
 		} else if (tab == COMMISSIONS) {
 			options.add(show("Shows your active commissions in their own panel.", Panel.COMMISSIONS));
 			options.add(new Toggle("Keep in Scoreboard", "Also keeps the pinned commissions in the scoreboard.",
@@ -440,7 +444,7 @@ public class SettingsScreen extends Screen {
 
 	/** Distanza tra le opzioni: più stretta dove sono tante. */
 	private static int step() {
-		return tab == PANELS ? 12 : tab == MOBS ? 13 : tab == 0 ? 13 : 17;
+		return tab == PANELS ? 12 : tab == MOBS ? 13 : 17;
 	}
 
 	private int optionY(int i) {
@@ -594,6 +598,8 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		int line = y + (tab == PANELS ? 139 : panels() ? 114 : tab == MOBS ? 127 : 150);
+		// mai sopra alle opzioni, anche se un giorno sono di più
+		line = Math.max(line, optionY(options.size() - 1) + 13);
 		int help = x + W - 10 - a;
 		g.fill(left() + 1, line, x + W - 1, line + 1, EDGE);
 		long time = System.currentTimeMillis();

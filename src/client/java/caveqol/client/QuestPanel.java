@@ -86,7 +86,7 @@ public final class QuestPanel extends Panel {
 
 	static QuestPanel commissions() {
 		return new QuestPanel("commissions", SettingsScreen.COMMISSIONS, "Commissions", "Commissions", "commissions", "comm_menu", Items.PAPER, false, null, () -> Config.get().commissions,
-				List.of(row("#pick", 96, 150, "Mine Iron Ore"), row("#sword", 1, 3, "Kill Iron Husks")));
+				List.of(row("#pick", 96, 150, "Mine Iron Ore"), row("#sword", 1, 3, "Kill Iron Minotaurs")));
 	}
 
 	static QuestPanel guild() {
