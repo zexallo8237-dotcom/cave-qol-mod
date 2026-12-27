@@ -242,6 +242,8 @@ public class SettingsScreen extends Screen {
 					() -> c.fullEnchants, v -> c.fullEnchants = v));
 			options.add(new Toggle("Custom Stats", "Shows all your stats and where they come from on one screen. Turn it off to go back to the normal server menu.",
 					() -> c.fullStats, v -> c.fullStats = v));
+			options.add(new Toggle("Custom Aquarium", "Shows your trophy fish swimming in one big tank. Turn it off to go back to the normal server menu.",
+					() -> c.fullAquarium, v -> c.fullAquarium = v));
 			options.add(new Toggle("Custom Travel Map", "Shows a map of the cave when you use Fast Travel. Turn it off to go back to the normal server menu.",
 					() -> c.travelMap, v -> c.travelMap = v));
 			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
