@@ -318,7 +318,7 @@ final class HealthHud {
 				fill(g, x + 93, y - 9, 88, 7, GREEN, exp, false);
 				g.nextStratum();
 				g.centeredText(font, text, x + 45, y - 10, WHITE);
-				g.centeredText(font, "Lv " + level, x + 137, y - 10, WHITE);
+				g.centeredText(font, "" + level, x + 137, y - 10, WHITE);
 			}
 			case 1 -> {
 				panel(g, x, y - 16, 14);
@@ -336,7 +336,7 @@ final class HealthHud {
 				fill(g, x + 1, y - 4, 88, 2, RED, life, false);
 				fill(g, x + 93, y - 4, 88, 2, GREEN, exp, true);
 				g.text(font, text, x, y - 15, red, true);
-				g.text(font, "Lv " + level, x + 182 - font.width("Lv " + level), y - 15, green, true);
+				g.text(font, "" + level, x + 182 - font.width("" + level), y - 15, green, true);
 			}
 			case 3 -> {
 				vanilla(g, x, y - 6, 90, life, true);
@@ -349,11 +349,11 @@ final class HealthHud {
 			case 4 -> {
 				panel(g, x, y - 27, 26);
 				g.fill(x, y - 14, x + 2, y - 1, 0xFF000000 | GREEN[3]);
-				int from = Math.max(48, 12 + Math.max(font.width(text), font.width("Lv " + level)));
+				int from = Math.max(48, 12 + Math.max(font.width(text), font.width("" + level)));
 				fill(g, x + from, y - 22, 176 - from, 5, RED, life, false);
 				fill(g, x + from, y - 10, 176 - from, 5, GREEN, exp, false);
 				g.text(font, text, x + 6, y - 24, WHITE, true);
-				g.text(font, "Lv " + level, x + 6, y - 12, green, true);
+				g.text(font, "" + level, x + 6, y - 12, green, true);
 			}
 			case 5 -> {
 				g.fill(x, y - 8, x + 182, y - 1, BLACK);
