@@ -92,6 +92,10 @@ public final class TreeData {
 		public final List<Path> paths = new ArrayList<>();
 		public final Map<String, Node> nodes = new LinkedHashMap<>();
 		public final List<Component> bonuses = new ArrayList<>();
+		/** Enchanting con l'inventario: caselle con un oggetto incantabile (vero = si può migliorare), null = elenco dei pezzi. */
+		public Map<Integer, Boolean> slots;
+		/** Casella dell'oggetto mostrato: 0-35 inventario, 40 mano secondaria, 101-104 armatura, -1 = niente. */
+		public int pick = -1;
 	}
 
 	private Tree tree;
@@ -148,6 +152,7 @@ public final class TreeData {
 		waiting = 0;
 		pending = 0;
 		pendingKey = null;
+		picking = 0;
 	}
 
 	/** Livelli chiesti ma non ancora confermati per questo nodo. */
@@ -157,7 +162,7 @@ public final class TreeData {
 
 	/** Si può ancora chiedere questo numero di livelli? */
 	public boolean canUpgrade(Node node, int levels) {
-		return levels > 0 && (pendingKey == null || node.key.equals(pendingKey)) && pending(node) + levels <= node.affordable();
+		return levels > 0 && picking == 0 && (pendingKey == null || node.key.equals(pendingKey)) && pending(node) + levels <= node.affordable();
 	}
 
 	/** I clic veloci si sommano e partono insieme. */
@@ -172,6 +177,19 @@ public final class TreeData {
 		if (spam <= LIMIT && canPin()) {
 			send(pinCommand + " " + node.key);
 		}
+	}
+
+	/** Tick rimasti ad aspettare l'oggetto appena scelto: intanto non si incanta niente. */
+	private int picking;
+
+	/** Enchanting: mostra l'oggetto di un'altra casella. */
+	public boolean pick(int place) {
+		if (pendingKey != null || picking > 0 || spam > LIMIT) {
+			return false;
+		}
+		picking = ANSWER_TICKS;
+		send("epick " + place);
+		return true;
 	}
 
 	/** Accende o spegne un modificatore. */
@@ -196,6 +214,9 @@ public final class TreeData {
 	}
 
 	private void sendPending() {
+		if (picking > 0) {
+			picking--;
+		}
 		if (waiting > 0 && --waiting == 0) {
 			// nessuna risposta: si riparte da quello che dice il server
 			pending = 0;
@@ -266,7 +287,19 @@ public final class TreeData {
 				incoming.parts.add(new Part(Integer.parseInt(w[0]), w[1], Integer.parseInt(w[2]), Integer.parseInt(w[3]), w[4].strip()));
 			}
 			case "bonus" -> incoming.bonuses.add(text(rest));
+			case "pick" -> {
+				String[] w = rest.strip().split(" ");
+				incoming.pick = Integer.parseInt(w[0]);
+				incoming.slots = new HashMap<>();
+				if (!w[1].equals("-")) {
+					for (String part : w[1].split(",")) {
+						String[] v = part.split(":");
+						incoming.slots.put(Integer.parseInt(v[0]), v[1].equals("1"));
+					}
+				}
+			}
 			case "end" -> {
+				picking = 0;
 				String[] w = rest.split(" ");
 				incoming.pinned = w[2];
 				tree = incoming;

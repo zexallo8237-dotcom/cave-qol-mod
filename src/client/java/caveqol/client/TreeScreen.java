@@ -13,13 +13,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 
 /**
  * Un albero intero su una schermata (Heart of the Cave, Heart of the Tide, Guild Tree, Enchant
  * Library): albero a sinistra, nodo scelto a destra. La Enchant Library ha un
  * albero per pezzo e un elenco dei pezzi ancora più a sinistra; l'enchanting table
- * ("books") ha in mezzo l'oggetto e intorno i libri dei suoi enchant.
+ * ("books") ha in mezzo l'oggetto e intorno i libri dei suoi enchant, e sotto l'inventario
+ * da cui si sceglie l'oggetto, con accanto l'armatura indossata.
  */
 public class TreeScreen extends Screen {
 	private static final int SIDE_W = 222;
@@ -33,6 +35,9 @@ public class TreeScreen extends Screen {
 	/** Enchanting table: mezza casella di un libro e dell'oggetto al centro. */
 	private static final int BOOK = 22;
 	private static final int ITEM = 26;
+	/** Altezza della parte con l'inventario. */
+	private static final int INV_H = 94;
+	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	private static final String[] ROMAN = {"-", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
 
 	private static final int WHITE = 0xFFFFFFFF;
@@ -63,6 +68,8 @@ public class TreeScreen extends Screen {
 	private int treeW;
 	/** Quanto spazio prende l'elenco dei pezzi. */
 	private final int partsW;
+	/** Enchanting con l'inventario sotto (server dalla 1.42). */
+	private final boolean inv;
 	private int w;
 	private final List<Button> buttons = new ArrayList<>();
 	private List<Segment> segments = List.of();
@@ -80,7 +87,8 @@ public class TreeScreen extends Screen {
 		px = books ? 104 : parts ? 62 : 80;
 		py = books ? 74 : parts ? 57 : 52;
 		treeW = parts ? 332 : 4 * px + 108;
-		partsW = parts ? PART_W + 6 : 0;
+		inv = books && data.tree() != null && data.tree().slots != null;
+		partsW = parts && !inv ? PART_W + 6 : 0;
 		w = 12 + partsW + treeW + 16 + SIDE_W + 12;
 	}
 
@@ -95,6 +103,11 @@ public class TreeScreen extends Screen {
 			if (!tree.parts.isEmpty() && selected != null && !selected.key.equals(shown)) {
 				part = selected.tree;
 			}
+			if (inv && selected == null) {
+				// oggetto nuovo: il primo enchant che si può migliorare
+				best();
+				selected = data.selected();
+			}
 			shown = selected == null ? null : selected.key;
 		}
 		if (books) {
@@ -104,12 +117,12 @@ public class TreeScreen extends Screen {
 			treeW = wide ? 432 : 332;
 			w = 12 + partsW + treeW + 16 + SIDE_W + 12;
 		}
-		if (partsW == 0) {
+		if (partsW == 0 && !books) {
 			px = tree.cols > 5 ? 70 : 80;
 			treeW = (tree.cols - 1) * px + 108;
 			w = 12 + treeW + 16 + SIDE_W + 12;
 		}
-		h = TOP + treeHeight(tree) + 16;
+		h = TOP + treeHeight(tree) + 16 + (inv ? INV_H : 0);
 		// su uno schermo piccolo si rimpicciolisce tutto
 		scale = Math.min(1f, Math.min((width - 8f) / w, (height - 8f) / h));
 		x = Math.round((width / scale - w) / 2);
@@ -124,11 +137,11 @@ public class TreeScreen extends Screen {
 	}
 
 	private boolean open(TreeData.Node n) {
-		return n.tree == 0 || n.tree == part;
+		return open(n.tree);
 	}
 
 	private boolean open(int tree) {
-		return tree == 0 || tree == part;
+		return tree == 0 || tree == (inv ? 1 : part);
 	}
 
 	private int treeHeight(TreeData.Tree tree) {
@@ -146,7 +159,7 @@ public class TreeScreen extends Screen {
 	private int nodeY(int row) {
 		int low = 1;
 		int high = built.rows;
-		if (partsW > 0) {
+		if (partsW > 0 || books) {
 			// gli alberi della Library non usano tutte le righe: si centrano
 			low = nodes().stream().mapToInt(n -> n.row).min().orElse(1);
 			high = nodes().stream().mapToInt(n -> n.row).max().orElse(5);
@@ -248,10 +261,19 @@ public class TreeScreen extends Screen {
 			g.text(font, all, right - font.width(all), y + 12, DIM, true);
 			g.text(font, "" + owned, right - font.width(all) - font.width("" + owned), y + 12, SUB, true);
 		}
-		parts(g, mx, my);
+		if (!inv) {
+			parts(g, mx, my);
+		}
 		tree(g, mx, my);
 		side(g, mx, my);
+		if (inv) {
+			inventory(g, mx, my);
+		}
 		g.pose().popMatrix();
+		ItemStack over = inv ? stack(slotAt(mx, my)) : ItemStack.EMPTY;
+		if (!over.isEmpty()) {
+			g.setTooltipForNextFrame(font, over, mouseX, mouseY);
+		}
 		super.extractRenderState(g, mouseX, mouseY, delta);
 	}
 
@@ -282,6 +304,80 @@ public class TreeScreen extends Screen {
 				arrow(g, x + 12 + PART_W - 7, py + 9);
 			}
 		}
+	}
+
+	// --- inventario dell'enchanting: 0-35, 40 = mano secondaria (solo se piena), 101-104 = armatura indossata
+
+	private ItemStack stack(int place) {
+		if (place < 0 || minecraft.player == null) {
+			return ItemStack.EMPTY;
+		}
+		return place > 100 ? minecraft.player.getItemBySlot(ARMOR[place - 101]) : place == 40 ? minecraft.player.getOffhandItem() : minecraft.player.getInventory().getItem(place);
+	}
+
+	private int invX() {
+		return x + (w - 162) / 2;
+	}
+
+	private int invY() {
+		return y + h - INV_H + 4;
+	}
+
+	/** Armatura in colonna a sinistra, allineata alle righe dell'inventario. */
+	private int slotX(int place) {
+		return place > 100 ? invX() - 32 : place == 40 ? invX() + 176 : invX() + place % 9 * 18;
+	}
+
+	private int slotY(int place) {
+		int row = place > 100 ? place - 101 : place == 40 || place < 9 ? 3 : place / 9 - 1;
+		return invY() + row * 18 + (row == 3 && place <= 100 ? 4 : 0);
+	}
+
+	private int slotAt(double mx, double my) {
+		for (int place = 0; place <= 104; place++) {
+			if (slotShown(place) && in(mx, my, slotX(place), slotY(place), 18, 18)) {
+				return place;
+			}
+		}
+		return -1;
+	}
+
+	private boolean slotShown(int place) {
+		return place < 36 || place > 100 || place == 40 && !stack(40).isEmpty();
+	}
+
+	private void inventory(GuiGraphicsExtractor g, int mx, int my) {
+		g.fill(x + 12, invY() - 9, x + w - 12, invY() - 8, EDGE);
+		int hover = slotAt(mx, my);
+		for (int place = 0; place <= 104; place++) {
+			if (!slotShown(place)) {
+				continue;
+			}
+			int sx = slotX(place);
+			int sy = slotY(place);
+			boolean picked = place == built.pick;
+			ItemStack stack = stack(place);
+			Boolean ready = stack.isEmpty() ? null : built.slots.get(place);
+			g.fill(sx, sy, sx + 18, sy + 18, picked ? WHITE : place == hover && ready != null ? SUB : EDGE);
+			g.fill(sx + 1, sy + 1, sx + 17, sy + 17, picked ? 0xFF26362C : TREE_BACK);
+			if (stack.isEmpty()) {
+				continue;
+			}
+			g.item(stack, sx + 1, sy + 1);
+			g.itemDecorations(font, stack, sx + 1, sy + 1);
+			g.nextStratum();
+			if (ready == null) {
+				// non si può incantare: sbiadito
+				g.fill(sx + 1, sy + 1, sx + 17, sy + 17, TREE_BACK & 0xFFFFFF | 0xB4000000);
+			} else if (ready) {
+				arrow(g, sx + 14, sy + 1);
+			}
+		}
+	}
+
+	/** Sceglie un nodo da migliorare, altrimenti il più in basso (nei libri quello in alto a sinistra). */
+	private void best() {
+		nodes().stream().min(java.util.Comparator.comparingInt(o -> (books ? o.col * 5 - o.row : o.row) + (o.can && !o.maxed() ? 0 : 50))).ifPresent(o -> data.select(o.key));
 	}
 
 	private int partY(int index) {
@@ -368,7 +464,11 @@ public class TreeScreen extends Screen {
 	/** Enchanting table: l'oggetto al centro e i suoi enchant ai lati. */
 	private void books(GuiGraphicsExtractor g, int mx, int my) {
 		int center = nodeX(3);
-		TreeData.Part open = built.parts.get(part - 1);
+		if (built.parts.isEmpty()) {
+			g.centeredText(font, "Nothing to enchant in your inventory", center, y + TOP + treeHeight(built) / 2 - 4, SUB);
+			return;
+		}
+		TreeData.Part open = built.parts.get(inv ? 0 : part - 1);
 		ItemStack held = PinData.item(open.icon());
 		if (held.isEmpty()) {
 			int middle = y + TOP + treeHeight(built) / 2;
@@ -440,7 +540,7 @@ public class TreeScreen extends Screen {
 		buttons.clear();
 		int a = x + 12 + partsW + treeW + 16;
 		int right = a + SIDE_W;
-		int bottom = y + h - 28;
+		int bottom = y + h - 28 - (inv ? INV_H : 0);
 		buttons.add(new Button(data.backName, right - 146, bottom, 70, true, null, () -> minecraft.getConnection().sendCommand(data.backCommand)));
 		buttons.add(new Button("Done", right - 70, bottom, 70, true, null, this::onClose));
 		int yy = y + 36;
@@ -623,12 +723,21 @@ public class TreeScreen extends Screen {
 				}
 			}
 		}
+		if (inv) {
+			int place = slotAt(mx, my);
+			if (place >= 0) {
+				if (place != built.pick && built.slots.containsKey(place) && !stack(place).isEmpty() && data.pick(place)) {
+					click();
+				}
+				return true;
+			}
+		}
 		for (TreeData.Part p : built.parts) {
-			if (event.button() == 0 && p.index() != part && in(mx, my, x + 12, partY(p.index()), PART_W, PART_H - 2)) {
+			if (!inv && event.button() == 0 && p.index() != part && in(mx, my, x + 12, partY(p.index()), PART_W, PART_H - 2)) {
 				part = p.index();
 				click();
 				// a destra un nodo da migliorare, altrimenti il più in basso
-				nodes().stream().min(java.util.Comparator.comparingInt(o -> (books ? o.col * 5 - o.row : o.row) + (o.can && !o.maxed() ? 0 : 50))).ifPresent(o -> data.select(o.key));
+				best();
 				shown = data.selected() == null ? null : data.selected().key;
 				return true;
 			}
