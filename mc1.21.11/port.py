@@ -46,6 +46,11 @@ FILES = {
         ('import net.minecraft.util.LightCoordsUtil;', 'import net.minecraft.client.renderer.LevelRenderer;'),
         ('LightCoordsUtil.getLightCoords(', 'LevelRenderer.getLightColor('),
     ],
+    'BossFx.java': [
+        ('WorldRenderEvents.COLLECT_SUBMITS', 'WorldRenderEvents.BEFORE_ENTITIES'),
+        ('context.levelState()', 'context.worldState()'), ('context.poseStack()', 'context.matrices()'),
+        ('context.submitNodeCollector()', 'context.commandQueue()'),
+    ],
     'Trails.java': [
         ('WorldRenderEvents.COLLECT_SUBMITS', 'WorldRenderEvents.BEFORE_ENTITIES'),
         ('context.levelState()', 'context.worldState()'), ('context.poseStack()', 'context.matrices()'),

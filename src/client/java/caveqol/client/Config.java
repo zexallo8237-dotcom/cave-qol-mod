@@ -50,6 +50,8 @@ public class Config {
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
 	public boolean trails = true;
+	/** Effetti dei boss disegnati dalla mod (BossFx). */
+	public boolean bossFx = true;
 	/** Barra della pesca (FishBar) al posto di quella fatta di caratteri dal server. */
 	public boolean fishBar = true;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
@@ -318,6 +320,7 @@ public class Config {
 		mobModels = d.mobModels;
 		mobSpawns = d.mobSpawns;
 		mobKills = d.mobKills;
+		bossFx = d.bossFx;
 	}
 
 	public void resetMobs() {

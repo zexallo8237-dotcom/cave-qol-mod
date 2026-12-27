@@ -77,7 +77,7 @@ public final class GoalsPanel extends Panel {
 	@Override
 	protected boolean measure(Font font, boolean settings) {
 		rows = received.isEmpty() && settings ? List.of(row("#pearl", 146, 211, "&6Abyssal Pearl", "Drowned Keeper"),
-				row("#gear", 130, 37, "&6Rusted Gear", "Iron Minotaur"), row("#fang", 15, 35, "&aZombie Fang", "Mossy Golem")) : received;
+				row("#gear", 130, 37, "&6Rusted Gear", "Iron Minotaur"), row("#fang", 15, 35, "&aStone Fang", "Mossy Golem")) : received;
 		if (rows.isEmpty()) {
 			return false;
 		}

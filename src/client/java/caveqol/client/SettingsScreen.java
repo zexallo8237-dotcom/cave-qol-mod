@@ -2,6 +2,7 @@ package caveqol.client;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -15,25 +16,27 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Impostazioni: categorie a sinistra, opzioni a destra, spiegazione in basso. */
+/**
+ * Impostazioni: schede a sinistra, ricerca in alto a destra, una scheda per opzione con la sua spiegazione.
+ * I riquadri accesi si vedono tutti intorno alla finestra: un clic apre la pagina di quello (Dock.release).
+ */
 public class SettingsScreen extends Screen {
-	private static final int W = 410;
-	private static final int H = 240;
-	private static final int SIDE = 84;
-	/** Altezza di una scheda. */
-	private static final int TAB = 16;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
+	private static final int HELP = 0xFF8C8C96;
 	private static final int BACK = 0xFF1A1A1E;
 	private static final int MID = 0xFF2E2E35;
 	private static final int EDGE = 0xFF4E4E58;
+	private static final int CARD = 0xFF25252B;
+	private static final int CARD_EDGE = 0xFF3A3A44;
 	private static final int ON = 0xFF55FF55;
 	private static final int OFF = 0xFF787882;
-	/** Schede a sinistra e la pagina che aprono; Panels apre l'ultimo riquadro scelto. */
-	private static final String[] TABS = {"General", "Screens", "Panels", "Compass", "Rare Drops", "Mobs"};
+	private static final int FOUND = 0xFFD25A;
 	private static final String CUSTOM = "Custom";
 	private static final String[][] COLORS = {{"Gray", Config.GRAY}, {"White", "F0F0F5"}, {"Gold", "FFAA00"}, {"Aqua", "55DDFF"},
 			{"Green", "55FF55"}, {"Purple", "AA55FF"}, {"Pink", "FF7AC8"}, {CUSTOM, null}};
@@ -60,27 +63,49 @@ public class SettingsScreen extends Screen {
 	static final int MINIMAP = 20;
 	/** Le schermate della mod al posto dei menu del server. */
 	static final int SCREENS = 21;
-	/** Riga di Border Color nella pagina Look and Merging. */
-	private static final int COLOR_ROW = 8;
-	/** Elenco dei riquadri: da SIDE a LIST_END. */
+	/** Colonna delle schede; nelle pagine dei riquadri c'è anche l'elenco, da SIDE a LIST_END. */
+	private static final int SIDE = 88;
 	private static final int LIST_END = 200;
-	private static final int ROW = 15;
-	/** I due pulsanti sopra all'elenco: Look (l'aspetto) e Move (MoveScreen). */
-	private static final int TOP_W = 52;
-	private static final int TOP_H = 27;
-	private static ItemStack look;
-	private static ItemStack move;
+	/** Altezza di una scheda. */
+	private static final int TAB = 22;
+	/** Spazio tra due opzioni. */
+	private static final int GAP = 3;
+	/** Larghezza dell'esempio accanto alle opzioni dei mob. */
+	private static final int BESIDE = 118;
+	private static final int BUTTON = 62;
+
+	/** Un'icona è un oggetto o, se vuoto, un disegno della mod. */
+	private record Icon(ItemStack item, String file) {
+	}
+
+	private static Icon icon(Item item, String key) {
+		return new Icon(PinData.model(item, key), null);
+	}
+
+	/** Una scheda a sinistra e la pagina che apre. */
+	private record Category(String name, int page, Icon icon) {
+	}
+
+	private static List<Category> categories;
+
+	private static List<Category> categories() {
+		if (categories == null) {
+			categories = List.of(
+					new Category("General", 0, icon(Items.REDSTONE_TORCH, "menu_settings")),
+					new Category("Screens", SCREENS, icon(Items.HEART_OF_THE_SEA, "menu_hotc")),
+					new Category("Panels", PANELS, icon(PinData.vanilla("map"), "opt_bar")),
+					new Category("Compass", COMPASS, icon(Items.COMPASS, "guide_menu")),
+					new Category("Rare Drops", DROPS, icon(Items.NETHER_STAR, "stat_magic_find")),
+					new Category("Mobs", MOBS, icon(Items.ROTTEN_FLESH, "guide_mobs")));
+		}
+		return categories;
+	}
 
 	/** Un riquadro nell'elenco; l'icona è un oggetto o, se vuoto, un disegno della mod. */
 	private record Entry(Panel panel, String name, ItemStack item, String icon) {
 	}
 
 	private static List<Entry> list;
-
-	/** Con il riquadro degli owner le righe sono una in più: un po' più strette. */
-	private static int row() {
-		return Math.min(ROW, (H - 39) / list().size());
-	}
 
 	private static List<Entry> list() {
 		if (list != null && Panel.CLAUDE.allowed() != (list.getLast().panel() == Panel.CLAUDE)) {
@@ -158,21 +183,6 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
-	private static int page(int i) {
-		return switch (i) {
-			case 0 -> 0;
-			case 1 -> SCREENS;
-			case 2 -> lastPanel;
-			case 3 -> COMPASS;
-			case 4 -> DROPS;
-			default -> MOBS;
-		};
-	}
-
-	private static boolean open(int i) {
-		return i == 2 ? panels() : tab == page(i);
-	}
-
 	/** Ultima pagina aperta nella scheda Panels. */
 	private static int lastPanel = PANELS;
 	private static int tab;
@@ -185,34 +195,48 @@ public class SettingsScreen extends Screen {
 	private sealed interface Option {
 		String name();
 
+		/** Spiegazione breve sotto al nome; vuota se il nome basta. */
 		String help();
+
+		Icon icon();
 	}
 
-	private record Toggle(String name, String help, BooleanSupplier get, Consumer<Boolean> set) implements Option {
+	private record Toggle(String name, String help, Icon icon, BooleanSupplier get, Consumer<Boolean> set) implements Option {
 	}
 
-	private record Slider(String name, String help, int min, int max, int step, IntSupplier get, IntConsumer set) implements Option {
+	private record Slider(String name, String help, Icon icon, int min, int max, int step, IntSupplier get, IntConsumer set) implements Option {
 	}
 
 	/** Scelta tra più valori: ogni clic passa al prossimo. */
-	private record Choice(String name, String help, String[] values, IntSupplier get, IntConsumer set) implements Option {
+	private record Choice(String name, String help, Icon icon, String[] values, IntSupplier get, IntConsumer set) implements Option {
 	}
 
-	private record Color(String name, String help) implements Option {
+	private record Color(String name, String help, Icon icon) implements Option {
 	}
 
 	private record Button(String name, int x, Runnable action) {
 	}
 
+	/** Una riga dell'elenco: un'opzione, o il titolo di una pagina nei risultati della ricerca (option vuoto). */
+	private record Row(int page, Option option, List<FormattedCharSequence> help, int top, int h) {
+	}
+
 	private final Screen parent;
-	private final List<Option> options = new ArrayList<>();
+	private final List<Row> rows = new ArrayList<>();
 	private final List<Button> buttons = new ArrayList<>();
+	private int w;
+	private int h;
 	private int x;
 	private int y;
 	private Slider dragging;
+	private boolean barDragged;
 	private boolean colorsOpen;
 	private boolean custom;
 	private EditBox hex;
+	private EditBox search;
+	private String query = "";
+	private float scroll;
+	private int total;
 	private long drawn;
 
 	public SettingsScreen(Screen parent) {
@@ -221,207 +245,361 @@ public class SettingsScreen extends Screen {
 		custom = colorName().equals(CUSTOM);
 	}
 
+	// ----------------------------------------------------------------- opzioni
+
+	private static Toggle toggle(String name, String help, Icon icon, BooleanSupplier get, Consumer<Boolean> set) {
+		return new Toggle(name, help, icon, get, set);
+	}
+
+	private static Toggle show(String help, Panel panel) {
+		return new Toggle("Show Panel", help, null, () -> shown(panel), v -> show(panel, v));
+	}
+
+	private static Slider size(Panel panel) {
+		return new Slider("Size", "", null, 50, 200, 5, () -> panel.spot().size, v -> Dock.resize(panel, v));
+	}
+
+	/** Le opzioni di una pagina. */
+	private static List<Option> options(int page) {
+		Config c = Config.get();
+		return switch (page) {
+			case 0 -> List.of(
+					toggle("Search in Menus", "The JEI search darkens the other items.", icon(Items.BOOK, "craft_search"), () -> c.menuSearch, v -> c.menuSearch = v),
+					toggle("Lock Items", "Press L on an item to keep it safe.", icon(Items.BARRIER, "craft_locked"), () -> c.itemLock, v -> c.itemLock = v),
+					toggle("Fishing Bar", "Shows when to reel in.", icon(Items.FISHING_ROD, "stat_cat_fishing"), () -> c.fishBar, v -> c.fishBar = v),
+					toggle("Trails", "Draws the trails from /cosmetics.", icon(Items.FEATHER, "opt_trails"), () -> c.trails, v -> c.trails = v),
+					toggle("Still Menu Icons", "Icons stay still when you click.", icon(Items.ENCHANTED_BOOK, "opt_compact"), () -> c.stillMenuIcons, v -> c.stillMenuIcons = v),
+					toggle("Update Messages", "Tells you when a new version is out.", icon(Items.BOOK, "menu_info"), () -> c.updateMessages, v -> c.updateMessages = v));
+			case SCREENS -> List.of(
+					toggle("Custom Heart of the Cave", "The whole tree on one screen. Also for the Tide.", icon(Items.HEART_OF_THE_SEA, "menu_hotc"), () -> c.fullHotc, v -> c.fullHotc = v),
+					toggle("Custom Guild Tree", "The whole tree on one screen.", icon(PinData.vanilla("purple_banner"), "menu_guild"), () -> c.fullGuildTree, v -> c.fullGuildTree = v),
+					toggle("Custom Enchant Library", "All the trees on one screen.", icon(PinData.vanilla("chiseled_bookshelf"), "ench_library"), () -> c.fullLibrary, v -> c.fullLibrary = v),
+					toggle("Custom Enchanting", "Pick any item from your inventory.", icon(Items.ENCHANTING_TABLE, "ench_table"), () -> c.fullEnchants, v -> c.fullEnchants = v),
+					toggle("Custom Stats", "All your stats and where they come from.", icon(Items.PLAYER_HEAD, "menu_stats"), () -> c.fullStats, v -> c.fullStats = v),
+					toggle("Custom Aquarium", "Your trophy fish swim in one big tank.", icon(PinData.vanilla("tropical_fish_bucket"), "menu_aquarium"), () -> c.fullAquarium, v -> c.fullAquarium = v),
+					toggle("Custom Travel Map", "Fast Travel on a map of the cave.", new Icon(null, "map"), () -> c.travelMap, v -> c.travelMap = v),
+					new Choice("Cosmetic Draw", "The animation when you draw with Trophy Dust.", icon(Items.GLOWSTONE_DUST, "menu_trophy_dust"), RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
+			case PANELS -> List.of(
+					toggle("Merge Panels", "Drag one next to another to join them. Drag its title to take it out.", null, () -> c.mergePanels, v -> {
+						if (!v) {
+							Dock.splitAll();
+						}
+						c.mergePanels = v;
+					}),
+					new Choice("Merge Animation", "How two panels join.", null, MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v),
+					toggle("Align Panels", "Panels stick to each other's edges.", null, () -> c.alignPanels, v -> c.alignPanels = v),
+					new Choice("Hide in Menus", "Hides that side while a menu is open.", null, Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v),
+					toggle("Colored Edge", "Each panel has its own color on the left.", null, () -> c.accents, v -> c.accents = v),
+					new Slider("Background", "How dark it is behind the text.", null, 0, 100, 5, () -> c.background, v -> c.background = v),
+					new Slider("Blur", "Blurs the world behind the panels.", null, 0, 100, 5, () -> c.blur, v -> c.blur = v),
+					toggle("Border", "A line around each panel.", null, () -> c.border, v -> c.border = v),
+					new Color("Border Color", "", null));
+			case COMMISSIONS -> List.of(
+					show("Your active commissions.", Panel.COMMISSIONS),
+					toggle("Keep in Scoreboard", "Pinned ones stay there too.", null, () -> c.commissionsInScoreboard, v -> c.commissionsInScoreboard = v),
+					size(Panel.COMMISSIONS));
+			case GUILD -> List.of(
+					show("The quests of your guild.", Panel.GUILD),
+					toggle("Keep in Scoreboard", "Pinned ones stay there too.", null, () -> c.guildInScoreboard, v -> c.guildInScoreboard = v),
+					toggle("Hide Completed", "Finished quests disappear.", null, () -> c.guildHideDone, v -> c.guildHideDone = v),
+					size(Panel.GUILD));
+			case SACK -> List.of(
+					show("What your guild needs next.", Panel.SACK),
+					new Choice("Resources", "The ones closest to a new level.", null, QuestPanel.ROWS, () -> c.sackRows, v -> c.sackRows = v),
+					size(Panel.SACK));
+			case COLLECTIONS -> List.of(
+					show("What you need for the next level.", Panel.COLLECTIONS),
+					new Choice("Collections", "Current: what you mine or fish now.", null, QuestPanel.COLLECTION_ROWS, () -> c.collectionRows, v -> c.collectionRows = v),
+					new Choice("Levels", "Can hide the ones you finished.", null, QuestPanel.COLLECTION_LEVELS, () -> c.collectionLevels, v -> c.collectionLevels = v),
+					size(Panel.COLLECTIONS));
+			case TIMERS -> List.of(
+					show("Next weather, guild quests, abilities.", Panel.TIMERS),
+					new Choice("Style", "Strip: only icons and times.", null, TimersPanel.STYLES, () -> c.timerStyle, v -> c.timerStyle = v),
+					size(Panel.TIMERS));
+			case BONUSES -> List.of(
+					show("The bonuses you have right now.", Panel.BONUSES),
+					new Choice("Style", "Totals: added up for each stat.", null, BonusPanel.STYLES, () -> c.bonusStyle, v -> c.bonusStyle = v),
+					size(Panel.BONUSES));
+			case MINIMAP -> List.of(
+					show("Blue dots: party. Green dots: guild.", Panel.MAP),
+					new Choice("Style", "Places: also the three closest places.", null, MapPanel.STYLES, () -> c.miniStyle, v -> c.miniStyle = v),
+					new Choice("Direction", "", null, MapPanel.DIRECTIONS, () -> c.miniDirection, v -> c.miniDirection = v),
+					new Choice("Zoom", "", null, MapPanel.ZOOMS, () -> c.miniZoom, v -> c.miniZoom = v),
+					size(Panel.MAP));
+			case SESSION -> List.of(
+					show("What you did since you joined.", Panel.SESSION),
+					new Choice("Style", "Full: also what you collected.", null, SessionPanel.STYLES, () -> c.sessionStyle, v -> c.sessionStyle = v),
+					new Choice("Show Speed", "", null, SessionPanel.RATES, () -> c.sessionRate, v -> c.sessionRate = v),
+					new Choice("Update Every", "", null, SessionPanel.UPDATES, () -> c.sessionUpdate, v -> c.sessionUpdate = v),
+					size(Panel.SESSION));
+			case GOALS -> List.of(
+					show("Kills left for the drops you want.", Panel.GOALS),
+					new Choice("Style", "List: up to three drops.", null, GoalsPanel.STYLES, () -> c.goalStyle, v -> c.goalStyle = v),
+					size(Panel.GOALS));
+			case CLAUDE -> List.of(show("What Claude is doing. Only for owners.", Panel.CLAUDE), size(Panel.CLAUDE));
+			case PIN -> List.of(
+					show("The recipe you pinned.", Panel.PIN),
+					toggle("Only Missing Items", "Hides what you already have.", null, () -> c.onlyMissing, v -> c.onlyMissing = v),
+					toggle("Keep in Scoreboard", "It stays there too.", null, () -> c.keepInScoreboard, v -> c.keepInScoreboard = v),
+					size(Panel.PIN));
+			case COMPASS -> List.of(new Choice("Compass", "Right-click a place in Fast Travel to follow it. Always: it is there even without a place.", icon(Items.COMPASS, "guide_menu"), Compass.MODES, () -> c.compass, v -> c.compass = v));
+			case DROPS -> List.of(
+					toggle("Show Alerts", "An alert when you find a rare drop.", icon(Items.NETHER_STAR, "stat_magic_find"), () -> c.dropAlerts, v -> c.dropAlerts = v),
+					new Choice("Style", "By Rarity: Legendary in the center.", icon(Items.RAW_GOLD, "opt_drops"), DropAlert.STYLES, () -> c.dropStyle, v -> c.dropStyle = v),
+					new Choice("Corner", "Where the small alerts appear.", icon(PinData.vanilla("map"), "opt_bar"), DropAlert.CORNERS, () -> c.dropCorner, v -> c.dropCorner = v),
+					new Choice("From Rarity", "Less rare drops don't show an alert.", icon(Items.EXPERIENCE_BOTTLE, "opt_skill"), DropAlert.RARITIES, () -> c.dropRarity, v -> c.dropRarity = v),
+					toggle("Sound", "Plays a sound with the alert.", icon(Items.BLAZE_POWDER, "opt_particles"), () -> c.dropSound, v -> c.dropSound = v));
+			case MOBS -> List.of(
+					toggle("Health Bars", "A health bar above each mob.", null, () -> c.mobBars, v -> c.mobBars = v),
+					new Choice("Bar Style", "", null, MobBars.STYLES, () -> c.barStyle, v -> c.barStyle = v),
+					new Slider("Bar Size", "", null, 50, 200, 5, () -> c.barSize, v -> c.barSize = v),
+					toggle("Damage Numbers", "The damage you deal.", null, () -> c.damageNumbers, v -> c.damageNumbers = v),
+					new Choice("Number Style", "Sum: quick hits add up.", null, DamageNumbers.STYLES, () -> c.damageStyle, v -> c.damageStyle = v),
+					new Slider("Number Size", "", null, 50, 200, 5, () -> c.damageSize, v -> c.damageSize = v),
+					toggle("New Mob Models", "Every ore mob has its own look.", null, () -> c.mobModels, v -> c.mobModels = v),
+					toggle("Spawn Animations", "Each mob appears in its own way.", null, () -> c.mobSpawns, v -> c.mobSpawns = v),
+					toggle("Kill Effects", "Effects from /cosmetics on the mob.", null, () -> c.mobKills, v -> c.mobKills = v),
+					toggle("Boss Effects", "Fire, lightning and danger zones in boss fights.", null, () -> c.bossFx, v -> c.bossFx = v));
+			default -> {
+				Panel p = panel(page);
+				yield List.of(show(switch (page) {
+					case MINING -> "Your level and exp.";
+					case PET -> "Level and exp of your pet.";
+					case PARTY -> "Your party and its health.";
+					case OBJECTIVES -> "Your next Guide objectives.";
+					default -> "The name of the server.";
+				}, p), toggle("Scoreboard as Panels", "Off: the normal scoreboard is back.", null, () -> c.boardPanels, c::showBoard), size(p));
+			}
+		};
+	}
+
+	private static Panel panel(int page) {
+		return list().stream().map(Entry::panel).filter(p -> p.tab == page).findFirst().orElse(null);
+	}
+
+	/** Tutte le pagine, nell'ordine in cui si cercano. */
+	private static List<Integer> pages() {
+		List<Integer> all = new ArrayList<>();
+		for (Category c : categories()) {
+			all.add(c.page());
+			if (c.page() == PANELS) {
+				list().forEach(e -> all.add(e.panel().tab));
+			}
+		}
+		return all;
+	}
+
+	private static String title(int page) {
+		for (Entry e : list()) {
+			if (e.panel().tab == page) {
+				return e.name();
+			}
+		}
+		return page == PANELS ? "Look" : categories().stream().filter(c -> c.page() == page).findFirst().map(Category::name).orElse("");
+	}
+
+	private static Icon iconOf(int page) {
+		for (Entry e : list()) {
+			if (e.panel().tab == page) {
+				return new Icon(e.item(), e.icon());
+			}
+		}
+		return page == PANELS ? categories().get(0).icon() : categories().stream().filter(c -> c.page() == page).findFirst().map(Category::icon).orElse(null);
+	}
+
+	private static void icon(GuiGraphicsExtractor g, Icon icon, int x, int y) {
+		if (icon.item() != null) {
+			g.item(icon.item(), x, y);
+		} else {
+			Panel.icon(g, icon.file(), x, y);
+		}
+	}
+
+	private void go(int page) {
+		tab = page;
+		if (panels()) {
+			lastPanel = page;
+		}
+		query = "";
+		scroll = 0;
+		if (search != null) {
+			search.setFocused(false);
+		}
+		click();
+		rebuildWidgets();
+	}
+
+	/** Un riquadro cliccato sullo schermo (Dock). */
+	void open(Panel panel) {
+		go(panel.tab);
+	}
+
 	@Override
 	protected void init() {
-		x = (width - W) / 2;
-		y = Math.max(0, (height - H) / 2);
+		w = Math.min(440, width - 6);
+		h = Math.min(250, height - 6);
+		x = (width - w) / 2;
+		y = (height - h) / 2;
 		dragging = null;
+		barDragged = false;
 		colorsOpen = false;
-		options.clear();
 		buttons.clear();
-		hex = null;
+		boolean typing = search != null && search.isFocused();
+		int box = searchW();
+		search = new EditBox(font, x + w - 8 - box + 19, y + 10, box - 32, 9, Component.literal("Search"));
+		search.setBordered(false);
+		search.setMaxLength(30);
+		search.setHint(Component.literal("Search...").withStyle(s -> s.withColor(0x787882)));
+		search.setValue(query);
+		search.setResponder(text -> {
+			if (!text.equals(query)) {
+				boolean was = query.isBlank();
+				query = text;
+				scroll = 0;
+				colorsOpen = false;
+				if (was != query.isBlank()) {
+					buttons();
+				}
+				layout();
+			}
+		});
+		addRenderableWidget(search);
+		if (typing) {
+			setFocused(search);
+			search.setFocused(true);
+		}
+		hex = new EditBox(font, 0, 0, 58, 13, Component.literal("Color"));
+		hex.setMaxLength(7);
+		hex.setValue(Config.get().borderColor);
+		hex.setResponder(text -> {
+			String value = text.startsWith("#") ? text.substring(1) : text;
+			boolean valid = value.matches("[0-9A-Fa-f]{6}");
+			hex.setTextColor(valid ? WHITE : 0xFFFF5555);
+			if (valid) {
+				Config.get().borderColor = value.toUpperCase();
+			}
+		});
+		hex.visible = false;
+		addRenderableWidget(hex);
+		buttons();
+		layout();
+	}
+
+	private void buttons() {
 		Config c = Config.get();
-		int right = x + W - 10;
-		if (tab == 0) {
-			options.add(new Toggle("Still Menu Icons", "Icons in the server menus no longer jump to the cursor when you click them.",
-					() -> c.stillMenuIcons, v -> c.stillMenuIcons = v));
-			options.add(new Toggle("Trails", "Draws the trails from /cosmetics just like in their preview. Off: the normal game particles.", () -> c.trails, v -> c.trails = v));
-			options.add(new Toggle("Fishing Bar", "Draws the bar that shows when to reel in. Off: the simple bar of the server.", () -> c.fishBar, v -> c.fishBar = v));
-			options.add(new Toggle("Search in Menus", "Type in the search bar of JEI: in the open menu the items that don't match turn dark. Write # to search in the descriptions.",
-					() -> c.menuSearch, v -> c.menuSearch = v));
-			options.add(new Toggle("Lock Items", "Hover an item in your inventory and press L to lock it: it can't be dropped, traded or put in the Trash.", () -> c.itemLock, v -> c.itemLock = v));
-			options.add(new Toggle("Update Messages", "Tells you in chat, once an hour, when there is a new version of this mod.", () -> c.updateMessages, v -> c.updateMessages = v));
-		} else if (tab == SCREENS) {
-			options.add(new Toggle("Custom Heart of the Cave", "Shows the whole Heart of the Cave and Heart of the Tide on one screen. Turn it off to go back to the normal server menu.",
-					() -> c.fullHotc, v -> c.fullHotc = v));
-			options.add(new Toggle("Custom Guild Tree", "Shows the whole Guild Tree on one screen. Turn it off to go back to the normal server menu.",
-					() -> c.fullGuildTree, v -> c.fullGuildTree = v));
-			options.add(new Toggle("Custom Enchant Library", "Shows all the trees of the Enchant Library on one screen. Turn it off to go back to the normal server menu.",
-					() -> c.fullLibrary, v -> c.fullLibrary = v));
-			options.add(new Toggle("Custom Enchanting", "Shows all your gear and its enchants on one screen when you use the enchanting table. Turn it off to go back to the normal server menu.",
-					() -> c.fullEnchants, v -> c.fullEnchants = v));
-			options.add(new Toggle("Custom Stats", "Shows all your stats and where they come from on one screen. Turn it off to go back to the normal server menu.",
-					() -> c.fullStats, v -> c.fullStats = v));
-			options.add(new Toggle("Custom Aquarium", "Shows your trophy fish swimming in one big tank. Turn it off to go back to the normal server menu.",
-					() -> c.fullAquarium, v -> c.fullAquarium = v));
-			options.add(new Toggle("Custom Travel Map", "Shows a map of the cave when you use Fast Travel. Turn it off to go back to the normal server menu.",
-					() -> c.travelMap, v -> c.travelMap = v));
-			options.add(new Choice("Cosmetic Draw", "The animation when you draw a cosmetic with Trophy Dust. Click to skip it. Off: the normal server menu.", RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
-		} else if (tab == COMMISSIONS) {
-			options.add(show("Shows your active commissions in their own panel.", Panel.COMMISSIONS));
-			options.add(new Toggle("Keep in Scoreboard", "Also keeps the pinned commissions in the scoreboard.",
-					() -> c.commissionsInScoreboard, v -> c.commissionsInScoreboard = v));
-			options.add(size(Panel.COMMISSIONS));
-			reset(right, Panel.COMMISSIONS, c::resetCommissions);
-		} else if (tab == GUILD) {
-			options.add(show("Shows the quests of your guild and when they change.", Panel.GUILD));
-			options.add(new Toggle("Keep in Scoreboard", "Also keeps the pinned guild quests in the scoreboard.",
-					() -> c.guildInScoreboard, v -> c.guildInScoreboard = v));
-			options.add(new Toggle("Hide Completed", "Hides the quests you have finished. When all are done the panel disappears, and Timers shows when new ones come.",
-					() -> c.guildHideDone, v -> c.guildHideDone = v));
-			options.add(size(Panel.GUILD));
-			reset(right, Panel.GUILD, c::resetGuild);
-		} else if (tab == SACK) {
-			options.add(show("Shows how much your guild needs for the next bonus of each resource. Click it to donate.", Panel.SACK));
-			options.add(new Choice("Resources", "Closest: only the ones nearest to their next level.", QuestPanel.ROWS, () -> c.sackRows, v -> c.sackRows = v));
-			options.add(size(Panel.SACK));
-			reset(right, Panel.SACK, c::resetSack);
-		} else if (tab == COLLECTIONS) {
-			options.add(show("Shows how much you need for the next level of your collections. Click one to open it.", Panel.COLLECTIONS));
-			options.add(new Choice("Collections", "Current Only: the one of the last block you mined, or those of the lake you are fishing in. All: every collection you have started.", QuestPanel.COLLECTION_ROWS, () -> c.collectionRows, v -> c.collectionRows = v));
-			options.add(new Choice("Levels", "Not Maxed: hides the collections at their last level.", QuestPanel.COLLECTION_LEVELS, () -> c.collectionLevels, v -> c.collectionLevels = v));
-			options.add(size(Panel.COLLECTIONS));
-			reset(right, Panel.COLLECTIONS, c::resetCollections);
-		} else if (tab == TIMERS) {
-			options.add(show("Shows how long until the next weather, the new guild quests and your abilities. Click one to open its menu.", Panel.TIMERS));
-			options.add(new Choice("Style", "Strip: only icons and times. List: also the names.", TimersPanel.STYLES, () -> c.timerStyle, v -> c.timerStyle = v));
-			options.add(size(Panel.TIMERS));
-			reset(right, Panel.TIMERS, c::resetTimers);
-		} else if (tab == BONUSES) {
-			options.add(show("Shows the bonuses you have right now, such as Momentum, your pickaxe ability or the weather. Timers then only shows what you are waiting for.", Panel.BONUSES));
-			options.add(new Choice("Style", "List: with a bar for the time left. Strip: small icons. Totals: added up for each stat.", BonusPanel.STYLES, () -> c.bonusStyle, v -> c.bonusStyle = v));
-			options.add(size(Panel.BONUSES));
-			reset(right, Panel.BONUSES, c::resetBonuses);
-		} else if (tab == MINIMAP) {
-			options.add(show("Shows the cave around you. Blue dots are your party, green dots are your guild. Click it to open the full map.", Panel.MAP));
-			options.add(new Choice("Style", "Title: the zone on top. Compact: only the map. Places: also the three closest places.", MapPanel.STYLES, () -> c.miniStyle, v -> c.miniStyle = v));
-			options.add(new Choice("Direction", "Follow You: what is in front of you is always on top. North Up: the map never turns.", MapPanel.DIRECTIONS, () -> c.miniDirection, v -> c.miniDirection = v));
-			options.add(new Choice("Zoom", "How much of the cave you see around you.", MapPanel.ZOOMS, () -> c.miniZoom, v -> c.miniZoom = v));
-			options.add(size(Panel.MAP));
-			reset(right, Panel.MAP, c::resetMiniMap);
-		} else if (tab == SESSION) {
-			options.add(show("Shows what you did since you joined. The time stops when you don't mine for a minute.", Panel.SESSION));
-			options.add(new Choice("Style", "Short: only the speed. Full: also what you collected.", SessionPanel.STYLES, () -> c.sessionStyle, v -> c.sessionStyle = v));
-			options.add(new Choice("Show Speed", "Blocks and Mining XP per hour or per minute.", SessionPanel.RATES, () -> c.sessionRate, v -> c.sessionRate = v));
-			options.add(new Choice("Update Every", "How often the numbers change. Rare drops are always shown at once.", SessionPanel.UPDATES, () -> c.sessionUpdate, v -> c.sessionUpdate = v));
-			options.add(size(Panel.SESSION));
-			buttons.add(new Button("Restart", right - 188, SessionPanel::restart));
-			reset(right, Panel.SESSION, c::resetSession);
-		} else if (tab == CLAUDE) {
-			options.add(show("Shows what Claude is working on, step by step, and when it needs an answer from you. Only owners can see it.", Panel.CLAUDE));
-			options.add(size(Panel.CLAUDE));
-			reset(right, Panel.CLAUDE, c::resetClaude);
-		} else if (tab == GOALS) {
-			options.add(show("Shows how many kills are left at most for the drops you want. Right-click a mob in the Mob Index to add its drop.", Panel.GOALS));
-			options.add(new Choice("Style", "List: up to three drops. Full and Compact: only the last one you added.", GoalsPanel.STYLES, () -> c.goalStyle, v -> c.goalStyle = v));
-			options.add(size(Panel.GOALS));
-			reset(right, Panel.GOALS, c::resetGoals);
-		} else if (tab == COMPASS) {
-			options.add(new Choice("Compass", "Right-click a place in Fast Travel to see where it is. Always: the compass is there even without a place.", Compass.MODES, () -> c.compass, v -> c.compass = v));
-			reset(right, null, () -> c.compass = 0);
-		} else if (tab == DROPS) {
-			options.add(new Toggle("Show Alerts", "Shows an alert when you find a rare drop.", () -> c.dropAlerts, v -> c.dropAlerts = v));
-			options.add(new Choice("Style", "By Rarity: Legendary drops in the center, the others in the corner.", DropAlert.STYLES, () -> c.dropStyle, v -> c.dropStyle = v));
-			options.add(new Choice("Corner", "Where the small alerts appear.", DropAlert.CORNERS, () -> c.dropCorner, v -> c.dropCorner = v));
-			options.add(new Choice("From Rarity", "Drops less rare than this don't show an alert.", DropAlert.RARITIES, () -> c.dropRarity, v -> c.dropRarity = v));
-			options.add(new Toggle("Sound", "Plays a sound with the alert.", () -> c.dropSound, v -> c.dropSound = v));
-			reset(right, null, c::resetDrops);
-		} else if (tab == MOBS) {
-			options.add(new Toggle("Health Bars", "Shows a health bar above the mobs instead of their name.", () -> c.mobBars, v -> c.mobBars = v));
-			options.add(new Choice("Bar Style", "Minimal: the name only shows for a moment when you hit the mob.", MobBars.STYLES, () -> c.barStyle, v -> c.barStyle = v));
-			options.add(new Slider("Bar Size", "How big the health bars are.", 50, 200, 5, () -> c.barSize, v -> c.barSize = v));
-			options.add(new Toggle("Damage Numbers", "Shows the damage you deal with new numbers.", () -> c.damageNumbers, v -> c.damageNumbers = v));
-			options.add(new Choice("Number Style", "Sum: quick hits on the same mob add up to one number.", DamageNumbers.STYLES, () -> c.damageStyle, v -> c.damageStyle = v));
-			options.add(new Slider("Number Size", "How big the damage numbers are.", 50, 200, 5, () -> c.damageSize, v -> c.damageSize = v));
-			options.add(new Toggle("New Mob Models", "Every ore mob has its own look and moves in its own way.", () -> c.mobModels, v -> c.mobModels = v));
-			options.add(new Toggle("Spawn Animations", "Each new mob appears in its own way, with more effects if it is rare.", () -> c.mobSpawns, v -> c.mobSpawns = v));
-			options.add(new Toggle("Kill Effects", "Shows the kill effects from /cosmetics on the mob itself. Off: only particles.", () -> c.mobKills, v -> c.mobKills = v));
-			reset(right, null, () -> {
-				c.resetMobs();
-				c.resetModels();
-			});
-		} else if (entry() != null && board(entry().panel())) {
-			Panel p = entry().panel();
-			options.add(show(switch (tab) {
-				case MINING -> "Shows your Mining level and how much exp you need for the next one.";
-				case PET -> "Shows the level and exp of the pet you summoned.";
-				case PARTY -> "Shows the members of your party and their health.";
-				case OBJECTIVES -> "Shows your next objectives from the Guide.";
-				default -> "Shows the name of the server.";
-			}, p));
-			options.add(new Toggle("Scoreboard as Panels", "Turns the whole scoreboard into panels. Off: the normal scoreboard is back.", () -> c.boardPanels, c::showBoard));
-			options.add(size(p));
-			buttons.add(new Button("Join All", right - 126, () -> {
+		buttons.clear();
+		int at = x + w - 8 - BUTTON;
+		buttons.add(new Button("Done", at, this::onClose));
+		if (searching()) {
+			return;
+		}
+		Entry e = entry();
+		if (e != null && board(e.panel())) {
+			buttons.add(new Button("Join All", at - BUTTON - 4, () -> {
 				c.attachBoard(true);
 				rebuildWidgets();
 			}));
 			if (tab == BOARD) {
-				buttons.add(new Button("Reset", right - 188, () -> {
+				buttons.add(new Button("Reset", at - 2 * (BUTTON + 4), () -> {
 					c.resetBoard();
 					rebuildWidgets();
 				}));
 			}
-		} else if (tab == PIN) {
-			options.add(show("Shows the pinned recipe in its own panel.", Panel.PIN));
-			options.add(new Toggle("Only Missing Items", "Hides the items you already have enough of.", () -> c.onlyMissing, v -> c.onlyMissing = v));
-			options.add(new Toggle("Keep in Scoreboard", "Also keeps the pinned recipe in the scoreboard.", () -> c.keepInScoreboard, v -> c.keepInScoreboard = v));
-			options.add(size(Panel.PIN));
-			reset(right, Panel.PIN, c::resetPanel);
-		} else {
-			options.add(new Toggle("Merge Panels", "Drag a panel next to another one to join them. Drag its title to move it or to take it out.", () -> c.mergePanels, v -> {
-				if (!v) {
-					Dock.splitAll();
-				}
-				c.mergePanels = v;
-			}));
-			options.add(new Choice("Merge Animation", "How two panels join.", MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v));
-			options.add(new Toggle("Align Panels", "A panel you drag sticks to the edges of the other panels and of the screen when it is close.", () -> c.alignPanels, v -> c.alignPanels = v));
-			options.add(new Choice("Hide in Menus", "Hides the panels on this side of the screen while your inventory or a menu is open. To move them, click Move on the left.", Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v));
-			options.add(new Toggle("Border", "Draws a line around the panels.", () -> c.border, v -> c.border = v));
-			options.add(new Toggle("Colored Edge", "Draws a colored line on the left of each panel, with its own color, like in the scoreboard.", () -> c.accents, v -> c.accents = v));
-			options.add(new Slider("Background", "How dark the panels are behind the text.", 0, 100, 5, () -> c.background, v -> c.background = v));
-			options.add(new Slider("Blur", "How blurry the world behind the panels is.", 0, 100, 5, () -> c.blur, v -> c.blur = v));
-			options.add(new Color("Border Color", "Color of the border and of the lines in the panels."));
-			buttons.add(new Button("Reset", right - 126, () -> {
+			return;
+		}
+		Runnable reset = switch (tab) {
+			case COMMISSIONS -> c::resetCommissions;
+			case GUILD -> c::resetGuild;
+			case SACK -> c::resetSack;
+			case COLLECTIONS -> c::resetCollections;
+			case TIMERS -> c::resetTimers;
+			case BONUSES -> c::resetBonuses;
+			case MINIMAP -> c::resetMiniMap;
+			case SESSION -> c::resetSession;
+			case CLAUDE -> c::resetClaude;
+			case GOALS -> c::resetGoals;
+			case PIN -> c::resetPanel;
+			case COMPASS -> () -> c.compass = 0;
+			case DROPS -> c::resetDrops;
+			case PANELS -> () -> {
 				c.resetLook();
 				custom = false;
+			};
+			case MOBS -> () -> {
+				c.resetMobs();
+				c.resetModels();
+			};
+			default -> null;
+		};
+		if (reset != null) {
+			buttons.add(new Button("Reset", at - BUTTON - 4, () -> {
+				if (e != null) {
+					Dock.leave(e.panel());
+				}
+				reset.run();
+				// le opzioni leggono il riquadro: dopo il reset è un altro
 				rebuildWidgets();
 			}));
-			if (custom) {
-				hex = new EditBox(font, dropX() + 13, optionY(COLOR_ROW) - 3, 58, 13, Component.literal("Color"));
-				hex.setMaxLength(7);
-				hex.setValue(c.borderColor);
-				hex.setResponder(text -> {
-					String value = text.startsWith("#") ? text.substring(1) : text;
-					boolean valid = value.matches("[0-9A-Fa-f]{6}");
-					hex.setTextColor(valid ? WHITE : 0xFFFF5555);
-					if (valid) {
-						c.borderColor = value.toUpperCase();
-					}
-				});
-				addRenderableWidget(hex);
+		}
+		if (tab == SESSION) {
+			buttons.add(new Button("Restart", at - 2 * (BUTTON + 4), SessionPanel::restart));
+		}
+	}
+
+	private boolean searching() {
+		return !query.isBlank();
+	}
+
+	private boolean narrow() {
+		return !searching() && (panels() || tab == MOBS);
+	}
+
+	/** Righe dell'elenco, con le spiegazioni già a capo. */
+	private void layout() {
+		rows.clear();
+		int top = 0;
+		if (searching()) {
+			String q = query.strip().toLowerCase(Locale.ROOT);
+			for (int page : pages()) {
+				boolean all = title(page).toLowerCase(Locale.ROOT).contains(q);
+				List<Option> found = options(page).stream().filter(o -> all || o.name().toLowerCase(Locale.ROOT).contains(q) || o.help().toLowerCase(Locale.ROOT).contains(q)).toList();
+				if (found.isEmpty()) {
+					continue;
+				}
+				rows.add(new Row(page, null, List.of(), top, 18));
+				top += 18 + GAP;
+				for (Option o : found) {
+					top = add(page, o, top);
+				}
+			}
+		} else {
+			for (Option o : options(tab)) {
+				top = add(tab, o, top);
 			}
 		}
-		buttons.add(new Button("Done", right - 62, this::onClose));
+		total = Math.max(0, top - GAP);
+		scroll = Math.clamp(scroll, 0, Math.max(0, total - viewH()));
 	}
 
-	private static Toggle show(String help, Panel panel) {
-		return new Toggle("Show Panel", help, () -> shown(panel), v -> show(panel, v));
+	private int add(int page, Option o, int top) {
+		int room = x1() - 6 - textX(o);
+		if (!narrow()) {
+			room -= (o instanceof Toggle ? 40 : control()) + 6;
+		}
+		List<FormattedCharSequence> help = o.help().isEmpty() ? List.of() : font.split(mark(o.help()), room);
+		int size = help.isEmpty() ? 20 : (narrow() ? 21 : 19) + help.size() * 10;
+		rows.add(new Row(page, o, help, top, size));
+		return top + size + GAP;
 	}
 
-	private static Slider size(Panel panel) {
-		return new Slider("Size", "How big the panel is, with the ones joined to it. You can also drag its corner or use the mouse wheel on it.", 50, 200, 5, () -> panel.spot().size, v -> Dock.resize(panel, v));
-	}
-
-	private void reset(int right, Panel panel, Runnable action) {
-		buttons.add(new Button("Reset", right - 126, () -> {
-			if (panel != null) {
-				Dock.leave(panel);
-			}
-			action.run();
-			// le opzioni leggono il riquadro: dopo il reset è un altro
-			rebuildWidgets();
-		}));
+	/** Il testo con le lettere cercate in giallo. */
+	private Component mark(String text) {
+		String q = query.strip().toLowerCase(Locale.ROOT);
+		int i = q.isEmpty() ? -1 : text.toLowerCase(Locale.ROOT).indexOf(q);
+		if (i < 0) {
+			return Component.literal(text);
+		}
+		return Component.literal(text.substring(0, i)).append(Component.literal(text.substring(i, i + q.length())).withStyle(s -> s.withColor(FOUND))).append(Component.literal(text.substring(i + q.length())));
 	}
 
 	private static String colorName() {
@@ -435,60 +613,99 @@ public class SettingsScreen extends Screen {
 
 	/** La finestra copre questo punto: lì il riquadro non prende i clic. */
 	public boolean covers(double mx, double my) {
-		return in(mx, my, x, y, W, H) || colorsOpen && in(mx, my, dropX(), listY(), control(), COLORS.length * 13 + 2) || dragging != null;
+		return in(mx, my, x, y, w, h) || colorsOpen && in(mx, my, dropX(), listY(), control(), COLORS.length * 13 + 2) || dragging != null || barDragged;
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && my >= y && mx < x + w && my < y + h;
 	}
 
-	/** Distanza tra le opzioni: più stretta dove sono tante. */
-	private static int step() {
-		return tab == PANELS ? 12 : tab == MOBS ? 13 : 17;
-	}
-
-	private int optionY(int i) {
-		return y + (panels() ? 30 : 10) + i * step();
-	}
-
 	/** Bordo sinistro della parte con le opzioni. */
 	private int left() {
-		return x + (panels() ? LIST_END : SIDE);
+		return x + (panels() && !searching() ? LIST_END : SIDE);
+	}
+
+	private int x0() {
+		return left() + 6;
+	}
+
+	private int x1() {
+		return x + w - 9 - (tab == MOBS && !searching() ? BESIDE + 6 : 0);
+	}
+
+	private int textX(Option o) {
+		return x0() + (o.icon() == null ? 7 : 27);
+	}
+
+	private int searchW() {
+		// accanto deve starci il titolo più lungo, con la sua icona
+		return Math.clamp(x + w - 8 - (x + (panels() ? LIST_END : SIDE)) - 116, 84, 130);
+	}
+
+	/** Parte in cui scorrono le opzioni. */
+	private int viewY() {
+		return y + 28;
+	}
+
+	private int viewH() {
+		return h - 28 - 28 - (sample() == 0 ? 0 : sample() + 5);
+	}
+
+	/** Altezza dell'esempio sotto alle opzioni di un riquadro. */
+	private int sample() {
+		if (!panels() || searching()) {
+			return 0;
+		}
+		return Math.clamp(h - 56 - 5 - total, tab == PANELS ? 70 : 54, 100);
+	}
+
+	private int rowY(Row row) {
+		return viewY() + row.top() - Math.round(scroll);
+	}
+
+	private Row colorRow() {
+		return rows.stream().filter(r -> r.option() instanceof Color).findFirst().orElse(null);
 	}
 
 	/** Larghezza dei pulsanti con le scelte. */
-	private static int control() {
-		return panels() ? 90 : 104;
+	private int control() {
+		return narrow() ? 86 : 100;
 	}
 
 	private int dropX() {
-		return x + W - 10 - control();
+		return x1() - 6 - control();
 	}
 
-	private static int slider() {
-		return panels() ? 58 : 104;
+	private int sliderW() {
+		return control() - 32;
 	}
 
-	private int sliderX() {
-		return x + W - 10 - slider() - (panels() ? 32 : 40);
+	/** Centro del controllo di una riga. */
+	private int middle(Row row) {
+		return rowY(row) + (narrow() ? 10 : row.h() / 2);
 	}
 
-	private int rowY(int i) {
-		return y + 37 + i * row();
+	/** Altezza di una riga dell'elenco dei riquadri. */
+	private int entryH() {
+		return Math.min(14, (h - 30) / list().size());
 	}
 
-	/** Riga dell'elenco sotto il mouse; -1 = Look, -3 = Move, -2 = nessuna. */
-	private int rowAt(double mx, double my) {
-		if (!panels()) {
+	private int entryY(int i) {
+		return y + 27 + i * entryH();
+	}
+
+	/** Riga dell'elenco dei riquadri sotto il mouse; -1 = Look, -3 = Move, -2 = nessuna. */
+	private int entryAt(double mx, double my) {
+		if (!panels() || searching()) {
 			return -2;
 		}
 		for (int i = 0; i < 2; i++) {
-			if (in(mx, my, topX(i), y + 6, TOP_W, TOP_H)) {
+			if (in(mx, my, topX(i), y + 6, 50, 16)) {
 				return i == 0 ? -1 : -3;
 			}
 		}
 		for (int i = 0; i < list().size(); i++) {
-			if (in(mx, my, x + SIDE + 1, rowY(i), LIST_END - SIDE - 1, row())) {
+			if (in(mx, my, x + SIDE + 1, entryY(i), LIST_END - SIDE - 1, entryH())) {
 				return i;
 			}
 		}
@@ -496,7 +713,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int topX(int i) {
-		return x + SIDE + 5 + i * (TOP_W + 4);
+		return x + SIDE + 5 + i * 53;
 	}
 
 	/** Il quadratino a destra della riga, che accende e spegne. */
@@ -506,23 +723,33 @@ public class SettingsScreen extends Screen {
 
 	private int listY() {
 		// sotto la riga del colore, o sopra se non c'è posto
-		int below = optionY(COLOR_ROW) + 12;
+		Row row = colorRow();
+		int at = row == null ? y : middle(row);
 		int size = COLORS.length * 13 + 2;
-		return below + size <= height ? below : optionY(COLOR_ROW) - 4 - size;
+		return at + 8 + size <= height ? at + 8 : at - 8 - size;
 	}
 
-	private int optionAt(double mx, double my) {
-		for (int i = 0; i < options.size(); i++) {
-			if (in(mx, my, left() + 1, optionY(i) - (step() < 14 ? 2 : 4), x + W - 2 - left(), step())) {
-				return i;
+	private Row rowAt(double mx, double my) {
+		if (!in(mx, my, x0(), viewY(), x1() - x0(), viewH())) {
+			return null;
+		}
+		for (Row row : rows) {
+			if (in(mx, my, x0(), rowY(row), x1() - x0(), row.h())) {
+				return row;
 			}
 		}
-		return -1;
+		return null;
 	}
+
+	private boolean clearAt(double mx, double my) {
+		return !query.isEmpty() && in(mx, my, x + w - 21, y + 6, 13, 16);
+	}
+
+	// ----------------------------------------------------------------- disegno
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		// niente sfocatura del gioco: qui si deve vedere bene l'aspetto del riquadro
+		// niente sfocatura del gioco: qui si deve vedere bene l'aspetto dei riquadri
 		g.fill(0, 0, width, height, 0x60000000);
 	}
 
@@ -530,96 +757,199 @@ public class SettingsScreen extends Screen {
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		Dock.draw(g, true);
 		DropAlert.draw(g);
-		if (tab == COMPASS) {
-			Compass.draw(g, true);
+		if (tab != DROPS) {
+			Compass.draw(g, tab == COMPASS);
 		}
+		boolean compass = tab != DROPS && !Dock.hovered() && !covers(mouseX, mouseY) && Compass.over(mouseX, mouseY);
+		Dock.pick(g, font, entry() == null || searching() ? null : entry().panel(), compass);
 		g.nextStratum();
-		g.fill(x, y, x + W, y + H, BACK);
-		g.outline(x, y, W, H, EDGE);
-		g.fill(x + SIDE, y + 1, x + SIDE + 1, y + H - 1, EDGE);
+		g.fill(x, y, x + w, y + h, BACK);
+		g.outline(x, y, w, h, EDGE);
+		g.fill(x + SIDE, y + 1, x + SIDE + 1, y + h - 1, EDGE);
 		g.text(font, Component.literal("Cave QoL").withStyle(s -> s.withBold(true)), x + 10, y + 10, WHITE, true);
-		for (int i = 0; i < TABS.length; i++) {
-			int ty = y + 26 + i * TAB;
+		for (int i = 0; i < categories().size(); i++) {
+			Category c = categories().get(i);
+			int ty = y + 28 + i * TAB;
+			boolean open = !searching() && (c.page() == PANELS ? panels() : tab == c.page());
 			boolean over = in(mouseX, mouseY, x + 1, ty, SIDE - 1, TAB);
-			if (open(i)) {
+			if (open) {
 				g.fill(x + 1, ty, x + SIDE, ty + TAB, MID);
 				g.fill(x + 1, ty, x + 3, ty + TAB, ON);
 			}
-			g.text(font, TABS[i], x + 10, ty + 4, open(i) || over ? WHITE : SUB, true);
+			icon(g, c.icon(), x + 7, ty + 3);
+			g.text(font, c.name(), x + 27, ty + 7, open || over ? WHITE : SUB, true);
 		}
-		if (panels()) {
-			rows(g, mouseX, mouseY);
+		boolean list = panels() && !searching();
+		if (list) {
+			entries(g, mouseX, mouseY);
 		}
-		int a = left() + 10;
-		int right = x + W - 10;
-		int hover = colorsOpen ? COLOR_ROW : dragging != null ? options.indexOf(dragging) : optionAt(mouseX, mouseY);
-		for (int i = 0; i < options.size(); i++) {
-			Option option = options.get(i);
-			int oy = optionY(i);
-			if (i == hover) {
-				int top = oy - (step() < 14 ? 2 : 4);
-				g.fill(left() + 5, top, x + W - 5, top + step() - 1, 0x12FFFFFF);
+		// titolo e ricerca
+		int tx = left() + 8;
+		if (searching()) {
+			g.text(font, Component.literal("Results").withStyle(s -> s.withBold(true)), tx, y + 10, WHITE, true);
+		} else {
+			icon(g, iconOf(tab), tx, y + 6);
+			g.text(font, Component.literal(title(tab)).withStyle(s -> s.withBold(true)), tx + 20, y + 10, WHITE, true);
+		}
+		int sw = searchW();
+		int sx = x + w - 8 - sw;
+		g.fill(sx, y + 6, sx + sw, y + 22, 0xFF101014);
+		g.outline(sx, y + 6, sw, 16, search.isFocused() || in(mouseX, mouseY, sx, y + 6, sw, 16) ? SUB : EDGE);
+		g.item(magnifier(), sx + 1, y + 6);
+		if (!query.isEmpty()) {
+			cross(g, x + w - 18, y + 11, clearAt(mouseX, mouseY) ? WHITE : SUB);
+		}
+		cards(g, mouseX, mouseY);
+		example(g);
+		for (Button b : buttons) {
+			box(g, b.x(), y + h - 22, BUTTON, 16, in(mouseX, mouseY, b.x(), y + h - 22, BUTTON, 16));
+			g.centeredText(font, b.name(), b.x() + BUTTON / 2, y + h - 18, WHITE);
+		}
+		Row color = colorRow();
+		hex.visible = custom && color != null && middle(color) - 7 >= viewY() && middle(color) + 7 <= viewY() + viewH();
+		if (hex.visible) {
+			hex.setPosition(dropX() + 13, middle(color) - 7);
+		}
+		g.nextStratum();
+		super.extractRenderState(g, mouseX, mouseY, delta);
+		if (colorsOpen) {
+			colors(g, mouseX, mouseY);
+		}
+	}
+
+	private static ItemStack magnifier;
+
+	private static ItemStack magnifier() {
+		if (magnifier == null) {
+			magnifier = PinData.model(Items.BOOK, "craft_search");
+		}
+		return magnifier;
+	}
+
+	private static void cross(GuiGraphicsExtractor g, int x, int y, int color) {
+		for (int k = 0; k < 5; k++) {
+			g.fill(x + k, y + k, x + k + 1, y + k + 1, color);
+			g.fill(x + 4 - k, y + k, x + 5 - k, y + k + 1, color);
+		}
+	}
+
+	private void cards(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		int top = viewY();
+		int bottom = top + viewH();
+		int from = x0();
+		int to = x1();
+		Row hover = colorsOpen ? colorRow() : dragging != null || barDragged ? null : rowAt(mouseX, mouseY);
+		g.enableScissor(from, top, to, bottom);
+		for (Row row : rows) {
+			int ry = rowY(row);
+			if (ry + row.h() <= top || ry >= bottom) {
+				continue;
 			}
-			g.text(font, option.name(), a, oy, WHITE, true);
-			int height = Math.min(14, step());
-			switch (option) {
-				case Toggle t -> {
-					boolean on = t.get().getAsBoolean();
-					g.fill(right - 18, oy - 1, right, oy + 9, MID);
-					g.outline(right - 18, oy - 1, 18, 10, EDGE);
-					g.fill(on ? right - 9 : right - 17, oy, on ? right - 1 : right - 9, oy + 8, on ? ON : OFF);
+			if (row.option() == null) {
+				g.fill(from, ry, to, ry + row.h(), row == hover ? 0xFF3C3C45 : MID);
+				icon(g, iconOf(row.page()), from + 4, ry + 1);
+				g.text(font, mark(title(row.page())).copy().withStyle(s -> s.withBold(true)), from + 25, ry + 5, WHITE, true);
+				String go = "Open >";
+				g.text(font, go, to - 6 - font.width(go), ry + 5, row == hover ? WHITE : HELP, true);
+				continue;
+			}
+			card(g, row, ry, row == hover, mouseX);
+		}
+		g.disableScissor();
+		if (rows.isEmpty()) {
+			g.centeredText(font, "Nothing found", (from + to) / 2, top + 40, SUB);
+		}
+		if (total > viewH()) {
+			int size = Math.max(16, viewH() * viewH() / total);
+			int at = top + Math.round((viewH() - size) * scroll / (total - viewH()));
+			g.fill(to + 2, top, to + 5, bottom, 0xFF26262C);
+			g.fill(to + 2, at, to + 5, at + size, barDragged || in(mouseX, mouseY, to + 1, top, 6, viewH()) ? SUB : OFF);
+		}
+	}
+
+	private void card(GuiGraphicsExtractor g, Row row, int ry, boolean over, int mouseX) {
+		Option option = row.option();
+		int from = x0();
+		int to = x1();
+		int right = to - 6;
+		int mid = middle(row);
+		g.fill(from, ry, to, ry + row.h(), CARD);
+		g.outline(from, ry, to - from, row.h(), over ? OFF : CARD_EDGE);
+		boolean off = option instanceof Toggle t && !t.get().getAsBoolean();
+		int tx = textX(option);
+		if (option.icon() != null) {
+			icon(g, option.icon(), from + 6, ry + (row.h() - 16) / 2);
+		}
+		g.text(font, mark(option.name()), tx, ry + (row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
+		for (int i = 0; i < row.help().size(); i++) {
+			g.text(font, row.help().get(i), tx, ry + (narrow() ? 18 : 16) + i * 10, HELP, true);
+		}
+		switch (option) {
+			case Toggle t -> {
+				String text = off ? "Off" : "On";
+				g.text(font, text, right - 22 - font.width(text), mid - 4, off ? OFF : ON, true);
+				g.fill(right - 18, mid - 5, right, mid + 5, MID);
+				g.outline(right - 18, mid - 5, 18, 10, EDGE);
+				g.fill(off ? right - 17 : right - 9, mid - 4, off ? right - 9 : right - 1, mid + 4, off ? OFF : ON);
+			}
+			case Slider s -> {
+				int value = s.get().getAsInt();
+				int sx = dropX();
+				int at = sx + Math.round(sliderW() * (value - s.min()) / (float) (s.max() - s.min()));
+				g.fill(sx, mid - 1, sx + sliderW(), mid + 1, EDGE);
+				g.fill(sx, mid - 1, at, mid + 1, SUB);
+				g.fill(at - 2, mid - 4, at + 2, mid + 4, WHITE);
+				String text = value + "%";
+				g.text(font, text, right - font.width(text), mid - 4, SUB, true);
+			}
+			case Choice c -> {
+				box(g, dropX(), mid - 7, control(), 14, over && mouseX >= dropX());
+				g.centeredText(font, c.values()[c.get().getAsInt()], dropX() + control() / 2, mid - 4, WHITE);
+			}
+			case Color c -> {
+				int dx = dropX();
+				box(g, dx, mid - 7, control(), 14, over && mouseX >= dx);
+				g.fill(dx + 4, mid - 3, dx + 10, mid + 3, 0xFF000000 | Config.get().borderRgb());
+				if (!custom) {
+					g.text(font, colorName(), dx + 14, mid - 4, WHITE, true);
 				}
-				case Slider s -> {
-					int value = s.get().getAsInt();
-					int sx = sliderX();
-					int at = sx + Math.round(slider() * (value - s.min()) / (float) (s.max() - s.min()));
-					g.fill(sx, oy + 3, sx + slider(), oy + 5, EDGE);
-					g.fill(sx, oy + 3, at, oy + 5, SUB);
-					g.fill(at - 2, oy, at + 2, oy + 8, WHITE);
-					String text = value + "%";
-					g.text(font, text, right - font.width(text), oy, SUB, true);
-				}
-				case Choice c -> {
-					int dx = dropX();
-					box(g, dx, oy - 3, control(), height, i == hover && mouseX >= dx);
-					g.centeredText(font, c.values()[c.get().getAsInt()], dx + control() / 2, oy, WHITE);
-				}
-				case Color c -> {
-					int dx = dropX();
-					box(g, dx, oy - 3, control(), height, false);
-					g.fill(dx + 4, oy + 1, dx + 10, oy + 7, 0xFF000000 | Config.get().borderRgb());
-					if (!custom) {
-						g.text(font, colorName(), dx + 14, oy, WHITE, true);
-					}
-					for (int k = 0; k < 4; k++) {
-						g.fill(dx + control() - 11 + k, oy + 2 + k, dx + control() - 4 - k, oy + 3 + k, SUB);
-					}
+				for (int k = 0; k < 4; k++) {
+					g.fill(dx + control() - 11 + k, mid - 2 + k, dx + control() - 4 - k, mid - 1 + k, SUB);
 				}
 			}
 		}
-		int line = y + (tab == PANELS ? 139 : panels() ? 114 : tab == MOBS ? 127 : 150);
-		// mai sopra alle opzioni, anche se un giorno sono di più
-		line = Math.max(line, optionY(options.size() - 1) + 13);
-		int help = x + W - 10 - a;
-		g.fill(left() + 1, line, x + W - 1, line + 1, EDGE);
+	}
+
+	/** L'esempio dal vivo: accanto alle opzioni dei mob, sotto a quelle dei riquadri. */
+	private void example(GuiGraphicsExtractor g) {
 		long time = System.currentTimeMillis();
 		float ms = Math.min(100, time - drawn);
 		drawn = time;
-		// nelle pagine dei riquadri: l'esempio, o la spiegazione con il mouse sul nome di un'opzione
-		boolean explain = !panels() || hover >= 0 && dragging == null && mouseX < (options.get(hover) instanceof Toggle ? right - 22 : options.get(hover) instanceof Slider ? sliderX() - 4 : dropX());
+		if (searching()) {
+			return;
+		}
 		if (tab == MOBS) {
-			// a sinistra l'animazione, a destra la spiegazione
-			int bw = 126;
-			g.fill(a, line + 6, a + bw, line + 85, 0xFF24272C);
-			DamageNumbers.example(g, font, a + 1, line + 7, bw - 2, 77);
+			int ex = x + w - 8 - BESIDE;
+			int ey = viewY();
+			g.fill(ex, ey, ex + BESIDE, ey + 96, 0xFF24272C);
+			DamageNumbers.example(g, font, ex + 1, ey + 10, BESIDE - 2, 85);
 			g.nextStratum();
-			g.outline(a, line + 6, bw, 79, EDGE);
-			a += bw + 7;
-			help -= bw + 7;
-		} else if (tab == PANELS && !explain) {
-			float s = 0.84f;
+			g.outline(ex, ey, BESIDE, 96, EDGE);
+			g.centeredText(font, "How it looks", ex + BESIDE / 2, ey + 102, HELP);
+			return;
+		}
+		int size = sample();
+		if (size == 0) {
+			return;
+		}
+		int ey = y + h - 28 - size;
+		int from = left() + 6;
+		int room = x + w - 8 - from;
+		g.fill(left() + 1, ey - 3, x + w - 1, ey - 2, CARD_EDGE);
+		if (tab == PANELS) {
+			float s = size / 79f;
 			g.pose().pushMatrix();
-			g.pose().translate(a + (help - 126 * s) / 2, line + 5);
+			g.pose().translate(from + Math.round((room - 126 * s) / 2), ey);
 			g.pose().scale(s, s);
 			g.fill(0, 0, 126, 79, 0xFF24272C);
 			PanelBlur.draw(g, 1, 0, 0, 126, 79);
@@ -627,90 +957,68 @@ public class SettingsScreen extends Screen {
 			g.nextStratum();
 			g.outline(0, 0, 126, 79, EDGE);
 			g.pose().popMatrix();
-		} else if (panels() && !explain && !Dock.sample(g, entry().panel(), a, line + 6, help, y + H - 30 - line - 6)) {
-			g.centeredText(font, "The panel is empty now", a + help / 2, line + 45, SUB);
+		} else if (!Dock.sample(g, entry().panel(), from, ey, room, size)) {
+			g.centeredText(font, "Empty right now", from + room / 2, ey + size / 2 - 4, SUB);
 		}
-		if (hover >= 0 && explain) {
-			g.text(font, options.get(hover).name(), a, line + 7, WHITE, true);
-			int ly = line + 19;
-			for (var part : font.split(Component.literal(options.get(hover).help()), help)) {
-				g.text(font, part, a, ly, SUB, true);
-				ly += 10;
+	}
+
+	private void colors(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		g.nextStratum();
+		int dx = dropX();
+		int ly = listY();
+		g.fill(dx, ly, dx + control(), ly + COLORS.length * 13 + 2, BACK);
+		g.outline(dx, ly, control(), COLORS.length * 13 + 2, EDGE);
+		for (int i = 0; i < COLORS.length; i++) {
+			int cy = ly + 1 + i * 13;
+			if (in(mouseX, mouseY, dx, cy, control(), 13)) {
+				g.fill(dx + 1, cy, dx + control() - 1, cy + 13, MID);
 			}
-		}
-		for (Button b : buttons) {
-			box(g, b.x(), y + H - 24, 62, 16, in(mouseX, mouseY, b.x(), y + H - 24, 62, 16));
-			g.centeredText(font, b.name(), b.x() + 31, y + H - 20, WHITE);
-		}
-		super.extractRenderState(g, mouseX, mouseY, delta);
-		if (colorsOpen) {
-			g.nextStratum();
-			int dx = dropX();
-			int ly = listY();
-			g.fill(dx, ly, dx + control(), ly + COLORS.length * 13 + 2, 0xFF1A1A1E);
-			g.outline(dx, ly, control(), COLORS.length * 13 + 2, EDGE);
-			for (int i = 0; i < COLORS.length; i++) {
-				int cy = ly + 1 + i * 13;
-				if (in(mouseX, mouseY, dx, cy, control(), 13)) {
-					g.fill(dx + 1, cy, dx + control() - 1, cy + 13, MID);
-				}
-				if (COLORS[i][1] != null) {
-					g.fill(dx + 4, cy + 3, dx + 10, cy + 9, 0xFF000000 | Integer.parseInt(COLORS[i][1], 16));
-				} else {
-					g.text(font, "#", dx + 4, cy + 3, SUB, true);
-				}
-				g.text(font, COLORS[i][0], dx + 14, cy + 3, WHITE, true);
+			if (COLORS[i][1] != null) {
+				g.fill(dx + 4, cy + 3, dx + 10, cy + 9, 0xFF000000 | Integer.parseInt(COLORS[i][1], 16));
+			} else {
+				g.text(font, "#", dx + 4, cy + 3, SUB, true);
 			}
+			g.text(font, COLORS[i][0], dx + 14, cy + 3, WHITE, true);
 		}
 	}
 
 	/** Elenco dei riquadri. */
-	private void rows(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+	private void entries(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int from = x + SIDE + 1;
 		int to = x + LIST_END;
-		int over = rowAt(mouseX, mouseY);
-		g.fill(to, y + 1, to + 1, y + H - 1, EDGE);
-		if (look == null) {
-			look = PinData.model(Items.REDSTONE_TORCH, "menu_settings");
-			move = PinData.model(Items.ARROW, "menu_up");
-		}
+		int over = entryAt(mouseX, mouseY);
+		int size = entryH();
+		g.fill(to, y + 1, to + 1, y + h - 1, EDGE);
 		for (int i = 0; i < 2; i++) {
-			box(g, topX(i), y + 6, TOP_W, TOP_H, over == (i == 0 ? -1 : -3));
+			box(g, topX(i), y + 6, 50, 16, over == (i == 0 ? -1 : -3));
 			if (i == 0 && tab == PANELS) {
-				g.outline(topX(i), y + 6, TOP_W, TOP_H, ON);
+				g.outline(topX(i), y + 6, 50, 16, ON);
 			}
-			g.item(i == 0 ? look : move, topX(i) + TOP_W / 2 - 8, y + 7);
-			g.centeredText(font, i == 0 ? "Look" : "Move", topX(i) + TOP_W / 2, y + 23, WHITE);
+			g.centeredText(font, i == 0 ? "Look" : "Move", topX(i) + 25, y + 10, WHITE);
 		}
 		for (int i = 0; i < list().size(); i++) {
 			Entry e = list().get(i);
-			int ry = rowY(i);
+			int ry = entryY(i);
 			boolean on = shown(e.panel());
 			boolean open = e.panel().tab == tab;
 			if (open) {
-				g.fill(from, ry, to, ry + row(), MID);
+				g.fill(from, ry, to, ry + size, MID);
 			}
 			int color = e.panel().accent() == 0 ? 0xFF55FFFE : e.panel().accent();
-			g.fill(from, ry, from + 2, ry + row(), on ? color : 0xFF3A3A42);
-			icon(g, e, from + 5, ry - 1);
-			g.text(font, e.name(), from + 24, ry + 3, on ? WHITE : over == i || open ? SUB : 0xFF787882, true);
+			g.fill(from, ry, from + 2, ry + size, on ? color : 0xFF3A3A42);
+			icon(g, e, from + 4, ry + (size - 16) / 2);
+			g.text(font, e.name(), from + 23, ry + (size - 8) / 2, on ? WHITE : over == i || open ? SUB : OFF, true);
 			boolean dot = over == i && dot(mouseX);
-			g.fill(to - 12, ry + 3, to - 4, ry + 11, on ? ON : 0xFF3A3A42);
-			g.outline(to - 12, ry + 3, 8, 8, dot ? WHITE : EDGE);
+			int dy = ry + (size - 8) / 2;
+			g.fill(to - 12, dy, to - 4, dy + 8, on ? ON : 0xFF3A3A42);
+			g.outline(to - 12, dy, 8, 8, dot ? WHITE : EDGE);
 		}
 		// le icone dei riquadri spenti sono più scure
 		g.nextStratum();
 		for (int i = 0; i < list().size(); i++) {
 			if (!shown(list().get(i).panel())) {
-				g.fill(from + 5, rowY(i), from + 21, rowY(i) + row(), (list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
+				g.fill(from + 4, entryY(i), from + 20, entryY(i) + size, (list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
 			}
-		}
-		Entry e = entry();
-		if (e != null) {
-			icon(g, e, to + 8, y + 6);
-			g.text(font, Component.literal(e.name()).withStyle(style -> style.withBold(true)), to + 28, y + 10, WHITE, true);
-		} else {
-			g.text(font, Component.literal("Look and Merging").withStyle(style -> style.withBold(true)), to + 10, y + 10, WHITE, true);
 		}
 	}
 
@@ -719,10 +1027,18 @@ public class SettingsScreen extends Screen {
 		g.outline(x, y, w, h, over ? SUB : EDGE);
 	}
 
+	// ------------------------------------------------------------------- mouse
+
 	private void slide(double mx) {
-		double part = Math.clamp((mx - sliderX()) / slider(), 0, 1);
+		double part = Math.clamp((mx - dropX()) / sliderW(), 0, 1);
 		int value = (int) Math.round((dragging.min() + part * (dragging.max() - dragging.min())) / dragging.step()) * dragging.step();
 		dragging.set().accept(Math.clamp(value, dragging.min(), dragging.max()));
+	}
+
+	private void slideBar(double my) {
+		int size = Math.max(16, viewH() * viewH() / Math.max(1, total));
+		double part = Math.clamp((my - viewY() - size / 2.0) / Math.max(1, viewH() - size), 0, 1);
+		scroll = (float) (part * Math.max(0, total - viewH()));
 	}
 
 	private static void click() {
@@ -749,53 +1065,73 @@ public class SettingsScreen extends Screen {
 			}
 			return true;
 		}
-		for (int i = 0; i < TABS.length; i++) {
-			if (!open(i) && in(mx, my, x + 1, y + 26 + i * TAB, SIDE - 1, TAB)) {
-				tab = page(i);
-				click();
-				rebuildWidgets();
+		if (!covers(mx, my) && tab != DROPS && Compass.over(mx, my)) {
+			go(COMPASS);
+			return true;
+		}
+		if (clearAt(mx, my)) {
+			search.setValue("");
+			click();
+			return true;
+		}
+		for (int i = 0; i < categories().size(); i++) {
+			if (in(mx, my, x + 1, y + 28 + i * TAB, SIDE - 1, TAB)) {
+				int page = categories().get(i).page();
+				if (searching() || !(page == PANELS ? panels() : tab == page)) {
+					go(page == PANELS ? lastPanel : page);
+				}
 				return true;
 			}
 		}
-		int row = rowAt(mx, my);
-		if (row == -3) {
+		int entry = entryAt(mx, my);
+		if (entry == -3) {
 			click();
 			Minecraft.getInstance().gui.setScreen(new MoveScreen(parent));
 			return true;
 		}
-		if (row >= -1) {
-			Panel p = row < 0 ? null : list().get(row).panel();
+		if (entry >= -1) {
+			Panel p = entry < 0 ? null : list().get(entry).panel();
 			if (p != null && dot(mx)) {
 				show(p, !shown(p));
+				click();
 			} else {
-				tab = p == null ? PANELS : p.tab;
-				lastPanel = tab;
+				go(p == null ? PANELS : p.tab);
 			}
-			click();
-			rebuildWidgets();
 			return true;
 		}
-		for (Button b : buttons) {
-			if (in(mx, my, b.x(), y + H - 24, 62, 16)) {
+		for (Button b : List.copyOf(buttons)) {
+			if (in(mx, my, b.x(), y + h - 22, BUTTON, 16)) {
 				click();
 				b.action().run();
 				return true;
 			}
 		}
+		if (total > viewH() && in(mx, my, x1() + 1, viewY(), 6, viewH())) {
+			barDragged = true;
+			slideBar(my);
+			return true;
+		}
 		if (super.mouseClicked(event, doubled)) {
 			return true;
 		}
-		int i = optionAt(mx, my);
-		if (i < 0) {
+		// un clic altrove lascia la casella
+		search.setFocused(false);
+		setFocused(null);
+		Row row = rowAt(mx, my);
+		if (row == null) {
 			return false;
 		}
-		switch (options.get(i)) {
+		if (row.option() == null) {
+			go(row.page());
+			return true;
+		}
+		switch (row.option()) {
 			case Toggle t -> {
 				t.set().accept(!t.get().getAsBoolean());
 				click();
 			}
 			case Slider s -> {
-				if (mx >= sliderX() - 4 && mx <= sliderX() + slider() + 4) {
+				if (mx >= dropX() - 4 && mx <= dropX() + sliderW() + 4) {
 					dragging = s;
 					slide(mx);
 				}
@@ -822,13 +1158,27 @@ public class SettingsScreen extends Screen {
 			slide(event.x());
 			return true;
 		}
+		if (barDragged) {
+			slideBar(event.y());
+			return true;
+		}
 		return super.mouseDragged(event, dx, dy);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
+		barDragged = false;
 		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		if (!colorsOpen && covers(mx, my)) {
+			scroll = Math.clamp(scroll - (float) dy * 16, 0, Math.max(0, total - viewH()));
+			return true;
+		}
+		return super.mouseScrolled(mx, my, dx, dy);
 	}
 
 	@Override

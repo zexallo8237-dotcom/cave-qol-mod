@@ -249,18 +249,16 @@ public final class Dock {
 	private static void layout() {
 		Screen s = screen();
 		boolean settings = s instanceof SettingsScreen;
-		// nelle altre schede delle impostazioni si vede solo il loro riquadro
-		boolean single = settings && SettingsScreen.tab() != SettingsScreen.PANELS;
 		Font font = Minecraft.getInstance().font;
 		List<Group> list = new ArrayList<>();
 		List<Panel> seen = new ArrayList<>();
 		for (Panel first : Panel.ALL) {
-			if (seen.contains(first) || single && first.tab != SettingsScreen.tab()) {
+			if (seen.contains(first)) {
 				continue;
 			}
 			List<Panel> stack = stack(first);
 			List<Panel> visible = new ArrayList<>();
-			for (Panel p : single ? stack.stream().filter(q -> q.tab == first.tab).toList() : stack) {
+			for (Panel p : stack) {
 				seen.add(p);
 				p.room = Integer.MAX_VALUE;
 				p.grouped = false;
@@ -562,6 +560,48 @@ public final class Dock {
 		g.text(font, size, tx + 4, ty + 3, Panel.WHITE, true);
 	}
 
+	/** Nelle impostazioni: il riquadro della pagina aperta in verde, quello sotto il mouse in bianco con il nome. */
+	static void pick(GuiGraphicsExtractor g, Font font, Panel open, boolean compass) {
+		if (drag != Drag.NONE && drag != Drag.PRESSED || merge != null) {
+			return;
+		}
+		Group at = open == null ? null : group(open);
+		if (at != null) {
+			pick(g, font, at, open, 0xFF55FF55, false);
+		}
+		Group over = under(mouseX(), mouseY());
+		if (over != null && !over.corner(mouseX(), mouseY())) {
+			for (Panel p : over.panels) {
+				if (inside(over, p)) {
+					pick(g, font, over, p, Panel.WHITE, true);
+				}
+			}
+		} else if (compass) {
+			label(g, font, "Compass", (int) mouseX() + 8, (int) mouseY() + 8);
+		}
+	}
+
+	private static void pick(GuiGraphicsExtractor g, Font font, Group group, Panel p, int color, boolean name) {
+		int x0 = Math.round(group.x);
+		int y0 = Math.round(group.y + group.top(p) * group.s);
+		int x1 = Math.round(group.x + group.w * group.s);
+		int y1 = Math.round(group.y + (group.top(p) + p.h) * group.s);
+		g.nextStratum();
+		g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, color);
+		if (name) {
+			label(g, font, SettingsScreen.name(p), x0 - 1, y0 >= 15 ? y0 - 15 : y1 + 2);
+		}
+	}
+
+	private static void label(GuiGraphicsExtractor g, Font font, String text, int x, int y) {
+		int w = font.width(text) + 7;
+		x = Math.clamp(x, 0, Math.max(0, screenW() - w));
+		g.nextStratum();
+		g.fill(x, y, x + w, y + 13, 0xFF1A1A1E);
+		g.outline(x, y, w, 13, Panel.WHITE);
+		g.text(font, text, x + 4, y + 3, Panel.WHITE, true);
+	}
+
 	/** Più riquadri uno sotto l'altro, senza la cornice; band = quanto si vede la fascia dei titoli. */
 	static void content(GuiGraphicsExtractor g, List<Panel> panels, int w, float band, int line) {
 		int top = 0;
@@ -692,7 +732,9 @@ public final class Dock {
 		p.my = (mouseY() - group.y) / group.s - group.top(p);
 		p.mx = (mouseX() - group.x) / group.s;
 		if (button != 0) {
-			if (!moving()) {
+			if (screen() instanceof SettingsScreen settings) {
+				settings.open(p);
+			} else if (!moving()) {
 				p.clicked(button);
 			}
 			return true;
@@ -788,7 +830,10 @@ public final class Dock {
 		drag = Drag.NONE;
 		if (was == Drag.PRESSED) {
 			// nello schermo per spostarli i riquadri non aprono niente
-			if (!moving()) {
+			if (screen() instanceof SettingsScreen settings) {
+				// nelle impostazioni un clic apre le sue opzioni
+				settings.open(held);
+			} else if (!moving()) {
 				held.clicked(0);
 			}
 			return;
@@ -851,7 +896,7 @@ public final class Dock {
 			x = align(d, x, free, true);
 		}
 		place(d.stack, x, y);
-		if (!Config.get().mergePanels || screen() instanceof SettingsScreen && SettingsScreen.tab() != SettingsScreen.PANELS) {
+		if (!Config.get().mergePanels) {
 			return;
 		}
 		Group best = null;

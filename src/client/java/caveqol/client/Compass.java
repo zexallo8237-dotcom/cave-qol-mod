@@ -47,6 +47,15 @@ public final class Compass {
 		place = p.length < 5 ? null : new Place(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]), PinData.legacy(p[4]));
 	}
 
+	private static int seenX;
+	private static int seenY;
+	private static long seen;
+
+	/** Il punto è sulla bussola appena disegnata? */
+	static boolean over(double mx, double my) {
+		return System.currentTimeMillis() - seen < 200 && mx >= seenX && my >= seenY && mx < seenX + HALF * 2 + 3 && my < seenY + H;
+	}
+
 	static void draw(GuiGraphicsExtractor g, boolean settings) {
 		Minecraft mc = Minecraft.getInstance();
 		int mode = Config.get().compass;
@@ -66,6 +75,9 @@ public final class Compass {
 		int bars = ((BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).caveqol$events().size();
 		int y = bars == 0 ? 4 : Math.min(2 + 19 * bars, g.guiHeight() / 3 + 8);
 		int left = cx - HALF - 1;
+		seenX = left;
+		seenY = y;
+		seen = System.currentTimeMillis();
 		g.nextStratum();
 		g.pose().pushMatrix();
 		g.pose().translate(left, y);
