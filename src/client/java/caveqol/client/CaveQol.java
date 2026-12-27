@@ -59,6 +59,15 @@ public class CaveQol implements ClientModInitializer {
 							"§aCave QoL: §7menu icons stay still: " + (config.stillMenuIcons ? "§a§lON" : "§c§lOFF")));
 					return Command.SINGLE_SUCCESS;
 				}))));
+		// /updatemod (o /modupdate): come /caveqol update, più facile da ricordare
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
+			for (String name : new String[] {"updatemod", "modupdate"}) {
+				dispatcher.register(ClientCommands.literal(name).executes(context -> {
+					Updater.update();
+					return Command.SINGLE_SUCCESS;
+				}));
+			}
+		});
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		KeyMapping settings = key("open_settings", InputConstants.KEY_O, category);
 		KeyMapping toggle = key("toggle_panel", InputConstants.UNKNOWN.getValue(), category);
