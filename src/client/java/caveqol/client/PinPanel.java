@@ -72,6 +72,7 @@ public final class PinPanel extends Panel {
 				Dock.draw(g, false);
 			}
 			DropAlert.draw(g);
+			FishBar.draw(g);
 			// con un menu aperto finirebbe sotto
 			if (!(Dock.screen() instanceof AbstractContainerScreen<?>) && !(Dock.screen() instanceof SettingsScreen)) {
 				Compass.draw(g, false);

@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
  * della caverna e nebbia sul resto. Non dipende dalla schermata (MapScreen): qualsiasi
  * riquadro può disegnarla con draw.
  */
-final class CaveMap {
+public final class CaveMap {
 	/**
 	 * Zona del mondo coperta da textures/map/cave.png: angolo a nord-ovest e misure in
 	 * blocchi. I pixel per blocco si ricavano dalla larghezza dell'immagine.
@@ -369,6 +369,11 @@ final class CaveMap {
 	 * pixel dell'interfaccia per blocco. Il ritaglio (scissor) lo mette chi chiama.
 	 */
 	static void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, float zoom, double cx, double cz) {
+		draw(g, x, y, w, h, zoom, cx, cz, null);
+	}
+
+	/** @param over disegno grande come la mappa, sopra la nebbia; può mancare */
+	private static void draw(GuiGraphicsExtractor g, int x, int y, int w, int h, float zoom, double cx, double cz, Identifier over) {
 		// tutto scoperto: la nebbia non serve
 		boolean clean = drawn != 0 && seen(cx - w / 2f / zoom, cz - h / 2f / zoom, cx + w / 2f / zoom, cz + h / 2f / zoom) > 0.999f;
 		prepare(zoom * Minecraft.getInstance().getWindow().getGuiScale(), clean);
@@ -384,7 +389,23 @@ final class CaveMap {
 			int fh = H + 2 * MARGIN;
 			g.blit(RenderPipelines.GUI_TEXTURED, FOG, -MARGIN, -MARGIN, 0, 0, fw, fh, fw, fh);
 		}
+		if (over != null) {
+			g.nextStratum();
+			g.blit(RenderPipelines.GUI_TEXTURED, over, 0, 0, 0, 0, W, H, W, H);
+		}
 		g.pose().popMatrix();
+	}
+
+	/** Scheda Fishing di JEI: tutta la caverna, con la nebbia e un lago acceso. */
+	public static void lake(GuiGraphicsExtractor g, int x, int y, int w, String lake) {
+		int h = Math.round((float) w * H / W);
+		if (!ready()) {
+			g.fill(x, y, x + w, y + h, 0xFF0C0C10);
+			return;
+		}
+		g.enableScissor(x, y, x + w, y + h);
+		draw(g, x, y, w, h, (float) w / W, X0 + W / 2.0, Z0 + H / 2.0, id("textures/map/lake_" + lake + ".png"));
+		g.disableScissor();
 	}
 
 	/** Punto del mondo -> pixel dell'interfaccia, con gli stessi valori dati a draw. */

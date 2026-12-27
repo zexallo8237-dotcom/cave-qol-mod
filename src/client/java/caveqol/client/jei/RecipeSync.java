@@ -36,6 +36,7 @@ import net.minecraft.world.item.ItemStack;
  *   mobrarity &lt;drop&gt; &lt;rarità&gt; &lt;%&gt; &lt;vita in cuori&gt; &lt;exp&gt; &lt;loot min&gt; &lt;loot max&gt;
  *   mobdrop &lt;drop&gt; &lt;oggetto&gt; &lt;rarità&gt; &lt;% per ogni rarità del mob, separate da virgole&gt;
  *   libupgrade &lt;id&gt; &lt;tomo&gt; &lt;quantità&gt; &lt;livello&gt;/&lt;livelli&gt; &lt;SNBT dell'icona&gt;
+ *   fishlake &lt;chiave&gt; &lt;Fishing Power&gt; &lt;colore&gt; &lt;pesce:%:exp,...&gt; &lt;nome&gt;
  *   end
  * </pre>
  * Questi messaggi non compaiono in chat.
@@ -53,6 +54,7 @@ public final class RecipeSync {
 	/** Righe "info" delle categorie generiche. */
 	private static final List<String> INFO_LINES = new ArrayList<>();
 	private static final List<String> LIBNODE_LINES = new ArrayList<>();
+	private static final List<String> LAKE_LINES = new ArrayList<>();
 	/** Ricetta → scheda che la sblocca (riga "recipelink"). */
 	private static final Map<String, String> REQ_LINKS = new LinkedHashMap<>();
 	private static final List<String> RECIPE_LINES = new ArrayList<>();
@@ -122,6 +124,7 @@ public final class RecipeSync {
 		ICONS.clear();
 		INFO_LINES.clear();
 		LIBNODE_LINES.clear();
+		LAKE_LINES.clear();
 		REQ_LINKS.clear();
 		RARE_LINES.clear();
 		LIBRARY_LINES.clear();
@@ -257,6 +260,11 @@ public final class RecipeSync {
 					LIBNODE_LINES.add(head[1]);
 				}
 			}
+			case "fishlake" -> {
+				if (receiving) {
+					LAKE_LINES.add(head[1]);
+				}
+			}
 			case "info" -> {
 				if (receiving) {
 					INFO_LINES.add(head[1]);
@@ -316,7 +324,8 @@ public final class RecipeSync {
 						nodes.add(n);
 					}
 				}
-				SkriptJeiPlugin.setData(List.copyOf(ITEMS.values()), recipes, drops, library, mobs, info, nodes);
+				SkriptJeiPlugin.setData(List.copyOf(ITEMS.values()), recipes, drops, library, mobs, info, nodes,
+					LAKE_LINES.stream().map(RecipeSync::parseLake).toList());
 			}
 			default -> CaveQol.LOGGER.warn("Riga sconosciuta dal server: {}", line);
 		}
@@ -394,6 +403,18 @@ public final class RecipeSync {
 			}
 		}
 		return new InfoRecipe(head[0], head[1], inputs, outputs, lines);
+	}
+
+	private static FishLake parseLake(String line) {
+		String[] p = line.split(" ", 5);
+		List<FishLake.Catch> list = new ArrayList<>();
+		for (String c : p[3].split(",")) {
+			String[] v = c.split(":");
+			if (ITEMS.containsKey(v[0])) {
+				list.add(new FishLake.Catch(ITEMS.get(v[0]), v[1], v[2]));
+			}
+		}
+		return new FishLake(p[0], p[4], Integer.parseInt(p[2], 16), Integer.parseInt(p[1]), List.copyOf(list));
 	}
 
 	/** "&lt;id&gt; &lt;tipo&gt; &lt;tomo*n,...&gt; &lt;albero&gt; || &lt;SNBT dell'icona&gt;" */

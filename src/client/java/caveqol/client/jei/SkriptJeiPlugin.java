@@ -59,6 +59,8 @@ public class SkriptJeiPlugin implements IModPlugin {
 	private static List<MobDrop> mobs = List.of();
 	private static List<LibraryNode> nodes = List.of();
 	private static List<LibraryNode> addedNodes = List.of();
+	private static List<FishLake> lakes = List.of();
+	private static List<FishLake> addedLakes = List.of();
 	private static Map<String, List<InfoRecipe>> info = Map.of();
 	private static final Map<String, InfoCategory> INFO_CATEGORIES = new HashMap<>();
 	private static Map<String, List<InfoRecipe>> addedInfo = Map.of();
@@ -136,7 +138,8 @@ public class SkriptJeiPlugin implements IModPlugin {
 		}
 		var guiHelper = registration.getJeiHelpers().getGuiHelper();
 		registration.addRecipeCategories(new SkriptCraftingCategory(guiHelper), new MiningDropCategory(guiHelper),
-			new MobDropCategory(guiHelper), new LibraryNodeCategory(guiHelper), new LibraryUpgradeCategory(guiHelper));
+			new MobDropCategory(guiHelper), new LibraryNodeCategory(guiHelper), new LibraryUpgradeCategory(guiHelper),
+			new FishLakeCategory(guiHelper));
 		for (InfoCategory.Def def : InfoCategory.DEFS) {
 			InfoCategory category = new InfoCategory(guiHelper, def);
 			INFO_CATEGORIES.put(def.id(), category);
@@ -181,13 +184,14 @@ public class SkriptJeiPlugin implements IModPlugin {
 		addedMobs = List.of();
 		addedInfo = Map.of();
 		addedNodes = List.of();
+		addedLakes = List.of();
 		removedVanilla.clear();
 	}
 
 	/** Dati nuovi dal server. */
 	public static void setData(List<ItemStack> newItems, List<SkriptRecipe> newRecipes, List<MiningDrop> newDrops,
 			List<LibraryUpgrade> newLibrary, List<MobDrop> newMobs, Map<String, List<InfoRecipe>> newInfo,
-			List<LibraryNode> newNodes) {
+			List<LibraryNode> newNodes, List<FishLake> newLakes) {
 		items = newItems;
 		recipes = newRecipes;
 		drops = newDrops;
@@ -195,6 +199,7 @@ public class SkriptJeiPlugin implements IModPlugin {
 		mobs = newMobs;
 		info = newInfo;
 		nodes = newNodes;
+		lakes = newLakes;
 		apply();
 	}
 
@@ -222,7 +227,7 @@ public class SkriptJeiPlugin implements IModPlugin {
 
 	/** Uscita dal server: toglie tutto. */
 	public static void clear() {
-		setData(List.of(), List.of(), List.of(), List.of(), List.of(), Map.of(), List.of());
+		setData(List.of(), List.of(), List.of(), List.of(), List.of(), Map.of(), List.of(), List.of());
 	}
 
 	/**
@@ -250,6 +255,9 @@ public class SkriptJeiPlugin implements IModPlugin {
 		}
 		if (!addedNodes.isEmpty()) {
 			recipeManager.hideRecipes(LibraryNodeCategory.TYPE, addedNodes);
+		}
+		if (!addedLakes.isEmpty()) {
+			recipeManager.hideRecipes(FishLakeCategory.TYPE, addedLakes);
 		}
 		if (!addedMobs.isEmpty()) {
 			recipeManager.hideRecipes(MobDropCategory.TYPE, addedMobs);
@@ -294,6 +302,10 @@ public class SkriptJeiPlugin implements IModPlugin {
 		if (!nodes.isEmpty()) {
 			recipeManager.addRecipes(LibraryNodeCategory.TYPE, nodes);
 		}
+		if (!lakes.isEmpty()) {
+			recipeManager.addRecipes(FishLakeCategory.TYPE, lakes);
+		}
+		addedLakes = lakes;
 		addedNodes = nodes;
 		addedInfo = info;
 		addedItems = items;
@@ -428,7 +440,7 @@ public class SkriptJeiPlugin implements IModPlugin {
 		List<IRecipeType<?>> types = runtime.getJeiHelpers().getAllRecipeTypes()
 			.filter(type -> !type.equals(SkriptCraftingCategory.TYPE) && !type.equals(MiningDropCategory.TYPE)
 				&& !type.equals(LibraryUpgradeCategory.TYPE) && !type.equals(MobDropCategory.TYPE)
-				&& !type.equals(LibraryNodeCategory.TYPE) && !InfoCategory.TYPES.containsValue(type))
+				&& !type.equals(LibraryNodeCategory.TYPE) && !type.equals(FishLakeCategory.TYPE) && !InfoCategory.TYPES.containsValue(type))
 			.toList();
 		for (IRecipeType<?> type : types) {
 			if (hidden) {

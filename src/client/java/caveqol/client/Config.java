@@ -48,6 +48,8 @@ public class Config {
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
 	public boolean trails = true;
+	/** Barra della pesca (FishBar) al posto di quella fatta di caratteri dal server. */
+	public boolean fishBar = true;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 
