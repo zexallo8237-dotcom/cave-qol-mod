@@ -16,7 +16,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Un albero intero su una schermata (Heart of the Cave, Guild Tree, Enchant
+ * Un albero intero su una schermata (Heart of the Cave, Heart of the Tide, Guild Tree, Enchant
  * Library): albero a sinistra, nodo scelto a destra. La Enchant Library ha un
  * albero per pezzo e un elenco dei pezzi ancora più a sinistra; l'enchanting table
  * ("books") ha in mezzo l'oggetto e intorno i libri dei suoi enchant.
@@ -104,6 +104,11 @@ public class TreeScreen extends Screen {
 			treeW = wide ? 432 : 332;
 			w = 12 + partsW + treeW + 16 + SIDE_W + 12;
 		}
+		if (partsW == 0) {
+			px = tree.cols > 5 ? 70 : 80;
+			treeW = (tree.cols - 1) * px + 108;
+			w = 12 + treeW + 16 + SIDE_W + 12;
+		}
 		h = TOP + treeHeight(tree) + 16;
 		// su uno schermo piccolo si rimpicciolisce tutto
 		scale = Math.min(1f, Math.min((width - 8f) / w, (height - 8f) / h));
@@ -135,7 +140,7 @@ public class TreeScreen extends Screen {
 	}
 
 	private int nodeX(int col) {
-		return x + 12 + partsW + (treeW - 4 * px) / 2 + (col - 1) * px;
+		return x + 12 + partsW + (treeW - (built.cols - 1) * px) / 2 + (col - 1) * px;
 	}
 
 	private int nodeY(int row) {
@@ -154,7 +159,7 @@ public class TreeScreen extends Screen {
 		List<Segment> list = new ArrayList<>();
 		for (int t = tree.parts.isEmpty() ? 0 : 1; t <= tree.parts.size(); t++) {
 			for (int row = 1; row <= tree.rows; row++) {
-				for (int col = 1; col <= 5; col++) {
+				for (int col = 1; col <= tree.cols; col++) {
 					if (side(tree, t, row, col, 'R') && side(tree, t, row, col + 1, 'L')) {
 						list.add(new Segment(col, row, col + 1, row, on(tree, t, row, col) && on(tree, t, row, col + 1), t));
 					}
@@ -453,10 +458,18 @@ public class TreeScreen extends Screen {
 				// finirebbe sotto ai pulsanti
 				break;
 			}
-			boolean wide = data == TreeData.GUILD || font.width(bonus) > SIDE_W / 2 - 4;
+			boolean wide = font.width(bonus) == 0 || font.width(bonus) > SIDE_W / 2 - 4;
 			if (wide && col == 1) {
 				yy += 11;
 				col = 0;
+			}
+			if (font.width(bonus) > SIDE_W) {
+				// a capo, altrimenti uscirebbe dal riquadro
+				for (var part : font.split((FormattedText) bonus, SIDE_W)) {
+					g.text(font, part, a, yy, WHITE, true);
+					yy += 11;
+				}
+				continue;
 			}
 			g.text(font, bonus, a + col * SIDE_W / 2, yy, WHITE, true);
 			if (wide || col == 1) {

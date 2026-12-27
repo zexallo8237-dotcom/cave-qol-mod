@@ -19,11 +19,13 @@ import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
  */
 public final class TreeData {
 	public static final TreeData HOTC = new TreeData("Heart of the Cave", "up", "pinnode", "Menu", "menu", "Active Bonuses");
+	/** Albero della pesca (righe "tide", tide.sk). */
+	public static final TreeData TIDE = new TreeData("Heart of the Tide", "tup", "tpin", "Menu", "menu", "Active Bonuses");
 	public static final TreeData GUILD = new TreeData("Guild Tree", "gup", null, "Guild", "guild", "Overview");
 	public static final TreeData LIBRARY = new TreeData("Enchant Library", "lup", "lpin", "Enchanting", "enchanting", "Your Tomes");
 	/** Enchanting table (righe "ench", qol_enchants.sk): le icone sono oggetti di PinData. */
 	public static final TreeData ENCHANTS = new TreeData("Enchanting", "eup", "epin", "Library", "library", "Your Experience");
-	private static final List<TreeData> ALL = List.of(HOTC, GUILD, LIBRARY, ENCHANTS);
+	private static final List<TreeData> ALL = List.of(HOTC, TIDE, GUILD, LIBRARY, ENCHANTS);
 
 	private static final String SEPARATOR = " ;; ";
 	/** Il server espelle chi manda troppi comandi: ognuno costa COST punti, che calano di uno a tick. */
@@ -84,6 +86,8 @@ public final class TreeData {
 		public Component info;
 		public final List<Part> parts = new ArrayList<>();
 		public int rows;
+		/** Colonne: 5, o quante ne servono (il Guild Tree ne ha 7). */
+		public int cols = 5;
 		public String pinned;
 		public final List<Path> paths = new ArrayList<>();
 		public final Map<String, Node> nodes = new LinkedHashMap<>();
@@ -240,6 +244,7 @@ public final class TreeData {
 					n.mode = p[9];
 					n.tree = Integer.parseInt(p[10].strip());
 				}
+				incoming.cols = Math.max(incoming.cols, n.col);
 				incoming.nodes.put(n.key, n);
 			}
 			case "line" -> incoming.nodes.get(p[0]).lines.add(new Line(p[1].equals("-") ? null : p[1], text(p.length > 2 ? p[2] : "")));

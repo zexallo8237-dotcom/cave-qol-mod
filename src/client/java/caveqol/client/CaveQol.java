@@ -82,6 +82,7 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping goals = key("toggle_goals", InputConstants.UNKNOWN.getValue(), category);
 		ItemLock.register(category);
 		KeyMapping hotc = key("open_hotc", InputConstants.UNKNOWN.getValue(), category);
+		KeyMapping tide = key("open_tide", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping guildTree = key("open_guild_tree", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping enchants = key("open_enchanting", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping library = key("open_library", InputConstants.UNKNOWN.getValue(), category);
@@ -103,6 +104,7 @@ public class CaveQol implements ClientModInitializer {
 			toggle(goals, Config.get().goals);
 			toggle(session, Config.get().session);
 			command(hotc, "hotc");
+			command(tide, "hott");
 			command(guildTree, "guild tree");
 			command(library, "library");
 			command(enchants, "enchanting");

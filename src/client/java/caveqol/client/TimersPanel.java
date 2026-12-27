@@ -167,6 +167,10 @@ public final class TimersPanel extends Panel {
 		if (icon.equals("t_throw") || icon.equals("t_rush") || icon.equals("t_hunt")) {
 			g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/hotc/icon_ab_" + icon.substring(2) + ".png"),
 					x + 3, y + 3, 0, 0, 10, 10, 16, 16);
+		} else if (icon.startsWith("t_rod_")) {
+			// abilità della canna: il nome dell'icona dell'albero
+			g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/hotc/icon_" + icon.substring(6) + ".png"),
+					x + 3, y + 3, 0, 0, 10, 10, 16, 16);
 		} else {
 			g.item(stack(icon), x, y);
 		}
@@ -187,7 +191,9 @@ public final class TimersPanel extends Panel {
 			case "t_throw", "t_rush", "t_hunt" -> menu("Pickaxe Ability", "ability");
 			case "t_seismic" -> menu("Armor Wardrobe", "wardrobe");
 			default -> {
-				if (icon.startsWith("weather_") || icon.equals("#weather")) {
+				if (icon.startsWith("t_rod_")) {
+					menu("Rod Ability", "rodability");
+				} else if (icon.startsWith("weather_") || icon.equals("#weather")) {
 					menu("Cave Weather", "weathers");
 				}
 			}

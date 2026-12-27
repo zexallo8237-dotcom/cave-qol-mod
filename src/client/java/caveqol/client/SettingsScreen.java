@@ -232,7 +232,7 @@ public class SettingsScreen extends Screen {
 		if (tab == 0) {
 			options.add(new Toggle("Still Menu Icons", "Icons in the server menus no longer jump to the cursor when you click them.",
 					() -> c.stillMenuIcons, v -> c.stillMenuIcons = v));
-			options.add(new Toggle("Custom Heart of the Cave", "Shows the whole Heart of the Cave on one screen. Turn it off to go back to the normal server menu.",
+			options.add(new Toggle("Custom Heart of the Cave", "Shows the whole Heart of the Cave and Heart of the Tide on one screen. Turn it off to go back to the normal server menu.",
 					() -> c.fullHotc, v -> c.fullHotc = v));
 			options.add(new Toggle("Custom Guild Tree", "Shows the whole Guild Tree on one screen. Turn it off to go back to the normal server menu.",
 					() -> c.fullGuildTree, v -> c.fullGuildTree = v));
