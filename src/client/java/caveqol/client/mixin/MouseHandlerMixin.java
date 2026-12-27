@@ -17,6 +17,8 @@ public class MouseHandlerMixin {
 	private void caveqol$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
 		if (Dock.button(info.button(), action != 0) || caveqol.client.Preview.button(info.button(), action != 0)) {
 			ci.cancel();
+		} else if (info.button() == 1 && action != 0) {
+			caveqol.client.FishBar.press();
 		}
 	}
 

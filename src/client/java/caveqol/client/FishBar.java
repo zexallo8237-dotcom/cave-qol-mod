@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
  * "at &lt;tick&gt;" ogni mezzo secondo (se il server rallenta il segno lo segue), poi
  * "perfect", "good", "lost" oppure "off".
  */
-final class FishBar {
+public final class FishBar {
 	private static final int WIDTH = 160;
 	private static final int HEIGHT = 8;
 	private static final double TICK = 50_000_000.0;
@@ -31,6 +31,10 @@ final class FishBar {
 	private static long start;
 	/** Posizione al momento del clic, -1 mentre scorre. */
 	private static double stopped = -1;
+	/** Clic già mandato al server: il segno resta fermo lì finché non risponde. */
+	private static double clicked = -1;
+	private static long clickedAt;
+	private static final long ANSWER = 700_000_000L;
 	private static long ended;
 	private static String result = "";
 
@@ -40,6 +44,22 @@ final class FishBar {
 	static void reset() {
 		cells = 0;
 		result = "";
+	}
+
+	/**
+	 * Clic destro con la canna: ferma il segno e dice al server la casella esatta. Prima il
+	 * server la ricavava dal ping, con un errore largo quasi quanto la zona dorata.
+	 */
+	public static void press() {
+		Minecraft mc = Minecraft.getInstance();
+		if (cells <= 0 || stopped >= 0 || clicked >= 0 || mc.player == null || mc.getConnection() == null || mc.gui.screen() != null
+				|| !(mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.FishingRodItem)) {
+			return;
+		}
+		long now = System.nanoTime();
+		clicked = Math.min(cells, (now - start) / TICK * speed);
+		clickedAt = now;
+		mc.getConnection().sendCommand("cavepin fish " + String.format(java.util.Locale.ROOT, "%.2f", clicked));
 	}
 
 	static void handle(String line) {
@@ -56,7 +76,7 @@ final class FishBar {
 			}
 			case "core", "perfect", "good", "lost" -> {
 				if (cells > 0) {
-					stopped = Math.min(cells, (now - start) / TICK * speed);
+					stopped = clicked >= 0 ? clicked : Math.min(cells, (now - start) / TICK * speed);
 					// il server ha tolto il ping: il segno non si ferma mai fuori dalla zona per un pelo
 					if (p[0].equals("perfect")) {
 						stopped = Math.clamp(stopped, from - 0.5, to - 0.5);
@@ -79,6 +99,7 @@ final class FishBar {
 				core = p.length > 5 ? Double.parseDouble(p[5]) : 0;
 				start = now;
 				stopped = -1;
+				clicked = -1;
 				result = "";
 			}
 		}
@@ -98,7 +119,10 @@ final class FishBar {
 			return;
 		}
 		long now = System.nanoTime();
-		double pos = stopped >= 0 ? stopped : (now - start) / TICK * speed;
+		if (clicked >= 0 && stopped < 0 && now - clickedAt > ANSWER) {
+			clicked = -1;
+		}
+		double pos = clicked >= 0 && stopped < 0 ? clicked : stopped >= 0 ? stopped : (now - start) / TICK * speed;
 		// il server non ha più risposto
 		if (stopped < 0 && pos > cells + 40) {
 			reset();
@@ -182,7 +206,7 @@ final class FishBar {
 		g.pose().popMatrix();
 		g.centeredText(font, top ? "+200% Fishing XP" : "+100% Fishing XP", g.guiWidth() / 2, Math.round(g.guiHeight() * 0.32f) + 16, alpha(0x55FFFF, a));
 		if (green >= 0) {
-			g.centeredText(font, top ? "+30 ☘ Fortune, next bite twice as fast" : "+15 ☘ Fishing Fortune", g.guiWidth() / 2, Math.round(g.guiHeight() * 0.32f) + 27, alpha(0x55FF55, a));
+			g.centeredText(font, top ? "+30 ☘ Fortune, next bite 30% faster" : "+15 ☘ Fishing Fortune", g.guiWidth() / 2, Math.round(g.guiHeight() * 0.32f) + 27, alpha(0x55FF55, a));
 		}
 	}
 }

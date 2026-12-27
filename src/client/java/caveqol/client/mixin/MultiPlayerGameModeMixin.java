@@ -26,6 +26,12 @@ public class MultiPlayerGameModeMixin {
 		}
 	}
 
+	/** Barra della pesca: per chi usa un altro tasto al posto del clic destro. */
+	@Inject(method = "useItem", at = @At("HEAD"))
+	private void caveqol$fish(Player player, net.minecraft.world.InteractionHand hand, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.InteractionResult> ci) {
+		caveqol.client.FishBar.press();
+	}
+
 	/** Salta solo lo spostamento locale: il pacchetto del clic parte comunque. */
 	@WrapOperation(method = "handleContainerInput", at = @At(value = "INVOKE",
 			target = "Lnet/minecraft/world/inventory/AbstractContainerMenu;clicked(IILnet/minecraft/world/inventory/ContainerInput;Lnet/minecraft/world/entity/player/Player;)V"))
