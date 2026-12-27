@@ -22,7 +22,7 @@ public final class TreeData {
 	/** Albero della pesca (righe "tide", tide.sk). */
 	public static final TreeData TIDE = new TreeData("Heart of the Tide", "tup", "tpin", "Menu", "menu", "Active Bonuses");
 	public static final TreeData GUILD = new TreeData("Guild Tree", "gup", null, "Guild", "guild", "Overview");
-	public static final TreeData LIBRARY = new TreeData("Enchant Library", "lup", "lpin", "Enchanting", "enchanting", "Your Tomes");
+	public static final TreeData LIBRARY = new TreeData("Enchant Library", "lup", "lpin", "Enchanting", "enchanting", "Total Bonus");
 	/** Enchanting table (righe "ench", qol_enchants.sk): le icone sono oggetti di PinData. */
 	public static final TreeData ENCHANTS = new TreeData("Enchanting", "eup", "epin", "Library", "library", "Your Experience");
 	private static final List<TreeData> ALL = List.of(HOTC, TIDE, GUILD, LIBRARY, ENCHANTS);
@@ -92,6 +92,8 @@ public final class TreeData {
 		public final List<Path> paths = new ArrayList<>();
 		public final Map<String, Node> nodes = new LinkedHashMap<>();
 		public final List<Component> bonuses = new ArrayList<>();
+		/** Enchant Library: bonus di ogni pezzo. */
+		public final Map<Integer, List<Component>> partBonuses = new HashMap<>();
 		/** Enchanting con l'inventario: caselle con un oggetto incantabile (vero = si può migliorare), null = elenco dei pezzi. */
 		public Map<Integer, Boolean> slots;
 		/** Casella dell'oggetto mostrato: 0-35 inventario, 40 mano secondaria, 101-104 armatura, -1 = niente. */
@@ -287,6 +289,10 @@ public final class TreeData {
 				incoming.parts.add(new Part(Integer.parseInt(w[0]), w[1], Integer.parseInt(w[2]), Integer.parseInt(w[3]), w[4].strip()));
 			}
 			case "bonus" -> incoming.bonuses.add(text(rest));
+			case "tbonus" -> {
+				String[] w = rest.split(" ", 2);
+				incoming.partBonuses.computeIfAbsent(Integer.parseInt(w[0]), k -> new ArrayList<>()).add(text(w[1]));
+			}
 			case "pick" -> {
 				String[] w = rest.strip().split(" ");
 				incoming.pick = Integer.parseInt(w[0]);

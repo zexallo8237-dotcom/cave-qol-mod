@@ -544,16 +544,22 @@ public class TreeScreen extends Screen {
 		buttons.add(new Button(data.backName, right - 146, bottom, 70, true, null, () -> minecraft.getConnection().sendCommand(data.backCommand)));
 		buttons.add(new Button("Done", right - 70, bottom, 70, true, null, this::onClose));
 		int yy = y + 36;
+		// nella Enchant Library solo i bonus del pezzo aperto
+		List<Component> bonuses = data == TreeData.LIBRARY ? built.partBonuses.getOrDefault(part, List.of()) : built.bonuses;
 		TreeData.Node n = data.selected();
 		if (n != null && (!books || open(n))) {
 			yy = node(g, n, a, yy, mx, my) + 6;
-			g.fill(a, yy, right, yy + 1, EDGE);
+			if (!bonuses.isEmpty()) {
+				g.fill(a, yy, right, yy + 1, EDGE);
+			}
 			yy += 7;
 		}
-		g.text(font, data.bonusTitle, a, yy, GRAY, true);
+		if (!bonuses.isEmpty()) {
+			g.text(font, data.bonusTitle, a, yy, GRAY, true);
+		}
 		yy += 13;
 		int col = 0;
-		for (Component bonus : built.bonuses) {
+		for (Component bonus : bonuses) {
 			if (yy > bottom - 12) {
 				// finirebbe sotto ai pulsanti
 				break;
