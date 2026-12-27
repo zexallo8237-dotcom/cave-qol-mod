@@ -346,7 +346,7 @@ public class TreeScreen extends Screen {
 	}
 
 	/** Icone dei pezzi, nell'ordine di qolEnchKinds. */
-	private static final String[] PARTS = {"pickaxe", "helmet", "chestplate", "leggings", "boots", "sack"};
+	private static final String[] PARTS = {"pickaxe", "helmet", "chestplate", "leggings", "boots", "sack", "rod"};
 
 	private static void item(GuiGraphicsExtractor g, ItemStack stack, int cx, int cy) {
 		g.pose().pushMatrix();
