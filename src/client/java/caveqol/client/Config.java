@@ -54,6 +54,11 @@ public class Config {
 	public boolean bossFx = true;
 	/** Barra della pesca (FishBar) al posto di quella fatta di caratteri dal server. */
 	public boolean fishBar = true;
+	/** Vita ed esperienza (HealthHud): cuori, barra o sfere, con i loro stili; orbExp 1 = esperienza di Minecraft. */
+	public int healthMode = 1;
+	public int healthBar;
+	public int healthOrb;
+	public int orbExp;
 	/** Il testo nella barra di JEI scurisce gli altri oggetti del menu aperto. */
 	public boolean menuSearch = true;
 
@@ -321,6 +326,14 @@ public class Config {
 		mobSpawns = d.mobSpawns;
 		mobKills = d.mobKills;
 		bossFx = d.bossFx;
+	}
+
+	public void resetHealth() {
+		Config d = new Config();
+		healthMode = d.healthMode;
+		healthBar = d.healthBar;
+		healthOrb = d.healthOrb;
+		orbExp = d.orbExp;
 	}
 
 	public void resetMobs() {

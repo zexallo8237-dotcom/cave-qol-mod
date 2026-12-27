@@ -63,6 +63,8 @@ public class SettingsScreen extends Screen {
 	static final int MINIMAP = 20;
 	/** Le schermate della mod al posto dei menu del server. */
 	static final int SCREENS = 21;
+	/** Vita ed esperienza (HealthHud). */
+	static final int HEALTH = 22;
 	/** Colonna delle schede; nelle pagine dei riquadri c'è anche l'elenco, da SIDE a LIST_END. */
 	private static final int SIDE = 88;
 	private static final int LIST_END = 200;
@@ -94,6 +96,7 @@ public class SettingsScreen extends Screen {
 					new Category("General", 0, icon(Items.REDSTONE_TORCH, "menu_settings")),
 					new Category("Screens", SCREENS, icon(Items.HEART_OF_THE_SEA, "menu_hotc")),
 					new Category("Panels", PANELS, icon(PinData.vanilla("map"), "opt_bar")),
+					new Category("Health", HEALTH, icon(PinData.vanilla("potion"), "flask_1")),
 					new Category("Compass", COMPASS, icon(Items.COMPASS, "guide_menu")),
 					new Category("Rare Drops", DROPS, icon(Items.NETHER_STAR, "stat_magic_find")),
 					new Category("Mobs", MOBS, icon(Items.ROTTEN_FLESH, "guide_mobs")));
@@ -343,6 +346,17 @@ public class SettingsScreen extends Screen {
 					toggle("Keep in Scoreboard", "It stays there too.", null, () -> c.keepInScoreboard, v -> c.keepInScoreboard = v),
 					size(Panel.PIN));
 			case COMPASS -> List.of(new Choice("Compass", "Right-click a place in Fast Travel to follow it. Always: it is there even without a place.", icon(Items.COMPASS, "guide_menu"), Compass.MODES, () -> c.compass, v -> c.compass = v));
+			case HEALTH -> {
+				List<Option> list = new ArrayList<>();
+				list.add(new Choice("Show Health As", "Hearts: everything stays as in Minecraft.", null, HealthHud.MODES, () -> c.healthMode, v -> c.healthMode = v));
+				if (c.healthMode == 1) {
+					list.add(new Choice("Bar Style", "Your exp is in the same style.", null, HealthHud.BARS, () -> c.healthBar, v -> c.healthBar = v));
+				} else if (c.healthMode == 2) {
+					list.add(new Choice("Orb Style", "", null, HealthHud.ORBS, () -> c.healthOrb, v -> c.healthOrb = v));
+					list.add(new Choice("Show Exp As", "A second orb, or the bar of Minecraft.", null, HealthHud.EXP, () -> c.orbExp, v -> c.orbExp = v));
+				}
+				yield list;
+			}
 			case DROPS -> List.of(
 					toggle("Show Alerts", "An alert when you find a rare drop.", icon(Items.NETHER_STAR, "stat_magic_find"), () -> c.dropAlerts, v -> c.dropAlerts = v),
 					new Choice("Style", "By Rarity: Legendary in the center.", icon(Items.RAW_GOLD, "opt_drops"), DropAlert.STYLES, () -> c.dropStyle, v -> c.dropStyle = v),
@@ -521,6 +535,7 @@ public class SettingsScreen extends Screen {
 			case PIN -> c::resetPanel;
 			case COMPASS -> () -> c.compass = 0;
 			case DROPS -> c::resetDrops;
+			case HEALTH -> c::resetHealth;
 			case PANELS -> () -> {
 				c.resetLook();
 				custom = false;
@@ -653,6 +668,9 @@ public class SettingsScreen extends Screen {
 
 	/** Altezza dell'esempio sotto alle opzioni di un riquadro. */
 	private int sample() {
+		if (tab == HEALTH && !searching()) {
+			return 96;
+		}
 		if (!panels() || searching()) {
 			return 0;
 		}
@@ -755,6 +773,10 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		if (tab == HEALTH) {
+			// le righe dipendono da quello che si sceglie nella prima
+			layout();
+		}
 		Dock.draw(g, true);
 		DropAlert.draw(g);
 		if (tab != DROPS) {
@@ -946,6 +968,15 @@ public class SettingsScreen extends Screen {
 		int from = left() + 6;
 		int room = x + w - 8 - from;
 		g.fill(left() + 1, ey - 3, x + w - 1, ey - 2, CARD_EDGE);
+		if (tab == HEALTH) {
+			g.fill(from, ey, from + room, ey + size, 0xFF24272C);
+			PanelBlur.draw(g, 1, from, ey, room, size);
+			g.nextStratum();
+			HealthHud.example(g, font, from + 4, ey + 4, room - 8, size - 8);
+			g.nextStratum();
+			g.outline(from, ey, room, size, EDGE);
+			return;
+		}
 		if (tab == PANELS) {
 			float s = size / 79f;
 			g.pose().pushMatrix();
