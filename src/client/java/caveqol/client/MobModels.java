@@ -47,6 +47,8 @@ public final class MobModels {
 			{{1, 1, 1}, {1, 1, 0}, {1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}, {0, 0, 1}, {0, 0, 0}},
 			{{0, 1, 0}, {1, 1, 0}, {1, 1, 1}, {0, 1, 1}}, {{0, 0, 1}, {1, 0, 1}, {1, 0, 0}, {0, 0, 0}}};
 	static final int[][] NORMALS = {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+	/** Mostri dei laghi (lake_monsters.sk). */
+	static final Set<String> LAKE = Set.of("rust_crab", "barnacler", "kelp_stalker", "old_anchor", "coral_brute", "shell_knight", "tide_witch", "pearl_snake", "ink_crawler", "lost_fisher", "lantern_maw", "leviathan");
 	private static final Map<String, Look> LOOKS = new HashMap<>();
 
 	/** Un cubetto: posizione, misure, rotazione attorno a pivot, gruppo che si muove attorno a hinge. */
@@ -70,6 +72,10 @@ public final class MobModels {
 		MobMoves move;
 		MobKill kill;
 		float progress;
+
+		public boolean lake() {
+			return LAKE.contains(look.key);
+		}
 	}
 
 	private MobModels() {

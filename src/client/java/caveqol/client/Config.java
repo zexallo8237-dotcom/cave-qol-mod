@@ -38,6 +38,7 @@ public class Config {
 	public boolean fullLibrary = true;
 	/** E per l'enchanting table. */
 	public boolean fullEnchants = true;
+	public boolean fullStats = true;
 	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
 	public boolean travelMap = true;
 	public float mapZoom = 0;

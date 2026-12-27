@@ -41,7 +41,8 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, S extend
 			return;
 		}
 		MobModels.Pose mob = state.getData(MobModels.KEY);
-		if (mob == null || state.isInvisible) {
+		// i mostri dei laghi sono invisibili apposta: senza la mod si vede il modello del pack
+		if (mob == null || state.isInvisible && !mob.lake()) {
 			return;
 		}
 		pose.pushPose();

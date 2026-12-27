@@ -39,7 +39,14 @@ final class MobSpawn {
 			Map.entry("redstone", new Style(Kind.IGNITE, 0xF02A1C)),
 			// gemme (gem_mobs.sk)
 			Map.entry("sunset", new Style(Kind.CRYSTAL, 0xF6963A)), Map.entry("aurora", new Style(Kind.VORTEX, 0x8CF0D8)),
-			Map.entry("eclipse", new Style(Kind.ASSEMBLE, 0xD8D0FF)));
+			Map.entry("eclipse", new Style(Kind.ASSEMBLE, 0xD8D0FF)),
+			// mostri dei laghi (lake_monsters.sk)
+			Map.entry("rust_crab", new Style(Kind.VORTEX, 0xE08A5A)), Map.entry("barnacler", new Style(Kind.VORTEX, 0xA8B49C)),
+			Map.entry("kelp_stalker", new Style(Kind.VORTEX, 0x78C85A)), Map.entry("old_anchor", new Style(Kind.VORTEX, 0x7896A0)),
+			Map.entry("coral_brute", new Style(Kind.VORTEX, 0xFF6E8C)), Map.entry("shell_knight", new Style(Kind.VORTEX, 0x78DCC8)),
+			Map.entry("tide_witch", new Style(Kind.VORTEX, 0x64D2FF)), Map.entry("pearl_snake", new Style(Kind.VORTEX, 0xF0E6F0)),
+			Map.entry("ink_crawler", new Style(Kind.VORTEX, 0x5A4678)), Map.entry("lost_fisher", new Style(Kind.VORTEX, 0x6E8C96)),
+			Map.entry("lantern_maw", new Style(Kind.VORTEX, 0xFFD25A)), Map.entry("leviathan", new Style(Kind.VORTEX, 0xB45AFF)));
 	private static final List<String> RARITIES = List.of("common", "uncommon", "rare", "epic", "legendary");
 	private static final int[] COLORS = {0xFFFFFF, 0x55FF55, 0x5578FF, 0xBE46F0, 0xFFB41E};
 	static final Identifier WHITE = Identifier.fromNamespaceAndPath("caveqol", "textures/mobs/white.png");
