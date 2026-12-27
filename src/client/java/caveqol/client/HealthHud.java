@@ -12,7 +12,8 @@ import net.minecraft.world.entity.player.Player;
 /**
  * Vita ed esperienza al posto di cuori e barra vanilla: otto barre o otto sfere (scelte
  * dall'utente, 27/12/2026). Le texture delle sfere le scrive tools/health_export.py: tre caselle
- * da 96 (vuota, piena, superficie) con il centro della sfera in mezzo; qui si taglia il liquido
+ * da 96 (vuota, piena, superficie) con il centro della sfera in mezzo, e in <nome>_flow.png i 32
+ * fotogrammi del liquido che si muove (caselle da 60, 8 x 4). Qui si taglia il liquido
  * alla sua altezza, una colonna alla volta, così la superficie si muove.
  * I disegni di riferimento sono in tools/health_final.py e health_bars2.py.
  */
@@ -29,6 +30,12 @@ final class HealthHud {
 	/** Quanto sale ogni barra sopra al fondo dello schermo, testo compreso: sotto ci vanno le bolle d'aria. */
 	private static final int[] TOP = {34, 40, 39, 41, 51, 41, 43, 44};
 	private static final int CELL = 96;
+	private static final int FLOW = 60;
+	private static final int FRAMES = 32;
+	/** Durata di un fotogramma del liquido: un giro dura circa 5 secondi. */
+	private static final int FRAME_MS = 150;
+	/** Bolle che salgono nel liquido, per stile. */
+	private static final int[] BUBBLES = {0, 0, 0, 13, 0, 0, 6, 0};
 	private static final int[] RED = {0x3A0508, 0x6E0A10, 0xA8141A, 0xD8262A, 0xFF5A4A, 0xFFA08C};
 	private static final int[] GREEN = {0x10260A, 0x23500F, 0x3C8A1A, 0x5CC22A, 0x96F04A, 0xD8FFA0};
 	private static final int WHITE = 0xFFFFFFFF;
@@ -205,18 +212,55 @@ final class HealthHud {
 		if (k > 0.001f) {
 			double time = System.currentTimeMillis() % 1_000_000 / 1000.0;
 			float top = CELL / 2f + r - 2 * r * k;
+			Identifier flow = texture(FILES[style] + (life ? "_red_flow" : "_green_flow"));
+			// le due sfere non vanno a tempo
+			int frame = (int) ((System.currentTimeMillis() / FRAME_MS + (life ? 0 : 13)) % FRAMES);
 			g.nextStratum();
 			for (int i = CELL / 2 - r - 1; i <= CELL / 2 + r + 1; i++) {
 				double wave = k > 0.995f ? -3 : 1.2 * Math.sin(i * 0.27 + time * 2.1) + 0.6 * Math.sin(i * 0.63 - time * 3.2);
 				int from = Math.clamp((int) Math.round(top + wave), 0, CELL - 1);
-				cell(g, file, x + i, y + from, 1, i, from, 1, CELL - from);
+				int edge = (CELL - FLOW) / 2;
+				int v = Math.max(0, from - edge);
+				if (i >= edge && i < CELL - edge && v < FLOW) {
+					g.blit(RenderPipelines.GUI_TEXTURED, flow, x + i, y + edge + v, frame % 8 * FLOW + i - edge, frame / 8 * FLOW + v, 1, FLOW - v, FLOW * 8, FLOW * 4);
+				}
 				if (k <= 0.995f) {
 					cell(g, file, x + i, y + from, 2, i, from, 1, 1);
 				}
 			}
+			bubbles(g, cx, cy, r, BUBBLES[style], top - CELL / 2f, time, (life ? style == 6 ? 0xFFF0A0 : RED[5] : GREEN[5]), life ? 0 : 5);
 		}
 		g.nextStratum();
 		g.text(font, text, cx - font.width(text) / 2, cy - 4, WHITE, true);
+	}
+
+	/** Bolle che salgono ondeggiando e spariscono in superficie; top = superficie, contata dal centro. */
+	private static void bubbles(GuiGraphicsExtractor g, int cx, int cy, int r, int count, float top, double time, int color, int seed) {
+		if (count == 0) {
+			return;
+		}
+		g.nextStratum();
+		for (int i = 0; i < count; i++) {
+			double a = (i + seed) * 0.618034;
+			double b = (i + seed) * 0.754878;
+			double life = (time / (3.4 + 2.6 * (b % 1)) + a) % 1;
+			double px = (((i + seed) * 0.569840) % 1 * 2 - 1) * (r - 6) + 1.4 * Math.sin(time * 2 + i * 1.7);
+			double low = Math.sqrt(Math.max(0, (r - 3) * (r - 3) - px * px));
+			double py = low - (low - top) * life;
+			// sopra alla superficie o fuori dal vetro non si vede
+			if (py < top + 2 || px * px + py * py > (r - 3) * (r - 3)) {
+				continue;
+			}
+			int alpha = (int) (230 * Math.min(1, Math.min(life * 6, (1 - life) * 6)));
+			int x = cx + (int) Math.floor(px);
+			int y = cy + (int) Math.floor(py);
+			g.fill(x, y, x + 1, y + 1, alpha << 24 | color);
+			if (i % 3 != 0) {
+				g.fill(x + 1, y, x + 2, y + 1, alpha * 2 / 3 << 24 | color);
+				g.fill(x, y + 1, x + 1, y + 2, alpha * 2 / 3 << 24 | color);
+				g.fill(x + 1, y + 1, x + 2, y + 2, alpha / 3 << 24 | color);
+			}
+		}
 	}
 
 	private static void cell(GuiGraphicsExtractor g, Identifier file, int x, int y, int cell, int u, int v, int w, int h) {

@@ -96,7 +96,7 @@ public class SettingsScreen extends Screen {
 					new Category("General", 0, icon(Items.REDSTONE_TORCH, "menu_settings")),
 					new Category("Screens", SCREENS, icon(Items.HEART_OF_THE_SEA, "menu_hotc")),
 					new Category("Panels", PANELS, icon(PinData.vanilla("map"), "opt_bar")),
-					new Category("Health", HEALTH, icon(PinData.vanilla("potion"), "flask_1")),
+					new Category("Health", HEALTH, icon(PinData.vanilla("dragon_breath"), "flask_1")),
 					new Category("Compass", COMPASS, icon(Items.COMPASS, "guide_menu")),
 					new Category("Rare Drops", DROPS, icon(Items.NETHER_STAR, "stat_magic_find")),
 					new Category("Mobs", MOBS, icon(Items.ROTTEN_FLESH, "guide_mobs")));
@@ -233,7 +233,8 @@ public class SettingsScreen extends Screen {
 	private int y;
 	private Slider dragging;
 	private boolean barDragged;
-	private boolean colorsOpen;
+	/** Il menu a tendina aperto: pagina e nome della sua opzione; vuoto = nessuno. */
+	private String open;
 	private boolean custom;
 	private EditBox hex;
 	private EditBox search;
@@ -456,7 +457,7 @@ public class SettingsScreen extends Screen {
 		y = (height - h) / 2;
 		dragging = null;
 		barDragged = false;
-		colorsOpen = false;
+		open = null;
 		buttons.clear();
 		boolean typing = search != null && search.isFocused();
 		int box = searchW();
@@ -470,7 +471,7 @@ public class SettingsScreen extends Screen {
 				boolean was = query.isBlank();
 				query = text;
 				scroll = 0;
-				colorsOpen = false;
+				open = null;
 				if (was != query.isBlank()) {
 					buttons();
 				}
@@ -628,7 +629,7 @@ public class SettingsScreen extends Screen {
 
 	/** La finestra copre questo punto: lì il riquadro non prende i clic. */
 	public boolean covers(double mx, double my) {
-		return in(mx, my, x, y, w, h) || colorsOpen && in(mx, my, dropX(), listY(), control(), COLORS.length * 13 + 2) || dragging != null || barDragged;
+		return in(mx, my, x, y, w, h) || open != null && in(mx, my, dropX(), listY(), control(), listH()) || dragging != null || barDragged;
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
@@ -683,6 +684,25 @@ public class SettingsScreen extends Screen {
 
 	private Row colorRow() {
 		return rows.stream().filter(r -> r.option() instanceof Color).findFirst().orElse(null);
+	}
+
+	private static String key(Row row) {
+		return row.page() + " " + (row.option() == null ? "" : row.option().name());
+	}
+
+	/** La riga del menu a tendina aperto. */
+	private Row openRow() {
+		return open == null ? null : rows.stream().filter(r -> r.option() != null && key(r).equals(open)).findFirst().orElse(null);
+	}
+
+	/** Voci del menu a tendina aperto. */
+	private int listCount() {
+		Row row = openRow();
+		return row == null ? 0 : row.option() instanceof Choice c ? c.values().length : COLORS.length;
+	}
+
+	private int listH() {
+		return listCount() * 13 + 2;
 	}
 
 	/** Larghezza dei pulsanti con le scelte. */
@@ -740,10 +760,10 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int listY() {
-		// sotto la riga del colore, o sopra se non c'è posto
-		Row row = colorRow();
+		// sotto la sua riga, o sopra se non c'è posto
+		Row row = openRow();
 		int at = row == null ? y : middle(row);
-		int size = COLORS.length * 13 + 2;
+		int size = listH();
 		return at + 8 + size <= height ? at + 8 : at - 8 - size;
 	}
 
@@ -834,8 +854,8 @@ public class SettingsScreen extends Screen {
 		}
 		g.nextStratum();
 		super.extractRenderState(g, mouseX, mouseY, delta);
-		if (colorsOpen) {
-			colors(g, mouseX, mouseY);
+		if (open != null) {
+			dropdown(g, mouseX, mouseY);
 		}
 	}
 
@@ -860,7 +880,7 @@ public class SettingsScreen extends Screen {
 		int bottom = top + viewH();
 		int from = x0();
 		int to = x1();
-		Row hover = colorsOpen ? colorRow() : dragging != null || barDragged ? null : rowAt(mouseX, mouseY);
+		Row hover = open != null ? openRow() : dragging != null || barDragged ? null : rowAt(mouseX, mouseY);
 		g.enableScissor(from, top, to, bottom);
 		for (Row row : rows) {
 			int ry = rowY(row);
@@ -926,7 +946,8 @@ public class SettingsScreen extends Screen {
 			}
 			case Choice c -> {
 				box(g, dropX(), mid - 7, control(), 14, over && mouseX >= dropX());
-				g.centeredText(font, c.values()[c.get().getAsInt()], dropX() + control() / 2, mid - 4, WHITE);
+				g.text(font, c.values()[c.get().getAsInt()], dropX() + 6, mid - 4, WHITE, true);
+				arrow(g, mid);
 			}
 			case Color c -> {
 				int dx = dropX();
@@ -935,9 +956,7 @@ public class SettingsScreen extends Screen {
 				if (!custom) {
 					g.text(font, colorName(), dx + 14, mid - 4, WHITE, true);
 				}
-				for (int k = 0; k < 4; k++) {
-					g.fill(dx + control() - 11 + k, mid - 2 + k, dx + control() - 4 - k, mid - 1 + k, SUB);
-				}
+				arrow(g, mid);
 			}
 		}
 	}
@@ -993,16 +1012,33 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
-	private void colors(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+	/** Freccina dei menu a tendina. */
+	private void arrow(GuiGraphicsExtractor g, int mid) {
+		for (int k = 0; k < 4; k++) {
+			g.fill(dropX() + control() - 11 + k, mid - 2 + k, dropX() + control() - 4 - k, mid - 1 + k, SUB);
+		}
+	}
+
+	/** Il menu a tendina aperto; la scelta di adesso è verde. */
+	private void dropdown(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		Row row = openRow();
+		if (row == null) {
+			return;
+		}
 		g.nextStratum();
 		int dx = dropX();
 		int ly = listY();
-		g.fill(dx, ly, dx + control(), ly + COLORS.length * 13 + 2, BACK);
-		g.outline(dx, ly, control(), COLORS.length * 13 + 2, EDGE);
-		for (int i = 0; i < COLORS.length; i++) {
+		g.fill(dx, ly, dx + control(), ly + listH(), BACK);
+		g.outline(dx, ly, control(), listH(), EDGE);
+		Choice choice = row.option() instanceof Choice c ? c : null;
+		for (int i = 0; i < listCount(); i++) {
 			int cy = ly + 1 + i * 13;
 			if (in(mouseX, mouseY, dx, cy, control(), 13)) {
 				g.fill(dx + 1, cy, dx + control() - 1, cy + 13, MID);
+			}
+			if (choice != null) {
+				g.text(font, choice.values()[i], dx + 6, cy + 3, i == choice.get().getAsInt() ? ON : WHITE, true);
+				continue;
 			}
 			if (COLORS[i][1] != null) {
 				g.fill(dx + 4, cy + 3, dx + 10, cy + 9, 0xFF000000 | Integer.parseInt(COLORS[i][1], 16));
@@ -1012,6 +1048,7 @@ public class SettingsScreen extends Screen {
 			g.text(font, COLORS[i][0], dx + 14, cy + 3, WHITE, true);
 		}
 	}
+
 
 	/** Elenco dei riquadri. */
 	private void entries(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -1083,16 +1120,22 @@ public class SettingsScreen extends Screen {
 		if (event.button() != 0) {
 			return super.mouseClicked(event, doubled);
 		}
-		if (colorsOpen) {
-			colorsOpen = false;
+		if (open != null) {
+			Row row = openRow();
 			int i = (int) Math.floor((my - listY() - 1) / 13);
-			if (in(mx, my, dropX(), listY(), control(), COLORS.length * 13 + 2) && i >= 0 && i < COLORS.length) {
-				custom = COLORS[i][1] == null;
-				if (!custom) {
-					Config.get().borderColor = COLORS[i][1];
-				}
+			boolean hit = row != null && in(mx, my, dropX(), listY(), control(), listH()) && i >= 0 && i < listCount();
+			open = null;
+			if (hit) {
 				click();
-				rebuildWidgets();
+				if (row.option() instanceof Choice c) {
+					c.set().accept(i);
+				} else {
+					custom = COLORS[i][1] == null;
+					if (!custom) {
+						Config.get().borderColor = COLORS[i][1];
+					}
+					rebuildWidgets();
+				}
 			}
 			return true;
 		}
@@ -1169,13 +1212,13 @@ public class SettingsScreen extends Screen {
 			}
 			case Choice c -> {
 				if (mx >= dropX()) {
-					c.set().accept((c.get().getAsInt() + 1) % c.values().length);
+					open = key(row);
 					click();
 				}
 			}
 			case Color c -> {
 				if (mx >= dropX()) {
-					colorsOpen = true;
+					open = key(row);
 					click();
 				}
 			}
@@ -1205,7 +1248,7 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-		if (!colorsOpen && covers(mx, my)) {
+		if (open == null && covers(mx, my)) {
 			scroll = Math.clamp(scroll - (float) dy * 16, 0, Math.max(0, total - viewH()));
 			return true;
 		}
