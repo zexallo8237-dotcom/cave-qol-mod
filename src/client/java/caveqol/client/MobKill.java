@@ -28,7 +28,7 @@ import org.joml.Matrix4f;
  * tools/dust_cosmetics_preview.py.
  */
 final class MobKill {
-	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite", "swallowed", "burn", "fall_apart", "whirlpool", "shatter", "gilded");
+	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite", "swallowed", "burn", "fall_apart", "whirlpool", "shatter", "gilded", "dragged");
 	private static final int POP = 0;
 	private static final int ASCEND = 1;
 	private static final int FIREWORKS = 2;
@@ -37,11 +37,14 @@ final class MobKill {
 	private static final int SWALLOWED = 4;
 	private static final int SHATTER = 8;
 	private static final int GILDED = 9;
+	/** Il tentacolo del Kraken sale intorno al mob e lo tira sotto terra. */
+	private static final int DRAGGED = 10;
+	private static final int LINKS = 34;
 	private static final String[] REVERSED = {"cobblestone", "coal", "copper_ingot", "lapis_lazuli"};
 	private static final int[] REVERSED_COLOR = {0x707074, 0xFF7A1E, 0xFFE8A0, 0x46A0DC};
 	private static final int ICE = 0x5CE2E8;
 	/** Durata in secondi: i suoni di cosmetics.sk seguono questi tempi. */
-	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f, 1.5f, 1.6f, 1.3f, 1.5f, 1.5f, 1.8f};
+	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f, 1.5f, 1.6f, 1.3f, 1.5f, 1.5f, 1.8f, 1.7f};
 	private static final int[] PARTY = {0xFF505A, 0xFFC83C, 0x50D278, 0x50A0FF, 0xDC6EFF};
 	private static final int MAX = 24;
 	private static final List<MobKill> ACTIVE = new ArrayList<>();
@@ -74,7 +77,7 @@ final class MobKill {
 		this.seed = seed;
 		this.tall = pose.look.top() * 16 / pose.look.scale();
 		this.spawn = kind == SHATTER ? MobSpawn.still("diamond", ICE, seed) : kind == GILDED ? MobSpawn.still("diamond", 0xFAC438, seed)
-				: kind >= SWALLOWED ? MobSpawn.still(REVERSED[kind - SWALLOWED], REVERSED_COLOR[kind - SWALLOWED], seed) : null;
+				: kind >= SWALLOWED && kind < SHATTER ? MobSpawn.still(REVERSED[kind - SWALLOWED], REVERSED_COLOR[kind - SWALLOWED], seed) : null;
 	}
 
 	/** Per il riquadro di anteprima (Preview): sta fermo un attimo, poi parte. Null se non c'è. */
@@ -248,6 +251,64 @@ final class MobKill {
 		} else if (kind == FIREWORKS) {
 			float u = Math.min(1, p / 0.38f);
 			m.translate(0, 38 * u * u, 0).rotateY((float) Math.toRadians(500 * u * u)).scale(1 - 0.75f * u);
+		} else if (kind == DRAGGED) {
+			// stretto dal tentacolo, poi giù con lui
+			float squeeze = 0.12f * Math.clamp((p - 0.3f) / 0.12f, 0f, 1f);
+			m.translate(p < 0.5f ? 0.5f * MobSpawn.sin(p * 90) * squeeze * 8 : 0, -sunk(p), 0).rotateY(0.9f * sunk(p) / tall).scale(1 - squeeze, 1 + squeeze * 0.5f, 1 - squeeze);
+		}
+	}
+
+	/** Dragged: di quanto è già sceso, con uno strattone all'inizio. */
+	private float sunk(float p) {
+		float u = Math.clamp((p - 0.48f) / 0.4f, 0f, 1f);
+		return (tall + 10) * u * u + (p > 0.44f && u < 0.1f ? 1.5f : 0);
+	}
+
+	/** Quello che è già sotto terra non si disegna. */
+	boolean buried() {
+		return kind == DRAGGED && pose.progress > 0.4f;
+	}
+
+	private void tentacle(List<MobSpawn.Bit> bits, float p) {
+		float ink = Math.min(1, p / 0.12f) * Math.min(1, (1 - p) / 0.12f);
+		for (int k = 0; k < 16; k++) {
+			// la pozza d'inchiostro
+			double a = k * 2.4;
+			float d = 4.2f * (float) Math.sqrt(k) * ink;
+			bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * d, 0, MobSpawn.sin(a) * d, 8 * ink, 0.5f + k % 3 * 0.12f, k % 2 == 0 ? 0x17131F : 0x241C34, false, 0, k * 25, 0));
+		}
+		float grown = MobSpawn.ease(p / 0.34f);
+		float down = sunk(p);
+		float tight = Math.clamp((p - 0.28f) / 0.14f, 0f, 1f);
+		for (int k = 0; k < LINKS; k++) {
+			float q = k / (LINKS - 1f);
+			if (q > grown) {
+				break;
+			}
+			double a = q * 11.5 + 0.6;
+			float out = 13.5f - 2 * q - 3 * tight * Math.min(1, q * 5);
+			float y = tall * 0.92f * q + 1.2f * MobSpawn.sin(p * 20 + k) * (1 - tight) - down;
+			float w = 5.4f - 3.4f * q;
+			if (y < -w) {
+				continue;
+			}
+			float turn = (float) Math.toDegrees(-a);
+			bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * out, y, MobSpawn.sin(a) * out, w, w, k % 2 == 0 ? 0x962E46 : 0x7C2239, false, 0, turn, 0));
+			if (k % 2 == 0) {
+				// ventose all'esterno
+				float o = out + w * 0.42f;
+				bits.add(new MobSpawn.Bit(MobSpawn.cos(a) * o, y + w * 0.25f, MobSpawn.sin(a) * o, w * 0.5f, w * 0.5f, 0xF2B4A0, false, 0, turn, 0));
+			}
+		}
+		Random r = new Random(seed);
+		float u = (p - 0.55f) / 0.4f;
+		for (int k = 0; k < 36 && u > 0; k++) {
+			double a = r.nextFloat() * Math.PI * 2;
+			float d = 5 + 14 * r.nextFloat() * MobSpawn.ease(u);
+			float y = 30 * r.nextFloat() * u - 32 * u * u + 1;
+			if (y > 0) {
+				MobSpawn.bit(bits, MobSpawn.cos(a) * d, y, MobSpawn.sin(a) * d, 2 * (1 - u) + 0.2f, k % 4 == 0 ? 0x6EF0DC : 0x2A2040, k % 4 == 0);
+			}
 		}
 	}
 
@@ -272,6 +333,10 @@ final class MobKill {
 	// ------------------------------------------------------------------ effetti
 
 	private void effects(List<MobSpawn.Bit> bits, float p) {
+		if (kind == DRAGGED) {
+			tentacle(bits, p);
+			return;
+		}
 		Random r = new Random(seed);
 		if (kind == GILDED) {
 			for (int k = 0; k < 4; k++) {

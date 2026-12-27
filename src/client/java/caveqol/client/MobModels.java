@@ -292,6 +292,10 @@ public final class MobModels {
 				quad(at, out, clip(q, gold, false), light, overlay, color);
 				return;
 			}
+			if (p.kill != null && p.kill.buried()) {
+				quad(at, out, clip(q, 0, false), light, overlay, color);
+				return;
+			}
 			if (cut == Float.MAX_VALUE) {
 				quad(at, out, q, light, overlay, color);
 				return;
