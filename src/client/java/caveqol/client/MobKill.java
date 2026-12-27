@@ -28,7 +28,8 @@ import org.joml.Matrix4f;
  * tools/dust_cosmetics_preview.py.
  */
 final class MobKill {
-	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite", "swallowed", "burn", "fall_apart", "whirlpool", "shatter", "gilded", "dragged");
+	private static final List<String> NAMES = List.of("pop", "ascend", "fireworks", "smite", "swallowed", "burn", "fall_apart", "whirlpool", "shatter", "gilded", "dragged",
+			"hooked", "bubble", "fishes", "bite");
 	private static final int POP = 0;
 	private static final int ASCEND = 1;
 	private static final int FIREWORKS = 2;
@@ -39,12 +40,18 @@ final class MobKill {
 	private static final int GILDED = 9;
 	/** Il tentacolo del Kraken sale intorno al mob e lo tira sotto terra. */
 	private static final int DRAGGED = 10;
+	/** Dai mostri dei laghi (fishing_cosmetics.sk). */
+	private static final int HOOKED = 11;
+	private static final int BUBBLE = 12;
+	private static final int FISHES = 13;
+	private static final int BITE = 14;
+	private static final int[] FISH = {0xD66E3C, 0xFFC83C, 0x5AC8BE, 0x96AADC};
 	private static final int LINKS = 34;
 	private static final String[] REVERSED = {"cobblestone", "coal", "copper_ingot", "lapis_lazuli"};
 	private static final int[] REVERSED_COLOR = {0x707074, 0xFF7A1E, 0xFFE8A0, 0x46A0DC};
 	private static final int ICE = 0x5CE2E8;
 	/** Durata in secondi: i suoni di cosmetics.sk seguono questi tempi. */
-	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f, 1.5f, 1.6f, 1.3f, 1.5f, 1.5f, 1.8f, 1.7f};
+	private static final float[] SECONDS = {1.2f, 1.8f, 1.7f, 1.7f, 1.5f, 1.6f, 1.3f, 1.5f, 1.5f, 1.8f, 1.7f, 1.5f, 1.7f, 1.8f, 1.6f};
 	private static final int[] PARTY = {0xFF505A, 0xFFC83C, 0x50D278, 0x50A0FF, 0xDC6EFF};
 	private static final int MAX = 24;
 	private static final List<MobKill> ACTIVE = new ArrayList<>();
@@ -191,6 +198,10 @@ final class MobKill {
 			case FIREWORKS -> p < 0.38f;
 			case SHATTER -> p < 0.55f;
 			case GILDED -> p < 0.62f;
+			case HOOKED -> p < 0.94f;
+			case BUBBLE -> p < 0.82f;
+			case FISHES -> p < 0.3f;
+			case BITE -> p < 0.45f;
 			default -> true;
 		};
 		if (body) {
@@ -251,10 +262,172 @@ final class MobKill {
 		} else if (kind == FIREWORKS) {
 			float u = Math.min(1, p / 0.38f);
 			m.translate(0, 38 * u * u, 0).rotateY((float) Math.toRadians(500 * u * u)).scale(1 - 0.75f * u);
+		} else if (kind == HOOKED) {
+			// appeso all'amo: dondola e sale
+			float u = MobSpawn.ease(Math.max(0, p - 0.42f) / 0.5f);
+			float sway = p > 0.4f ? 0.28f * MobSpawn.sin(p * 26) * (1 - u) : 0;
+			m.translate(0, tall + lifted(p), 0).rotateZ(sway).translate(0, -tall, 0);
+		} else if (kind == BUBBLE) {
+			float g = MobSpawn.ease(p / 0.25f);
+			m.translate(0, tall / 2 + floating(p), 0).rotateY(1.6f * p).rotateX(0.35f * MobSpawn.sin(p * 7)).scale(1 - 0.35f * g).translate(0, -tall / 2, 0);
+		} else if (kind == FISHES) {
+			float k = 1 + 0.14f * MobSpawn.sin(p * 80) * Math.min(1, p / 0.3f);
+			m.translate(0, tall / 2, 0).scale(k).translate(0, -tall / 2, 0);
 		} else if (kind == DRAGGED) {
 			// stretto dal tentacolo, poi giù con lui
 			float squeeze = 0.12f * Math.clamp((p - 0.3f) / 0.12f, 0f, 1f);
 			m.translate(p < 0.5f ? 0.5f * MobSpawn.sin(p * 90) * squeeze * 8 : 0, -sunk(p), 0).rotateY(0.9f * sunk(p) / tall).scale(1 - squeeze, 1 + squeeze * 0.5f, 1 - squeeze);
+		}
+	}
+
+	/** Hooked: di quanto è salito. */
+	private float lifted(float p) {
+		float u = Math.max(0, p - 0.42f) / 0.5f;
+		return tall * 2.2f * u * u;
+	}
+
+	/** Bubble: di quanto è salita la bolla. */
+	private float floating(float p) {
+		return tall * 0.8f * MobSpawn.ease(Math.max(0, p - 0.2f) / 0.6f) + 1.5f * MobSpawn.sin(p * 24);
+	}
+
+	private void hook(List<MobSpawn.Bit> bits, float p) {
+		float y = tall * (1 + 0.8f * (1 - MobSpawn.ease(p / 0.28f))) - 3 + lifted(p);
+		float z = 5;
+		for (int k = 0; k < 14; k++) {
+			bits.add(new MobSpawn.Bit(0, y + 9 + k * 7, z, 0.8f, 7, 0xE1E1E6, true, 0, 0, 0));
+		}
+		int steel = 0xC8CEDC;
+		bits.add(new MobSpawn.Bit(0, y, z, 2.2f, 9.5f, steel, false, 0, 0, 0));
+		for (int k = 0; k < 7; k++) {
+			// la curva dell'amo
+			double a = Math.PI + k * 0.52;
+			bits.add(new MobSpawn.Bit(3.4f + 3.4f * MobSpawn.cos(a), y + 3.4f * MobSpawn.sin(a) * 1.1f - 1, z, 2.2f, 2.2f, k % 2 == 0 ? steel : 0xA8AEBE, false, 0, 0, 0));
+		}
+		bits.add(new MobSpawn.Bit(6.6f, y + 0.6f, z, 1.6f, 4, 0xE8ECF4, false, 0, 0, 25));
+		splash(bits, (p - 0.4f) / 0.35f, 0, 26, 0x96CDFF);
+	}
+
+	private void splash(List<MobSpawn.Bit> bits, float u, float from, int count, int color) {
+		Random r = new Random(seed + 5);
+		for (int k = 0; k < count && u > 0 && u < 1; k++) {
+			double a = r.nextFloat() * Math.PI * 2;
+			float d = 3 + 24 * (0.3f + 0.7f * r.nextFloat()) * u;
+			float y = from + 34 * (0.4f + 0.6f * r.nextFloat()) * u - 40 * u * u;
+			if (y > 0) {
+				MobSpawn.bit(bits, MobSpawn.cos(a) * d, y, MobSpawn.sin(a) * d, 2.2f * (1 - u) + 0.2f, k % 3 == 0 ? 0xFFFFFF : color, true);
+			}
+		}
+	}
+
+	private void bubble(List<MobSpawn.Bit> bits, float p) {
+		float mid = tall / 2 + floating(p);
+		if (p >= 0.82f) {
+			splash(bits, (p - 0.82f) / 0.18f, mid, 60, 0x96DCFF);
+			return;
+		}
+		float d = tall * 0.6f * MobSpawn.ease(p / 0.25f);
+		int n = 170;
+		for (int k = 0; k < n; k++) {
+			double f = Math.acos(1 - 2 * (k + 0.5) / n);
+			double a = k * 2.4 + p * 4;
+			boolean light = k > 10 && k < 30 && k % 2 == 0;
+			MobSpawn.bit(bits, (float) (Math.sin(f) * Math.cos(a)) * d, mid + (float) Math.cos(f) * d, (float) (Math.sin(f) * Math.sin(a)) * d, light ? 2.4f : 1.2f, light ? 0xFFFFFF : k % 3 == 0 ? 0xC8F0FF : 0x82D2FF, true);
+		}
+	}
+
+	private void fishes(List<MobSpawn.Bit> bits, float p) {
+		float v = (p - 0.3f) / 0.7f;
+		if (v <= 0) {
+			return;
+		}
+		splash(bits, v / 0.4f, tall / 2, 30, 0x96CDFF);
+		Random r = new Random(seed);
+		float size = 3.4f * Math.min(1, (1 - v) * 6);
+		for (int k = 0; k < 18; k++) {
+			double a = r.nextFloat() * Math.PI * 2;
+			float far = 9 + 17 * r.nextFloat();
+			float up = 24 + 26 * r.nextFloat();
+			float t = v * 1.5f;
+			float d = far * Math.min(1, t);
+			float y = tall * 0.45f + up * t * 1.5f - 64 * t * t;
+			float hx = MobSpawn.cos(a);
+			float hz = MobSpawn.sin(a);
+			if (y <= 0) {
+				// a terra saltellano
+				y = 2.8f * Math.abs(MobSpawn.sin(v * 24 + k));
+				double turn = a + MobSpawn.sin(v * 20 + k * 2) * 0.8;
+				hx = MobSpawn.cos(turn);
+				hz = MobSpawn.sin(turn);
+			}
+			Trails.fish(bits, MobSpawn.cos(a) * d, y, MobSpawn.sin(a) * d, hx, hz, size, FISH[k % 4], MobSpawn.sin(v * 50 + k));
+		}
+	}
+
+	/** Due mandibole che escono da terra davanti e dietro al mob, si chiudono e vanno giù. */
+	private void bite(List<MobSpawn.Bit> bits, float p) {
+		float high = tall * 1.12f;
+		float up = MobSpawn.ease(p / 0.3f);
+		float down = MobSpawn.ease((p - 0.6f) / 0.38f);
+		float ground = -high * (1 - up) - (high + 6) * down;
+		float open = 58 * (1 - MobSpawn.ease((p - 0.33f) / 0.12f)) + (p > 0.46f && p < 0.6f ? 4 * Math.abs(MobSpawn.sin(p * 60)) : 0);
+		float w = 5;
+		int rows = Math.round(high / w);
+		for (int s = -1; s <= 1; s += 2) {
+			float turn = s * open;
+			double t = Math.toRadians(turn);
+			float c = MobSpawn.cos(t);
+			float q = MobSpawn.sin(t);
+			for (int j = 0; j < rows; j++) {
+				float n = j / (rows - 1f);
+				// larga sotto, più stretta verso la punta
+				int half = n < 0.55f ? 3 : n < 0.8f ? 2 : 1;
+				for (int i = -half; i <= half; i++) {
+					for (int k = 0; k < 2; k++) {
+						// i lati sono spessi, il centro è cavo: si vede la bocca rossa
+						boolean side = Math.abs(i) == half || j == rows - 1;
+						if (k == 0 && !side) {
+							continue;
+						}
+						float ly = j * w;
+						float lz = s * (w * 0.5f + k * w);
+						int color = k == 1 && !side && i == 0 ? 0x825AD2 : (i + j + k & 1) == 0 ? 0x3A407A : 0x323868;
+						jaw(bits, i * w, ly, lz, w, w, color, false, c, q, turn, ground);
+						if (k == 1 && !side) {
+							jaw(bits, i * w, ly, lz - s * w * 0.62f, w * 0.96f, w, 0xBE3C5A, false, c, q, turn, ground);
+						}
+					}
+				}
+				// denti sul bordo
+				if (n > 0.3f) {
+					for (int e = -1; e <= 1; e += 2) {
+						jaw(bits, e * half * w, j * w + (s > 0 ? 0 : w / 2), -s * 1.2f, 2.2f, 2.4f, 0xECE6D0, false, c, q, turn, ground);
+					}
+				}
+			}
+			for (int e = -1; e <= 1; e += 2) {
+				jaw(bits, e * w * 1.6f, high * 0.62f, s * w * 2.05f, 4, 3.6f, 0xFFD650, true, c, q, turn, ground);
+				jaw(bits, e * w * 1.6f, high * 0.62f, s * w * 2.5f, 1.4f, 3.6f, 0x18161E, false, c, q, turn, ground);
+			}
+		}
+		Random r = new Random(seed);
+		for (int k = 0; k < 40; k++) {
+			// terra smossa
+			double a = r.nextFloat() * Math.PI * 2;
+			float u = (p * 2.4f + r.nextFloat()) % 1;
+			boolean moving = p < 0.32f || p > 0.6f && p < 0.92f;
+			float d = 12 + 10 * r.nextFloat() + 6 * u;
+			float y = 12 * u - 14 * u * u;
+			if (moving) {
+				MobSpawn.bit(bits, MobSpawn.cos(a) * d, y, MobSpawn.sin(a) * d, 2.6f * (1 - u * 0.5f), k % 3 == 0 ? 0x6A4C34 : k % 3 == 1 ? 0x54402E : 0x5A5A62, false);
+			}
+		}
+	}
+
+	private static void jaw(List<MobSpawn.Bit> bits, float x, float y, float z, float w, float h, int color, boolean glow, float c, float q, float turn, float ground) {
+		float ry = y * c - z * q + ground;
+		if (ry > -h) {
+			bits.add(new MobSpawn.Bit(x, ry, y * q + z * c, w, h, color, glow, turn, 0, 0));
 		}
 	}
 
@@ -335,6 +508,17 @@ final class MobKill {
 	private void effects(List<MobSpawn.Bit> bits, float p) {
 		if (kind == DRAGGED) {
 			tentacle(bits, p);
+			return;
+		}
+		switch (kind) {
+			case HOOKED -> hook(bits, p);
+			case BUBBLE -> bubble(bits, p);
+			case FISHES -> fishes(bits, p);
+			case BITE -> bite(bits, p);
+			default -> {
+			}
+		}
+		if (kind >= HOOKED) {
 			return;
 		}
 		Random r = new Random(seed);

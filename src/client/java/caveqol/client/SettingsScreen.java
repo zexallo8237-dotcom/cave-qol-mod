@@ -274,7 +274,7 @@ public class SettingsScreen extends Screen {
 			reset(right, Panel.SACK, c::resetSack);
 		} else if (tab == COLLECTIONS) {
 			options.add(show("Shows how much you need for the next level of your collections. Click one to open it.", Panel.COLLECTIONS));
-			options.add(new Choice("Collections", "Currently Mining: only the one of the last block you mined. All: every collection you have started.", QuestPanel.COLLECTION_ROWS, () -> c.collectionRows, v -> c.collectionRows = v));
+			options.add(new Choice("Collections", "Current Only: the one of the last block you mined, or those of the lake you are fishing in. All: every collection you have started.", QuestPanel.COLLECTION_ROWS, () -> c.collectionRows, v -> c.collectionRows = v));
 			options.add(new Choice("Levels", "Not Maxed: hides the collections at their last level.", QuestPanel.COLLECTION_LEVELS, () -> c.collectionLevels, v -> c.collectionLevels = v));
 			options.add(size(Panel.COLLECTIONS));
 			reset(right, Panel.COLLECTIONS, c::resetCollections);

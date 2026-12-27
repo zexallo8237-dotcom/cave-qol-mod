@@ -335,7 +335,7 @@ public final class Preview {
 		int now = (int) (t * rate);
 		for (int i = Math.max(0, now - (int) (Trails.life(key) * rate)); i <= now; i++) {
 			float age = t - i / (float) rate;
-			Trails.piece(bits, stack, out, key, i, age, -fx * age * PACE, 0, -fz * age * PACE, null);
+			Trails.piece(bits, stack, out, key, i, age, -fx * age * PACE, 0, -fz * age * PACE, fx, fz, null);
 		}
 		stack.scale(1 / 16f, 1 / 16f, 1 / 16f);
 		bits(bits, stack, out);

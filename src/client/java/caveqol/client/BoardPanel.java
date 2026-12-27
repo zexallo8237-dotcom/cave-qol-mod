@@ -86,7 +86,7 @@ abstract class BoardPanel extends Panel {
 
 	/** Livello con la barra: Mining e pet. */
 	private abstract static class Level extends BoardPanel {
-		private final int color;
+		protected int color;
 		protected long done;
 		/** 0 = livello massimo */
 		protected long total;
@@ -168,15 +168,17 @@ abstract class BoardPanel extends Panel {
 	static BoardPanel mining() {
 		return new Level("mining", () -> Config.get().mining, 0xFFFFAA00) {
 			private String level;
+			/** Con la canna in mano: il livello Fishing. */
+			private boolean fishing;
 
 			@Override
 			protected Component name(boolean example) {
-				return example ? Component.literal("Mining XII") : level == null ? null : Component.literal("Mining " + level);
+				return example ? Component.literal("Mining XII") : level == null ? null : Component.literal((fishing ? "Fishing " : "Mining ") + level);
 			}
 
 			@Override
 			protected ItemStack icon() {
-				return PinData.model(Items.STONE_PICKAXE, "guide_mining");
+				return fishing ? PinData.model(Items.FISHING_ROD, "fishrod_driftwood") : PinData.model(Items.STONE_PICKAXE, "guide_mining");
 			}
 
 			@Override
@@ -185,12 +187,16 @@ abstract class BoardPanel extends Panel {
 				level = p[0];
 				done = (long) Double.parseDouble(p[1]);
 				total = (long) Double.parseDouble(p[2]);
+				fishing = p.length > 3 && p[3].equals("fishing");
+				color = fishing ? 0xFF3CBED2 : 0xFFFFAA00;
 			}
 
 			@Override
 			protected void reset() {
 				super.reset();
 				level = null;
+				fishing = false;
+				color = 0xFFFFAA00;
 			}
 
 			@Override

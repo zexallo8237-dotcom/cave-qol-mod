@@ -26,10 +26,12 @@ public final class QuestPanel extends Panel {
 	static final String[] ROWS = {"3 Closest", "5 Closest", "All"};
 	private static final int[] LIMITS = {3, 5, 0};
 	/** Config.collectionRows e Config.collectionLevels */
-	static final String[] COLLECTION_ROWS = {"Currently Mining", "All"};
+	static final String[] COLLECTION_ROWS = {"Current Only", "All"};
 	static final String[] COLLECTION_LEVELS = {"Not Maxed", "All"};
 	/** Davanti al nome dell'icona, che finisce con la chiave della collezione. */
 	private static final String COLLECTION = "co_";
+	/** Al posto di quella attuale quando si pesca: tutte quelle del lago. */
+	private static final String LAKE = "co_*";
 
 	/** Un incarico; icon è la chiave di PinData.item. */
 	private record Row(String icon, long done, long total, Component text, boolean off) {
@@ -106,7 +108,7 @@ public final class QuestPanel extends Panel {
 		Config c = Config.get();
 		// nell'esempio delle impostazioni si sta minando l'Iron
 		String now = rows == Panel.COLLECTIONS.example ? "#iron" : Panel.COLLECTIONS.current;
-		return rows.stream().filter(r -> (c.collectionRows == 1 || r.icon().equals(now)) && (c.collectionLevels == 1 || !r.max())).toList();
+		return rows.stream().filter(r -> (c.collectionRows == 1 || now.equals(LAKE) || r.icon().equals(now)) && (c.collectionLevels == 1 || !r.max())).toList();
 	}
 
 	/** 8,420 → 8.4k, arrotondato per difetto: 9,999 non deve sembrare già 10k. */
