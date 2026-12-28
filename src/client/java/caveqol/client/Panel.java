@@ -33,9 +33,10 @@ public abstract class Panel {
 	public static final MapPanel MAP = new MapPanel();
 	public static final GoalsPanel GOALS = new GoalsPanel();
 	public static final SessionPanel SESSION = new SessionPanel();
+	public static final BotPanel BOT = new BotPanel();
 	public static final ClaudePanel CLAUDE = new ClaudePanel();
 	/** Dal più in basso al più in alto. */
-	static final List<Panel> ALL = List.of(BOARD, MINING, PET, PARTY, OBJECTIVES, PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, BONUSES, SESSION, GOALS, MAP, CLAUDE);
+	static final List<Panel> ALL = List.of(BOARD, MINING, PET, PARTY, OBJECTIVES, PIN, COMMISSIONS, GUILD, SACK, COLLECTIONS, TIMERS, BONUSES, SESSION, GOALS, MAP, BOT, CLAUDE);
 
 	/** Nome in Config.groups. */
 	final String id;
@@ -86,6 +87,7 @@ public abstract class Panel {
 			case "session" -> 0xFFFF8A70;
 			case "goals" -> 0xFFFF5555;
 			case "claude" -> 0xFFE08A5B;
+			case "bot" -> 0xFF4FC3A1;
 			default -> 0;
 		};
 	}

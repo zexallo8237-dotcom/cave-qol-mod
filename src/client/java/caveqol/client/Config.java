@@ -137,6 +137,8 @@ public class Config {
 	public List<String> lockedItems = new ArrayList<>();
 	/** Cosa sta facendo Claude (ClaudePanel), solo per gli owner. */
 	public Spot claude = new Spot(0.01f, 0.85f);
+	/** Cosa sta facendo il bot di prova (BotPanel), solo per gli owner. */
+	public Spot bot = new Spot(0.22f, 0.4f);
 	public Spot timers = new Spot(0.01f, 0.02f);
 	/** TimersPanel.STYLES */
 	public int timerStyle = 0;
@@ -213,7 +215,7 @@ public class Config {
 	}
 
 	private List<Spot> spots() {
-		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, bonuses, session, goals, miniMap, claude, board, mining, pet, party, objectives);
+		return List.of(pin, commissions, guildQuests, guildSack, collections, timers, bonuses, session, goals, miniMap, claude, bot, board, mining, pet, party, objectives);
 	}
 
 	/** Posizione, dimensione e gruppi di tutti i riquadri come all'inizio; accesi e spenti restano così. */
@@ -277,6 +279,10 @@ public class Config {
 		Config d = new Config();
 		goals = d.goals;
 		goalStyle = d.goalStyle;
+	}
+
+	public void resetBot() {
+		bot = new Config().bot;
 	}
 
 	public void resetClaude() {
@@ -443,6 +449,7 @@ public class Config {
 			lockedItems = new ArrayList<>();
 		}
 		claude = fix(claude, d.claude);
+		bot = fix(bot, d.bot);
 		timers = fix(timers, d.timers);
 		bonuses = fix(bonuses, d.bonuses);
 		bonusStyle = Math.clamp(bonusStyle, 0, BonusPanel.STYLES.length - 1);

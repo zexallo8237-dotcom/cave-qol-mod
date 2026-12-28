@@ -59,6 +59,7 @@ public class SettingsScreen extends Screen {
 	static final int PARTY = 16;
 	static final int OBJECTIVES = 17;
 	static final int CLAUDE = 18;
+	static final int BOT = 23;
 	static final int BONUSES = 19;
 	static final int MINIMAP = 20;
 	/** Le schermate della mod al posto dei menu del server. */
@@ -133,6 +134,7 @@ public class SettingsScreen extends Screen {
 					new Entry(Panel.GOALS, "Drop Goals", PinData.model(Items.BOOK, "mob_index"), null));
 			if (Panel.CLAUDE.allowed()) {
 				list = new ArrayList<>(list);
+				list.add(new Entry(Panel.BOT, "CaveBot", null, "bot"));
 				list.add(new Entry(Panel.CLAUDE, "Claude", null, "claude"));
 			}
 		}
@@ -340,6 +342,7 @@ public class SettingsScreen extends Screen {
 					show("Kills left for the drops you want.", Panel.GOALS),
 					new Choice("Style", "List: up to three drops.", null, GoalsPanel.STYLES, () -> c.goalStyle, v -> c.goalStyle = v),
 					size(Panel.GOALS));
+			case BOT -> List.of(show("What the test bot is doing. Only for owners.", Panel.BOT), size(Panel.BOT));
 			case CLAUDE -> List.of(show("What Claude is doing. Only for owners.", Panel.CLAUDE), size(Panel.CLAUDE));
 			case PIN -> List.of(
 					show("The recipe you pinned.", Panel.PIN),
@@ -532,6 +535,7 @@ public class SettingsScreen extends Screen {
 			case MINIMAP -> c::resetMiniMap;
 			case SESSION -> c::resetSession;
 			case CLAUDE -> c::resetClaude;
+			case BOT -> c::resetBot;
 			case GOALS -> c::resetGoals;
 			case PIN -> c::resetPanel;
 			case COMPASS -> () -> c.compass = 0;
