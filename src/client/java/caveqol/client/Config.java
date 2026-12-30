@@ -44,6 +44,8 @@ public class Config {
 	public int vaultSort = 0;
 	public boolean vaultDown = true;
 	public int vaultRows = 1;
+	/** 0 = chiara, 1-3 = sempre più scura. */
+	public int vaultDark = 0;
 	public boolean fullAquarium = true;
 	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
 	public boolean travelMap = true;
