@@ -123,7 +123,7 @@ public class SkriptJeiPlugin implements IModPlugin {
 	private static final Map<CustomData, Optional<String>> ITEM_ID_CACHE =
 		CacheBuilder.newBuilder().weakKeys().<CustomData, Optional<String>>build().asMap();
 
-	static String customItemId(ItemStack stack) {
+	public static String customItemId(ItemStack stack) {
 		CustomData data = stack.get(DataComponents.CUSTOM_DATA);
 		if (data == null) {
 			return null;

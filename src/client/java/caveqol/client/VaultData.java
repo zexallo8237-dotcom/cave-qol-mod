@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
  * quanti sono e dove vanno lo decide il server.
  */
 public final class VaultData {
-	static final int STACK = 1, ONE = 2, HALF = 3, MOVE = 4, MOVE_ALL = 5, PUT_ALL = 6, PUT_ONE = 7, DEPOSIT = 8, DEPOSIT_ALL = 9, SACK = 10, SACK_MOVE = 11, SACK_FIRST = 12, FILL_SACKS = 13, VIEW = 14;
+	static final int STACK = 1, ONE = 2, HALF = 3, MOVE = 4, MOVE_ALL = 5, PUT_ALL = 6, PUT_ONE = 7, DEPOSIT = 8, DEPOSIT_ALL = 9, SACK = 10, SACK_MOVE = 11, SACK_FIRST = 12, FILL_SACKS = 13, VIEW = 14, FILL = 15, CRAFT = 16, GRID_OUT = 17, GRID_CLEAR = 18;
 	static final int SLOTS = 5;
 
 	/** Un messaggio del canale, così com'è. */
@@ -79,6 +79,12 @@ public final class VaultData {
 	/** Resoconto dell'ultimo "Move to Sacks" e quando è arrivato. */
 	static java.util.List<Moved> moved = java.util.List.of();
 	static long movedAt;
+	/** Il server ha la griglia di crafting; quello che si ottiene adesso e il requisito che manca ("" = nessuno). */
+	static boolean crafting;
+	/** Chiave -> quanti in tutti i PV e nelle sack. */
+	static final Map<String, Integer> STOCK = new HashMap<>();
+	static ItemStack result = ItemStack.EMPTY;
+	static String resultLock = "";
 	/** Cambia a ogni messaggio. */
 	static int version;
 	static boolean ready;
@@ -114,6 +120,33 @@ public final class VaultData {
 		if (ClientPlayNetworking.canSend(Message.TYPE)) {
 			ClientPlayNetworking.send(new Message(ByteBuffer.allocate(5).put((byte) action).putInt(value).array()));
 		}
+	}
+
+	/** Il + di JEI: riempie la griglia con quello che il giocatore ha. */
+	public static void fill(String recipe, boolean max) {
+		if (ClientPlayNetworking.canSend(Message.TYPE)) {
+			byte[] id = recipe.getBytes(StandardCharsets.UTF_8);
+			ClientPlayNetworking.send(new Message(ByteBuffer.allocate(7 + id.length).put((byte) FILL).putInt(max ? 1 : 0).putShort((short) id.length).put(id).array()));
+			Config.get().vaultCraft = true;
+			Config.save();
+		}
+	}
+
+	/** I PV sono aperti (anche con JEI davanti) e il server ha la griglia di crafting. */
+	public static boolean canCraft() {
+		return crafting && VaultScreen.isOpen();
+	}
+
+	/** Quanti oggetti con questa chiave si possono mettere nella griglia: PV, sack, inventario e quelli già lì. */
+	static int have(String key) {
+		int n = STOCK.getOrDefault(key, 0);
+		var player = net.minecraft.client.Minecraft.getInstance().player;
+		for (var slot : player.containerMenu.slots) {
+			if (slot.hasItem() && key.equals(caveqol.client.jei.SkriptJeiPlugin.customItemId(slot.getItem()))) {
+				n += slot.getItem().getCount();
+			}
+		}
+		return n;
 	}
 
 	private static void read(byte[] bytes) throws Exception {
@@ -159,6 +192,24 @@ public final class VaultData {
 			}
 			mining = in.readInt();
 			unlocked = in.readInt();
+			if (full) {
+				crafting = false;
+				result = ItemStack.EMPTY;
+				resultLock = "";
+			}
+			// un server di prima si ferma qui
+			int more = in.read();
+			crafting |= more >= 0;
+			if (more == 1) {
+				result = item(in);
+				resultLock = in.readUTF();
+			}
+			if (more >= 0 && in.readBoolean()) {
+				STOCK.clear();
+				for (int n = in.readInt(); n > 0; n--) {
+					STOCK.put(in.readUTF(), in.readInt());
+				}
+			}
 		}
 		ready = true;
 		version++;

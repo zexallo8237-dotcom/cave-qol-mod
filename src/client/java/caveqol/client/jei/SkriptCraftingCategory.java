@@ -1,6 +1,7 @@
 package caveqol.client.jei;
 
 import caveqol.client.CaveQol;
+import caveqol.client.VaultData;
 
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import java.util.List;
@@ -107,13 +108,16 @@ public class SkriptCraftingCategory implements IRecipeCategory<SkriptRecipe> {
 	@Override
 	public void createRecipeExtras(IRecipeExtrasBuilder builder, SkriptRecipe recipe, IFocusGroup focuses) {
 		builder.addRecipeArrowWidget().setPosition(ARROW_X, (GRID - 17) / 2);
-		builder.addDrawableWidget(buttonBackground).setPosition(BUTTON_X - 1, BUTTON_Y - 1);
-		builder.addDrawableWidget(icon).setPosition(BUTTON_X, BUTTON_Y);
-		builder.addTooltipArea(BUTTON_X - 1, BUTTON_Y - 1, 18, 18).setTooltip(List.of(
-			Component.literal("Click to craft!").withStyle(ChatFormatting.YELLOW),
-			Component.literal("Opens the recipe on the server").withStyle(ChatFormatting.GRAY)
-		));
-		builder.addInputHandler(new CraftButton(recipe.id()));
+		// con i PV aperti si crafta lì, con il + di JEI
+		if (!VaultData.canCraft()) {
+			builder.addDrawableWidget(buttonBackground).setPosition(BUTTON_X - 1, BUTTON_Y - 1);
+			builder.addDrawableWidget(icon).setPosition(BUTTON_X, BUTTON_Y);
+			builder.addTooltipArea(BUTTON_X - 1, BUTTON_Y - 1, 18, 18).setTooltip(List.of(
+				Component.literal("Click to craft!").withStyle(ChatFormatting.YELLOW),
+				Component.literal("Opens the recipe on the server").withStyle(ChatFormatting.GRAY)
+			));
+			builder.addInputHandler(new CraftButton(recipe.id()));
+		}
 		// requisito: il server lo manda solo se il giocatore non ha ancora sbloccato la ricetta
 		if (!recipe.requirement().isEmpty()) {
 			builder.addDrawableWidget(lock).setPosition(LOCK_X, LOCK_Y);

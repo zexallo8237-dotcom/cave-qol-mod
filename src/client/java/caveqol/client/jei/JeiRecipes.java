@@ -29,7 +29,7 @@ public final class JeiRecipes {
 		return FabricLoader.getInstance().isModLoaded(OLD_MOD);
 	}
 
-	static boolean active() {
+	public static boolean active() {
 		return ACTIVE;
 	}
 

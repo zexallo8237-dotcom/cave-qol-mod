@@ -44,6 +44,8 @@ public class Config {
 	public int vaultSort = 0;
 	public boolean vaultDown = true;
 	public int vaultRows = 1;
+	/** Griglia di crafting tra i PV e l'inventario. */
+	public boolean vaultCraft = true;
 	/** 0 = chiara, 1-3 = sempre più scura. */
 	public int vaultDark = 0;
 	public boolean fullAquarium = true;

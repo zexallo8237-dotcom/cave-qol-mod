@@ -9,8 +9,14 @@ import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
 import mezz.jei.api.runtime.IJeiRuntime;
 
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
+
+import caveqol.client.jei.SkriptCraftingCategory;
+import caveqol.client.jei.SkriptRecipe;
 
 /** Apre le ricette in JEI. Da usare solo se JEI è installato. */
 public class JeiLink implements IModPlugin {
@@ -45,6 +51,97 @@ public class JeiLink implements IModPlugin {
 						: factory.createBuilder(VanillaTypes.ITEM_STACK, stack).buildWithArea((int) x, (int) y, 1, 1);
 			}
 		});
+	}
+
+	/** Il + accanto alle ricette riempie la griglia di crafting dei PV: ci va solo quello che si ha. */
+	@Override
+	public void registerRecipeTransferHandlers(mezz.jei.api.registration.IRecipeTransferRegistration registration) {
+		if (!caveqol.client.jei.JeiRecipes.active()) {
+			return;
+		}
+		var helper = registration.getTransferHelper();
+		registration.addRecipeTransferHandler(new mezz.jei.api.recipe.transfer.IRecipeTransferHandler<ChestMenu, SkriptRecipe>() {
+			@Override
+			public Class<? extends ChestMenu> getContainerClass() {
+				return ChestMenu.class;
+			}
+
+			@Override
+			public java.util.Optional<MenuType<ChestMenu>> getMenuType() {
+				return java.util.Optional.of(MenuType.GENERIC_9x1);
+			}
+
+			@Override
+			public mezz.jei.api.recipe.types.IRecipeType<SkriptRecipe> getRecipeType() {
+				return SkriptCraftingCategory.TYPE;
+			}
+
+			@Override
+			public mezz.jei.api.recipe.transfer.IRecipeTransferError transferRecipe(ChestMenu menu, SkriptRecipe recipe, mezz.jei.api.gui.ingredient.IRecipeSlotsView slots, net.minecraft.world.entity.player.Player player, boolean max, boolean go) {
+				if (!VaultData.canCraft()) {
+					return helper.createInternalError();
+				}
+				if (!recipe.requirement().isEmpty()) {
+					return helper.createUserErrorWithTooltip(Component.literal(recipe.requirement()));
+				}
+				// come JEI: se un oggetto manca del tutto il + è spento e la casella è rossa
+				var views = slots.getSlotViews(RecipeIngredientRole.INPUT);
+				java.util.Map<String, Integer> left = new java.util.HashMap<>();
+				List<mezz.jei.api.gui.ingredient.IRecipeSlotView> missing = new java.util.ArrayList<>();
+				List<mezz.jei.api.gui.ingredient.IRecipeSlotView> few = new java.util.ArrayList<>();
+				java.util.Map<String, int[]> short_ = new java.util.LinkedHashMap<>();
+				java.util.Map<String, ItemStack> items = new java.util.HashMap<>();
+				for (int i = 0; i < 9 && i < views.size(); i++) {
+					ItemStack stack = recipe.cells().get(i);
+					String key = stack.isEmpty() ? null : caveqol.client.jei.SkriptJeiPlugin.customItemId(stack);
+					if (key == null) {
+						continue;
+					}
+					int have = left.computeIfAbsent(key, VaultData::have);
+					int[] sum = short_.computeIfAbsent(key, k -> new int[] {have, 0});
+					sum[1] += stack.getCount();
+					items.put(key, stack);
+					left.put(key, Math.max(0, have - stack.getCount()));
+					if (sum[0] == 0) {
+						missing.add(views.get(i));
+					} else if (have < stack.getCount()) {
+						few.add(views.get(i));
+					}
+				}
+				if (!missing.isEmpty()) {
+					return helper.createUserErrorForMissingSlots(Component.translatable("jei.tooltip.error.recipe.transfer.missing"), missing);
+				}
+				if (go) {
+					VaultData.fill(recipe.id(), max);
+				}
+				if (few.isEmpty()) {
+					return null;
+				}
+				// ci sono tutti ma non abbastanza: arancione, si preme lo stesso e va quello che c'è
+				short_.values().removeIf(n -> n[0] >= n[1]);
+				return new mezz.jei.api.recipe.transfer.IRecipeTransferError() {
+					@Override
+					public Type getType() {
+						return Type.COSMETIC;
+					}
+
+					@Override
+					public void showError(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, mezz.jei.api.gui.ingredient.IRecipeSlotsView view, int x, int y) {
+						g.pose().pushMatrix();
+						g.pose().translate(x, y);
+						few.forEach(slot -> slot.drawHighlight(g, 0x80FFA500));
+						g.pose().popMatrix();
+					}
+
+					@Override
+					public void getTooltip(mezz.jei.api.gui.builder.ITooltipBuilder tooltip) {
+						tooltip.add(Component.translatable("jei.tooltip.transfer"));
+						tooltip.add(PinData.legacy("&6Not enough items:"));
+						short_.forEach((key, n) -> tooltip.add(PinData.legacy(" &6" + n[0] + "&7/" + n[1] + " ").copy().append(items.get(key).getHoverName())));
+					}
+				};
+			}
+		}, SkriptCraftingCategory.TYPE);
 	}
 
 	@Override

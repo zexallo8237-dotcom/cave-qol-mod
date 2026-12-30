@@ -50,6 +50,10 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final int BAR = 174;
 	/** Quanto sporgono le linguette sopra alla finestra. */
 	private static final int TAB = 15;
+	/** Griglia di crafting: altezza, angolo della griglia (y da craftY), freccine e risultato (26x26). */
+	private static final int CH = 61;
+	private static final int CX = 43;
+	private static final int OUT = CX + 90;
 	private static final int DARK = 0xFF373737;
 	private static final int TEXT = 0xFF404040;
 	private static final int GREEN = 0xFF55C840;
@@ -96,6 +100,8 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	private int rows;
 	/** Altezza fino all'inventario. */
 	private int top;
+	/** Inizio della griglia di crafting, -1 = nascosta. */
+	private int craftY = -1;
 	private int scroll;
 	private boolean dragBar;
 	private int seen = -1;
@@ -107,6 +113,14 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		super(menu, inventory, title);
 	}
 
+	private static ChestMenu current;
+
+	/** Il menu aperto è quello dei PV, anche con JEI davanti. */
+	static boolean isOpen() {
+		Minecraft mc = Minecraft.getInstance();
+		return current != null && mc.player != null && mc.player.containerMenu == current;
+	}
+
 	/** @return false se non è la schermata dei PV: si apre la cassa normale */
 	public static boolean open(MenuType<?> type, int id, Component title) {
 		if (type != MenuType.GENERIC_9x1 || !VaultData.ready || !title.getString().equals("Vaults")) {
@@ -115,14 +129,19 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		Minecraft mc = Minecraft.getInstance();
 		ChestMenu menu = MenuType.GENERIC_9x1.create(id, mc.player.getInventory());
 		mc.player.containerMenu = menu;
+		current = menu;
 		mc.gui.setScreen(new VaultScreen(menu, mc.player.getInventory(), title));
 		return true;
 	}
 
 	// ---- disposizione -----------------------------------------------------------------------
 
+	private static boolean crafting() {
+		return Config.get().vaultCraft && VaultData.crafting;
+	}
+
 	private static int rows(int height) {
-		int max = Math.max(2, (height - GY - 4 - IH - TAB - 6) / 18);
+		int max = Math.max(2, (height - GY - 4 - (crafting() ? CH : 0) - IH - TAB - 6) / 18);
 		return switch (Config.get().vaultRows) {
 			case 0 -> Math.min(3, max);
 			case 1 -> Math.min(6, max);
@@ -135,15 +154,21 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	protected void init() {
 		super.init();
 		rows = rows(height);
-		top = GY + rows * 18 + 4;
+		craftY = crafting() ? GY + rows * 18 + 4 + 3 : -1;
+		top = GY + rows * 18 + 4 + (crafting() ? CH : 0);
 		leftPos = (width - W) / 2;
 		topPos = (height - top - IH + TAB) / 2;
 		for (Slot slot : menu.slots) {
 			int i = slot.index - COLS;
 			SlotAccessor at = (SlotAccessor) slot;
-			// la riga della cassa non si usa
-			at.caveqol$x(i < 0 ? -5000 : GX + 1 + i % 9 * 18);
-			at.caveqol$y(i < 0 ? -5000 : top + (i < 27 ? 15 + i / 9 * 18 : 73));
+			// le 9 caselle della cassa sono la griglia di crafting
+			if (i < 0) {
+				at.caveqol$x(craftY < 0 ? -5000 : CX + 1 + slot.index % 3 * 18);
+				at.caveqol$y(craftY < 0 ? -5000 : craftY + 1 + slot.index / 3 * 18);
+				continue;
+			}
+			at.caveqol$x(GX + 1 + i % 9 * 18);
+			at.caveqol$y(top + (i < 27 ? 15 + i / 9 * 18 : 73));
 		}
 		box = new EditBox(font, leftPos + 82, topPos + 6, 86, 10, Component.literal("Search"));
 		box.setBordered(false);
@@ -209,12 +234,26 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		return i < shown.size() ? shown.get(i) : null;
 	}
 
-	private static final int BUTTONS = 5;
+	/** Il sesto, il crafting, solo se il server ce l'ha. */
+	private static int buttons() {
+		return VaultData.crafting ? 6 : 5;
+	}
+
+	private static final int CRAFTING = 5;
 	/** Il pulsante dei colori, a destra della finestra. */
-	private static final int THEME = 5;
+	private static final int THEME = 9;
+
+	private boolean inResult(double mx, double my) {
+		return craftY >= 0 && in(mx, my, OUT, craftY + 14, 26, 26);
+	}
+
+	/** Freccine accanto alla griglia: 0 = nei PV, 1 = nell'inventario, -1 = nessuna. */
+	private int clearAt(double mx, double my) {
+		return craftY < 0 ? -1 : in(mx, my, CX + 58, craftY, 10, 10) ? 0 : in(mx, my, CX + 69, craftY, 10, 10) ? 1 : -1;
+	}
 
 	private int button(double mx, double my) {
-		for (int i = 0; i < BUTTONS; i++) {
+		for (int i = 0; i < buttons(); i++) {
 			if (in(mx, my, -21, 2 + i * 20, 18, 18)) {
 				return i;
 			}
@@ -260,7 +299,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	/** Per JEI: pulsanti e slot delle sack. */
 	public List<Rect2i> extra() {
 		List<Rect2i> all = new ArrayList<>();
-		all.add(new Rect2i(leftPos - 21, topPos + 2, 20, BUTTONS * 20));
+		all.add(new Rect2i(leftPos - 21, topPos + 2, 20, buttons() * 20));
 		all.add(new Rect2i(leftPos, topPos - TAB, W, TAB + top + IH));
 		all.add(new Rect2i(leftPos + W, topPos + 2, 22, 18));
 		return all;
@@ -270,6 +309,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	public ItemStack under(double mx, double my) {
 		VaultData.Entry e = at(mx, my);
 		int s = sackAt(mx, my);
+		if (inResult(mx, my)) {
+			return VaultData.result;
+		}
 		return e != null ? e.item : s >= 0 ? VaultData.SACKS[s] : ItemStack.EMPTY;
 	}
 
@@ -319,6 +361,13 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				c.vaultDark = Math.floorMod(theme() + step, THEMES.length);
 			} else if (b == 4) {
 				VaultData.send(VaultData.FILL_SACKS, 0);
+			} else if (b == CRAFTING) {
+				c.vaultCraft = !c.vaultCraft;
+				if (!c.vaultCraft) {
+					// nascosta non deve tenere oggetti
+					VaultData.send(VaultData.GRID_CLEAR, 0);
+				}
+				rebuildWidgets();
 			} else {
 				c.vaultRows = Math.floorMod(c.vaultRows + step, HEIGHTS.length);
 				rebuildWidgets();
@@ -341,6 +390,20 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				click();
 				scroll = 0;
 				VaultData.send(VaultData.VIEW, tab);
+			}
+			return true;
+		}
+		int out = clearAt(mx, my);
+		if (out >= 0) {
+			gridClick = true;
+			click();
+			VaultData.send(VaultData.GRID_CLEAR, out);
+			return true;
+		}
+		if (inResult(mx, my)) {
+			gridClick = true;
+			if (!VaultData.result.isEmpty()) {
+				VaultData.send(VaultData.CRAFT, event.hasShiftDown() ? 1 : 0);
 			}
 			return true;
 		}
@@ -412,7 +475,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 			return true;
 		}
-		if (dy != 0 && in(mx, my, 0, 0, W, top)) {
+		if (dy != 0 && in(mx, my, 0, 0, W, GY + rows * 18 + 4)) {
 			scroll = Math.clamp(scroll - (int) Math.signum(dy), 0, maxScroll());
 			return true;
 		}
@@ -423,7 +486,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	@Override
 	protected void slotClicked(Slot slot, int id, int button, ContainerInput input) {
 		if (slot != null && (input == ContainerInput.QUICK_MOVE || input == ContainerInput.PICKUP && space())) {
-			if (slot.hasItem() && slot.container instanceof Inventory) {
+			if (slot.hasItem() && slot.index < COLS) {
+				VaultData.send(VaultData.GRID_OUT, slot.index);
+			} else if (slot.hasItem() && slot.container instanceof Inventory) {
 				VaultData.send(space() ? VaultData.DEPOSIT_ALL : VaultData.DEPOSIT, slot.getContainerSlot());
 			}
 			return;
@@ -477,8 +542,10 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		g.fill(x + 1, y + h - 3, x + 3, y + h - 2, c(0xFFC6C6C6));
 		// scanalature tra vault, inventario e sack
 		int iy = y + top;
-		g.fill(x + 3, iy - 2, x + W - 3, iy - 1, c(0xFF8B8B8B));
-		g.fill(x + 3, iy - 1, x + W - 3, iy, c(0xFFFFFFFF));
+		// con il crafting aperto la finestra è una sola: resta la scanalatura intorno alle sack
+		int from = craftY < 0 ? 3 : 171;
+		g.fill(x + from, iy - 2, x + W - 3, iy - 1, c(0xFF8B8B8B));
+		g.fill(x + from, iy - 1, x + W - 3, iy, c(0xFFFFFFFF));
 		g.fill(x + 171, iy - 1, x + 172, iy + 92, c(0xFF8B8B8B));
 		g.fill(x + 172, iy - 1, x + 173, iy + 92, c(0xFFFFFFFF));
 	}
@@ -543,6 +610,8 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				int yy = down ? y + 13 - i : y + 4 + i;
 				g.fill(x + 8 - i, yy, x + 10 + i, yy + 1, ink());
 			}
+		} else if (button == CRAFTING) {
+			g.item(PinData.model(PinData.vanilla("crafting_table"), "guide_craft"), x + 1, y + 1);
 		} else if (button >= 3) {
 			// Sack of Sacks: spunta o X = prima nelle sack, freccia = sposta adesso
 			String name = button == 4 ? "sacks_move" : VaultData.sackFirst ? "sacks_on" : "sacks_off";
@@ -611,6 +680,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				removeWidget(child);
 			}
 		}
+		if (crafting() != craftY >= 0) {
+			rebuildWidgets();
+		}
 		refresh();
 		int x = leftPos;
 		int y = topPos;
@@ -619,8 +691,8 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		g.text(font, VaultData.number == 0 ? "All Vaults" : "Vault " + VaultData.number, x + 8, y + 6, c(TEXT), false);
 		g.fill(x + 80, y + 4, x + 170, y + 16, c(0xFFA0A0A0));
 		g.fill(x + 81, y + 5, x + 169, y + 15, 0xFF000000);
-		for (int i = 0; i < BUTTONS; i++) {
-			raised(g, x - 21, y + 2 + i * 20, 18, 18, button(mouseX, mouseY) == i ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
+		for (int i = 0; i < buttons(); i++) {
+			raised(g, x - 21, y + 2 + i * 20, 18, 18, button(mouseX, mouseY) == i || i == CRAFTING && craftY >= 0 ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
 			icon(g, x - 21, y + 2 + i * 20, i);
 		}
 		raised(g, x + W + 3, y + 2, 18, 18, button(mouseX, mouseY) == THEME ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
@@ -660,6 +732,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			g.fill(x + BAR + 5, by + len / 2 - 4 + i * 3, x + BAR + 13, by + len / 2 - 3 + i * 3, c(0xFF555555));
 			g.fill(x + BAR + 5, by + len / 2 - 3 + i * 3, x + BAR + 13, by + len / 2 - 2 + i * 3, c(0xFFFFFFFF));
 		}
+		if (craftY >= 0) {
+			crafting(g, x, y + craftY, mouseX, mouseY);
+		}
 		// inventario e capienza
 		int iy = y + top;
 		g.text(font, "Inventory", x + 8, iy + 4, c(TEXT), false);
@@ -672,7 +747,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		gauge(g, x + 80, iy + 7, 43, VaultData.used / (double) Math.max(1, VaultData.size), GREEN);
 		gauge(g, x + 125, iy + 7, 43, items / (double) Math.max(1, most), BLUE);
 		for (Slot slot : menu.slots) {
-			if (slot.index >= COLS) {
+			if (slot.index >= COLS || craftY >= 0) {
 				well(g, x + slot.x - 1, y + slot.y - 1, 18, 18, c(0xFF8B8B8B));
 			}
 		}
@@ -693,6 +768,13 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		// i numeri sopra agli oggetti
 		g.nextStratum();
+		if (craftY >= 0 && VaultData.result.getCount() > 1) {
+			String n = "" + VaultData.result.getCount();
+			g.text(font, n, x + OUT + 22 - font.width(n), y + craftY + 28, 0xFFFFFFFF, true);
+		}
+		if (craftY >= 0 && !VaultData.resultLock.isEmpty()) {
+			lock(g, x + OUT + 14, y + craftY + 27);
+		}
 		for (int i = VaultData.sackSlots; i < VaultData.SLOTS; i++) {
 			if (VaultData.SACKS[i] == null || VaultData.SACKS[i].isEmpty()) {
 				String level = "" + (i + 1) * 10;
@@ -705,6 +787,33 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				String n = brief(e.count);
 				small(g, n, x + GX + i % COLS * 18 + 17.5f - font.width(n) / 2f, y + GY + i / COLS * 18 + 12.5f, 0xFFFFFFFF, .5f);
 			}
+		}
+	}
+
+	/** Freccine, freccia e risultato; le caselle le disegna il ciclo degli slot. */
+	private void crafting(GuiGraphicsExtractor g, int x, int y, int mouseX, int mouseY) {
+		for (int i = 0; i < 2; i++) {
+			int bx = x + CX + 58 + i * 11;
+			raised(g, bx, y, 10, 10, clearAt(mouseX, mouseY) == i ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
+			g.fill(bx + 4, y + 2, bx + 6, y + 8, ink());
+			for (int k = 0; k < 3; k++) {
+				int yy = i == 0 ? y + 2 + k : y + 7 - k;
+				g.fill(bx + 4 - k, yy, bx + 6 + k, yy + 1, ink());
+			}
+		}
+		int arrow = theme() == 0 ? 0xFF8B8B8B : theme() == 1 ? 0xFF5F636E : 0xFF8B90A0;
+		int ax = x + CX + 61;
+		int ay = y + 20;
+		g.fill(ax, ay + 5, ax + 14, ay + 9, arrow);
+		for (int k = 0; k < 7; k++) {
+			g.fill(ax + 14 + k, ay + k, ax + 15 + k, ay + 14 - k, arrow);
+		}
+		well(g, x + OUT, y + 14, 26, 26, c(0xFF8B8B8B));
+		if (!VaultData.result.isEmpty()) {
+			g.fakeItem(VaultData.result, x + OUT + 5, y + 19);
+		}
+		if (inResult(mouseX, mouseY)) {
+			g.fill(x + OUT + 1, y + 15, x + OUT + 25, y + 39, 0x80FFFFFF);
 		}
 	}
 
@@ -721,7 +830,28 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		int s = sackAt(mouseX, mouseY);
 		int b = button(mouseX, mouseY);
 		List<Component> lines = new ArrayList<>();
-		if (e != null) {
+		if (inResult(mouseX, mouseY)) {
+			if (VaultData.result.isEmpty()) {
+				return;
+			}
+			lines.addAll(getTooltipFromContainerItem(VaultData.result));
+			lines.add(Component.literal(" "));
+			if (VaultData.resultLock.isEmpty()) {
+				lines.add(PinData.legacy("&eClick to craft!"));
+				lines.add(PinData.legacy("&bShift-Click to craft max!"));
+			} else {
+				lines.add(PinData.legacy("&c&lLOCKED"));
+				lines.add(PinData.legacy(VaultData.resultLock));
+			}
+		} else if (clearAt(mouseX, mouseY) >= 0) {
+			boolean up = clearAt(mouseX, mouseY) == 0;
+			lines.add(PinData.legacy("&fEmpty the grid"));
+			lines.add(PinData.legacy(up ? "&7Items go back into the vaults." : "&7Items go to your inventory."));
+		} else if (b == CRAFTING) {
+			lines.add(PinData.legacy("&fCrafting: " + (craftY >= 0 ? "&aShown" : "&cHidden")));
+			lines.add(PinData.legacy("&7The &a+&7 in JEI fills the grid with"));
+			lines.add(PinData.legacy("&7your vaults, sacks and inventory."));
+		} else if (e != null) {
 			if (VaultData.ENTRIES.get(e.id) != e) {
 				return;
 			}

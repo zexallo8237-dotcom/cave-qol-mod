@@ -3,6 +3,7 @@
 	"package": "caveqol.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+    "JeiButtonsMixin",
 		"AbstractContainerScreenMixin",
 		"BossHealthOverlayAccessor",
 		"EntityRendererMixin",
