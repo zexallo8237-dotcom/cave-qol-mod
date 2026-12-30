@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
  * quanti sono e dove vanno lo decide il server.
  */
 public final class VaultData {
-	static final int STACK = 1, ONE = 2, HALF = 3, MOVE = 4, MOVE_ALL = 5, PUT_ALL = 6, PUT_ONE = 7, DEPOSIT = 8, DEPOSIT_ALL = 9, SACK = 10, SACK_MOVE = 11, SACK_FIRST = 12, FILL_SACKS = 13;
+	static final int STACK = 1, ONE = 2, HALF = 3, MOVE = 4, MOVE_ALL = 5, PUT_ALL = 6, PUT_ONE = 7, DEPOSIT = 8, DEPOSIT_ALL = 9, SACK = 10, SACK_MOVE = 11, SACK_FIRST = 12, FILL_SACKS = 13, VIEW = 14;
 	static final int SLOTS = 5;
 
 	/** Un messaggio del canale, così com'è. */
@@ -66,6 +66,9 @@ public final class VaultData {
 	static int size;
 	static int used;
 	static int sackSlots;
+	static int mining;
+	/** Vault sbloccati, da 1 a 5. */
+	static int unlocked = 1;
 	/** Quello che si mette va prima nelle sack degli slot. */
 	static boolean sackFirst = true;
 
@@ -154,6 +157,8 @@ public final class VaultData {
 				moved = all;
 				movedAt = System.currentTimeMillis();
 			}
+			mining = in.readInt();
+			unlocked = in.readInt();
 		}
 		ready = true;
 		version++;

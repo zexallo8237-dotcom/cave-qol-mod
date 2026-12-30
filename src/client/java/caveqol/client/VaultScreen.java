@@ -41,14 +41,15 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	static final String[] SORTS = {"Amount", "Name", "JEI Order"};
 	static final String[] HEIGHTS = {"Small", "Medium", "Tall", "Full"};
 	private static final int COLS = 9;
-	private static final int W = 195;
-	/** Larghezza della parte dell'inventario e altezza. */
-	private static final int IW = 176;
+	private static final int W = 199;
+	/** Altezza della parte dell'inventario. */
 	private static final int IH = 97;
 	private static final int GX = 7;
 	private static final int GY = 18;
+	/** Barra di scorrimento e slot delle sack: una colonna sola. */
 	private static final int BAR = 174;
-	private static final int SX = 178;
+	/** Quanto sporgono le linguette sopra alla finestra. */
+	private static final int TAB = 15;
 	private static final int DARK = 0xFF373737;
 	private static final int TEXT = 0xFF404040;
 	private static final int GREEN = 0xFF55C840;
@@ -87,7 +88,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	// ---- disposizione -----------------------------------------------------------------------
 
 	private static int rows(int height) {
-		int max = Math.max(2, (height - GY - 4 - IH - 8) / 18);
+		int max = Math.max(2, (height - GY - 4 - IH - TAB - 6) / 18);
 		return switch (Config.get().vaultRows) {
 			case 0 -> Math.min(3, max);
 			case 1 -> Math.min(6, max);
@@ -102,7 +103,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		rows = rows(height);
 		top = GY + rows * 18 + 4;
 		leftPos = (width - W) / 2;
-		topPos = (height - top - IH) / 2;
+		topPos = (height - top - IH + TAB) / 2;
 		for (Slot slot : menu.slots) {
 			int i = slot.index - COLS;
 			SlotAccessor at = (SlotAccessor) slot;
@@ -185,12 +186,26 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		return -1;
 	}
 
-	private boolean sacks() {
-		return VaultData.number == 0;
+	private int sackAt(double mx, double my) {
+		return in(mx, my, BAR, top + 1, 18, 90) ? ((int) my - topPos - top - 1) / 18 : -1;
 	}
 
-	private int sackAt(double mx, double my) {
-		return sacks() && in(mx, my, SX + 4, top + 4, 18, 90) ? ((int) my - topPos - top - 4) / 18 : -1;
+	private static int tabX(int i) {
+		return i == 0 ? 6 : 35 + (i - 1) * 26;
+	}
+
+	private static int tabW(int i) {
+		return i == 0 ? 28 : 25;
+	}
+
+	/** Linguetta sotto al mouse: 0 = tutti i vault, -1 = nessuna. */
+	private int tabAt(double mx, double my) {
+		for (int i = 0; i <= 5; i++) {
+			if (in(mx, my, tabX(i), -TAB, tabW(i), TAB)) {
+				return i;
+			}
+		}
+		return -1;
 	}
 
 	/** I riquadri della mod che finirebbero sopra alla finestra spariscono finché è aperta. */
@@ -200,17 +215,14 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				return true;
 			}
 		}
-		return x < leftPos + IW && x + w > leftPos && y < topPos + top + IH && y + h > topPos + top;
+		return false;
 	}
 
 	/** Per JEI: pulsanti e slot delle sack. */
 	public List<Rect2i> extra() {
 		List<Rect2i> all = new ArrayList<>();
 		all.add(new Rect2i(leftPos - 21, topPos + 2, 20, BUTTONS * 20));
-		all.add(new Rect2i(leftPos, topPos, W, top));
-		if (sacks()) {
-			all.add(new Rect2i(leftPos + SX, topPos + top, 26, IH));
-		}
+		all.add(new Rect2i(leftPos, topPos - TAB, W, TAB + top + IH));
 		return all;
 	}
 
@@ -272,10 +284,22 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			Config.save();
 			return true;
 		}
-		if (in(mx, my, BAR, GY, 14, rows * 18)) {
+		if (in(mx, my, BAR, GY, 18, rows * 18)) {
 			gridClick = true;
 			dragBar = true;
 			bar(my);
+			return true;
+		}
+		int tab = tabAt(mx, my);
+		if (tab >= 0) {
+			gridClick = true;
+			if (tab > VaultData.unlocked) {
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.VILLAGER_NO, 1));
+			} else if (tab != VaultData.number) {
+				click();
+				scroll = 0;
+				VaultData.send(VaultData.VIEW, tab);
+			}
 			return true;
 		}
 		int s = sackAt(mx, my);
@@ -367,7 +391,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	protected boolean hasClickedOutside(double mx, double my, int left, int up) {
-		return !in(mx, my, -22, 0, W + 22, top) && !in(mx, my, 0, top, sacks() ? SX + 26 : IW, IH);
+		return !in(mx, my, -22, -TAB, W + 22, TAB + top + IH);
 	}
 
 	@Override
@@ -399,19 +423,60 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
 	}
 
-	/** Finestra a L: larga fino alla barra di scorrimento, più stretta per l'inventario. */
 	private void window(GuiGraphicsExtractor g, int x, int y) {
 		int h = top + IH;
-		g.fill(x + 1, y, x + W - 1, y + top, 0xFF000000);
-		g.fill(x, y + 1, x + W, y + top - 1, 0xFF000000);
-		g.fill(x + 1, y, x + IW - 1, y + h, 0xFF000000);
-		g.fill(x, y + 1, x + IW, y + h - 1, 0xFF000000);
-		g.fill(x + 1, y + 1, x + W - 1, y + top - 1, 0xFFFFFFFF);
-		g.fill(x + 1, y + 1, x + IW - 1, y + h - 1, 0xFFFFFFFF);
-		g.fill(x + 3, y + 3, x + W - 1, y + top - 1, 0xFF555555);
-		g.fill(x + 3, y + 3, x + IW - 1, y + h - 1, 0xFF555555);
-		g.fill(x + 3, y + 3, x + W - 3, y + top - 3, 0xFFC6C6C6);
-		g.fill(x + 3, y + 3, x + IW - 3, y + h - 3, 0xFFC6C6C6);
+		g.fill(x + 1, y, x + W - 1, y + h, 0xFF000000);
+		g.fill(x, y + 1, x + W, y + h - 1, 0xFF000000);
+		g.fill(x + 1, y + 1, x + W - 1, y + h - 1, 0xFFFFFFFF);
+		g.fill(x + 3, y + 3, x + W - 1, y + h - 1, 0xFF555555);
+		g.fill(x + 3, y + 3, x + W - 3, y + h - 3, 0xFFC6C6C6);
+		g.fill(x + W - 3, y + 1, x + W - 2, y + 3, 0xFFC6C6C6);
+		g.fill(x + W - 2, y + 1, x + W - 1, y + 2, 0xFF555555);
+		g.fill(x + 1, y + h - 3, x + 3, y + h - 2, 0xFFC6C6C6);
+		// scanalature tra vault, inventario e sack
+		int iy = y + top;
+		g.fill(x + 3, iy - 2, x + W - 3, iy - 1, 0xFF8B8B8B);
+		g.fill(x + 3, iy - 1, x + W - 3, iy, 0xFFFFFFFF);
+		g.fill(x + 171, iy - 1, x + 172, iy + 92, 0xFF8B8B8B);
+		g.fill(x + 172, iy - 1, x + 173, iy + 92, 0xFFFFFFFF);
+	}
+
+	/** All, 1..5: quella aperta è unita alla finestra, quelle bloccate hanno il lucchetto. */
+	private void tabs(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		int over = tabAt(mouseX, mouseY);
+		for (int i = 0; i <= 5; i++) {
+			boolean open = i == VaultData.number;
+			boolean locked = i > VaultData.unlocked;
+			int x = leftPos + tabX(i);
+			int w = tabW(i);
+			int y = topPos - (open ? TAB : TAB - 2);
+			int fill = open ? 0xFFC6C6C6 : locked ? 0xFF7E7E7E : over == i ? 0xFFB8B8D0 : 0xFFA2A2A2;
+			g.fill(x + 1, y, x + w - 1, topPos, 0xFF000000);
+			g.fill(x, y + 1, x + w, topPos, 0xFF000000);
+			g.fill(x + 1, y + 1, x + w - 1, topPos, locked ? 0xFFA8A8A8 : 0xFFFFFFFF);
+			g.fill(x + 2, y + 2, x + w - 1, topPos, 0xFF555555);
+			g.fill(x + 2, y + 2, x + w - 2, topPos, fill);
+			if (open) {
+				g.fill(x + 1, topPos, x + w - 1, topPos + 3, 0xFFC6C6C6);
+				g.fill(x + 1, topPos, x + 2, topPos + 2, 0xFFFFFFFF);
+			}
+			String name = i == 0 ? "All" : "" + i;
+			if (locked) {
+				g.text(font, name, x + 4, y + 3, 0xFF3A3A3A, false);
+				lock(g, x + 10, y);
+			} else {
+				g.text(font, name, x + (w - font.width(name) + 1) / 2, y + 4, TEXT, false);
+			}
+		}
+	}
+
+	/** Il lucchetto, 12x12. */
+	private static void lock(GuiGraphicsExtractor g, int x, int y) {
+		g.pose().pushMatrix();
+		g.pose().translate(x, y);
+		g.pose().scale(.75f, .75f);
+		g.item(PinData.model(PinData.vanilla("barrier"), "craft_locked"), 0, 0);
+		g.pose().popMatrix();
 	}
 
 	private static void icon(GuiGraphicsExtractor g, int x, int y, int button) {
@@ -508,7 +573,8 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		int x = leftPos;
 		int y = topPos;
 		window(g, x, y);
-		g.text(font, VaultData.number == 0 ? "Vaults" : "Vault " + VaultData.number, x + 8, y + 6, TEXT, false);
+		tabs(g, mouseX, mouseY);
+		g.text(font, VaultData.number == 0 ? "All Vaults" : "Vault " + VaultData.number, x + 8, y + 6, TEXT, false);
 		g.fill(x + 80, y + 4, x + 170, y + 16, 0xFFA0A0A0);
 		g.fill(x + 81, y + 5, x + 169, y + 15, 0xFF000000);
 		for (int i = 0; i < BUTTONS; i++) {
@@ -533,17 +599,17 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 		}
 		// barra di scorrimento
-		well(g, x + BAR, y + GY, 14, rows * 18, 0xFF8B8B8B);
+		well(g, x + BAR, y + GY, 18, rows * 18, 0xFF8B8B8B);
 		int len = handle();
 		int max = maxScroll();
 		int by = y + GY + 1 + (max == 0 ? 0 : (rows * 18 - 2 - len) * scroll / max);
-		boolean hot = dragBar || in(mouseX, mouseY, BAR, GY, 14, rows * 18) && max > 0;
-		g.fill(x + BAR + 1, by, x + BAR + 13, by + len, 0xFF555555);
-		g.fill(x + BAR + 1, by, x + BAR + 12, by + len - 1, 0xFFFFFFFF);
-		g.fill(x + BAR + 2, by + 1, x + BAR + 12, by + len - 1, hot ? 0xFFD6D6F0 : 0xFFC6C6C6);
+		boolean hot = dragBar || in(mouseX, mouseY, BAR, GY, 18, rows * 18) && max > 0;
+		g.fill(x + BAR + 1, by, x + BAR + 17, by + len, 0xFF555555);
+		g.fill(x + BAR + 1, by, x + BAR + 16, by + len - 1, 0xFFFFFFFF);
+		g.fill(x + BAR + 2, by + 1, x + BAR + 16, by + len - 1, hot ? 0xFFD6D6F0 : 0xFFC6C6C6);
 		for (int i = 0; i < 3; i++) {
-			g.fill(x + BAR + 4, by + len / 2 - 4 + i * 3, x + BAR + 10, by + len / 2 - 3 + i * 3, 0xFF555555);
-			g.fill(x + BAR + 4, by + len / 2 - 3 + i * 3, x + BAR + 10, by + len / 2 - 2 + i * 3, 0xFFFFFFFF);
+			g.fill(x + BAR + 5, by + len / 2 - 4 + i * 3, x + BAR + 13, by + len / 2 - 3 + i * 3, 0xFF555555);
+			g.fill(x + BAR + 5, by + len / 2 - 3 + i * 3, x + BAR + 13, by + len / 2 - 2 + i * 3, 0xFFFFFFFF);
 		}
 		// inventario e capienza
 		int iy = y + top;
@@ -561,26 +627,29 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				well(g, x + slot.x - 1, y + slot.y - 1, 18, 18, 0xFF8B8B8B);
 			}
 		}
-		if (sacks()) {
-			raised(g, x + SX, iy, 26, IH, 0xFFC6C6C6);
-			for (int i = 0; i < VaultData.SLOTS; i++) {
-				int sx = x + SX + 4;
-				int sy = iy + 4 + i * 18;
-				boolean open = i < VaultData.sackSlots;
-				well(g, sx, sy, 18, 18, open ? 0xFF8B8B8B : 0xFF6A6A6A);
-				ItemStack s = VaultData.SACKS[i];
-				if (s != null && !s.isEmpty()) {
-					g.fakeItem(s, sx + 1, sy + 1);
-				} else if (!open) {
-					g.item(PinData.model(PinData.vanilla("barrier"), "craft_locked"), sx + 1, sy + 1);
-				}
-				if (sackAt(mouseX, mouseY) == i) {
-					g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x80FFFFFF);
-				}
+		for (int i = 0; i < VaultData.SLOTS; i++) {
+			int sx = x + BAR;
+			int sy = iy + 1 + i * 18;
+			boolean open = i < VaultData.sackSlots;
+			well(g, sx, sy, 18, 18, open ? 0xFF8B8B8B : 0xFF6E6E6E);
+			ItemStack s = VaultData.SACKS[i];
+			if (s != null && !s.isEmpty()) {
+				g.fakeItem(s, sx + 1, sy + 1);
+			} else if (!open) {
+				lock(g, sx + 3, sy);
+			}
+			if (sackAt(mouseX, mouseY) == i) {
+				g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0x80FFFFFF);
 			}
 		}
 		// i numeri sopra agli oggetti
 		g.nextStratum();
+		for (int i = VaultData.sackSlots; i < VaultData.SLOTS; i++) {
+			if (VaultData.SACKS[i] == null || VaultData.SACKS[i].isEmpty()) {
+				String level = "" + (i + 1) * 10;
+				small(g, level, x + BAR + 9.5f - font.width(level) / 4f, iy + 13.5f + i * 18, 0xFFFFFFFF, .5f);
+			}
+		}
 		for (int i = 0; i < rows * COLS && scroll * COLS + i < shown.size(); i++) {
 			VaultData.Entry e = shown.get(scroll * COLS + i);
 			if (e.count > 1 && VaultData.ENTRIES.get(e.id) == e) {
@@ -624,6 +693,16 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			} else {
 				lines.add(PinData.legacy("&cSack Slot"));
 				lines.add(PinData.legacy("&7Requires &eMining " + (s + 1) * 10 + "&7."));
+			}
+		} else if (tabAt(mouseX, mouseY) >= 0) {
+			int tab = tabAt(mouseX, mouseY);
+			if (tab > VaultData.unlocked) {
+				lines.add(PinData.legacy("&cVault " + tab));
+				lines.add(PinData.legacy("&7Unlocks at &eMining " + tab * 10));
+				lines.add(PinData.legacy("&7You are Mining " + VaultData.mining));
+			} else {
+				lines.add(PinData.legacy(tab == 0 ? "&aAll Vaults" : "&aVault " + tab));
+				lines.add(PinData.legacy(tab == 0 ? "&7Everything you keep, together." : "&7Only what is in this vault."));
 			}
 		} else if (b == 0) {
 			lines.add(PinData.legacy("&fSort by: &e" + SORTS[Config.get().vaultSort]));
