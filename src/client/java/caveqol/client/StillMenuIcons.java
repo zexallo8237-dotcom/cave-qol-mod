@@ -37,6 +37,10 @@ public final class StillMenuIcons {
 			return false;
 		}
 		String title = ChatFormatting.stripFormatting(screen.getTitle().getString());
+		// i PV come casse normali: oggetti veri
+		if (title.matches("Vault \\d")) {
+			return false;
+		}
 		List<Integer> real = Config.get().realItemMenus.get(title);
 		if (real == null) {
 			return true;

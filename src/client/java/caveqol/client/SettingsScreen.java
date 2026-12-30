@@ -282,6 +282,10 @@ public class SettingsScreen extends Screen {
 					toggle("Custom Enchant Library", "All the trees on one screen.", icon(PinData.vanilla("chiseled_bookshelf"), "ench_library"), () -> c.fullLibrary, v -> c.fullLibrary = v),
 					toggle("Custom Enchanting", "Pick any item from your inventory.", icon(Items.ENCHANTING_TABLE, "ench_table"), () -> c.fullEnchants, v -> c.fullEnchants = v),
 					toggle("Custom Stats", "All your stats and where they come from.", icon(Items.PLAYER_HEAD, "menu_stats"), () -> c.fullStats, v -> c.fullStats = v),
+					toggle("Custom Vaults", "All your vaults together, with search and sorting.", icon(PinData.vanilla("ender_chest"), "menu_vault"), () -> c.fullVaults, v -> {
+						c.fullVaults = v;
+						VaultData.settings();
+					}),
 					toggle("Custom Aquarium", "Your trophy fish swim in one big tank.", icon(PinData.vanilla("tropical_fish_bucket"), "menu_aquarium"), () -> c.fullAquarium, v -> c.fullAquarium = v),
 					toggle("Custom Travel Map", "Fast Travel on a map of the cave.", new Icon(null, "map"), () -> c.travelMap, v -> c.travelMap = v),
 					new Choice("Cosmetic Draw", "The animation when you draw with Trophy Dust.", icon(Items.GLOWSTONE_DUST, "menu_trophy_dust"), RollScreen.STYLES, () -> c.roll, v -> c.roll = v));

@@ -306,7 +306,7 @@ public final class PinData {
 		return Component.literal(text.replaceAll("&(?=[0-9a-fk-orA-FK-OR])", "§"));
 	}
 
-	private static ItemStack parseItem(String snbt) throws Exception {
+	static ItemStack parseItem(String snbt) throws Exception {
 		var registries = Minecraft.getInstance().getConnection().registryAccess();
 		return ItemStack.CODEC.parse(registries.createSerializationContext(NbtOps.INSTANCE), TagParser.parseCompoundFully(snbt)).getOrThrow();
 	}

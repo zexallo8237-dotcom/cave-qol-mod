@@ -32,6 +32,7 @@ public class CaveQol implements ClientModInitializer {
 	public void onInitializeClient() {
 		Config.load();
 		PinPanel.register();
+		VaultData.register();
 		MobKill.register();
 		Trails.register();
 		BossFx.register();

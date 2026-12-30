@@ -39,6 +39,11 @@ public class Config {
 	/** E per l'enchanting table. */
 	public boolean fullEnchants = true;
 	public boolean fullStats = true;
+	/** Player Vault (/pv) su una schermata sola; ordinamento, verso e righe scelti lì. */
+	public boolean fullVaults = true;
+	public int vaultSort = 0;
+	public boolean vaultDown = true;
+	public int vaultRows = 1;
 	public boolean fullAquarium = true;
 	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
 	public boolean travelMap = true;

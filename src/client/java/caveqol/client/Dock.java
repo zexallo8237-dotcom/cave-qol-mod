@@ -309,6 +309,9 @@ public final class Dock {
 		if (Preview.hides(group.x, group.x + group.w * group.s, screenW() / 2f)) {
 			return true;
 		}
+		if (s instanceof VaultScreen vaults && vaults.covers(group.x, group.y, group.w * group.s, group.h * group.s)) {
+			return true;
+		}
 		return switch (Config.get().hideInMenus) {
 			case 0 -> right;
 			case 1 -> !right;

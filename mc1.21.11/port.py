@@ -36,6 +36,7 @@ ALL = [
     (r'\bClientCommands\b', 'ClientCommandManager'), (r'\bbeforeExtract\(', 'beforeRender('),
     (r'rendering\.v1\.level\.LevelRender', 'rendering.v1.world.WorldRender'),
     (r'\bLevelRender(Context|Events)\b', r'WorldRender\1'),
+    (r'\bPayloadTypeRegistry\.clientboundPlay\(', 'PayloadTypeRegistry.playS2C('), (r'\bPayloadTypeRegistry\.serverboundPlay\(', 'PayloadTypeRegistry.playC2S('),
 ]
 
 FILES = {
@@ -55,6 +56,20 @@ FILES = {
         ('WorldRenderEvents.COLLECT_SUBMITS', 'WorldRenderEvents.BEFORE_ENTITIES'),
         ('context.levelState()', 'context.worldState()'), ('context.poseStack()', 'context.matrices()'),
         ('context.submitNodeCollector()', 'context.commandQueue()'),
+    ],
+    'VaultScreen.java': [
+        ('g.fakeItem(', 'g.renderFakeItem('), ('extractLabels(', 'renderLabels('), ('extractTooltip(', 'renderTooltip('),
+        ('''	/** Per JEI: pulsanti e slot delle sack. */''', '''	@Override
+	protected void renderBg(GuiGraphics g, float delta, int mouseX, int mouseY) {
+	}
+
+	@Override
+	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		super.render(g, mouseX, mouseY, delta);
+		renderTooltip(g, mouseX, mouseY);
+	}
+
+	/** Per JEI: pulsanti e slot delle sack. */'''),
     ],
     'Dock.java': [('net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND', 'true')],
     'MobBars.java': [

@@ -31,6 +31,20 @@ public class JeiLink implements IModPlugin {
 				return Dock.areas();
 			}
 		});
+		// Player Vault: i tasti di JEI valgono anche sugli oggetti della griglia
+		registration.addGuiContainerHandler(VaultScreen.class, new mezz.jei.api.gui.handlers.IGuiContainerHandler<VaultScreen>() {
+			@Override
+			public List<net.minecraft.client.renderer.Rect2i> getGuiExtraAreas(VaultScreen screen) {
+				return screen.extra();
+			}
+
+			@Override
+			public java.util.Optional<? extends mezz.jei.api.runtime.IClickableIngredient<?>> getClickableIngredientUnderMouse(mezz.jei.api.gui.builder.IClickableIngredientFactory factory, VaultScreen screen, double x, double y) {
+				ItemStack stack = screen.under(x, y);
+				return stack == null || stack.isEmpty() ? java.util.Optional.empty()
+						: factory.createBuilder(VanillaTypes.ITEM_STACK, stack).buildWithArea((int) x, (int) y, 1, 1);
+			}
+		});
 	}
 
 	@Override

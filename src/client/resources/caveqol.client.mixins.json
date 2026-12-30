@@ -11,9 +11,11 @@
 		"HudMixin",
 		"LivingEntityRendererMixin",
 		"LocalPlayerMixin",
+		"MenuScreensMixin",
 		"MouseHandlerMixin",
 		"MultiPlayerGameModeMixin",
 		"ScreenMixin",
+		"SlotAccessor",
 		"TooltipPositionMixin"
 	],
 	"injectors": {

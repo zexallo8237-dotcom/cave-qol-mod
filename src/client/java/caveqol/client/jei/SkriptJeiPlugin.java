@@ -377,6 +377,24 @@ public class SkriptJeiPlugin implements IModPlugin {
 		}
 	}
 
+	/** Posto di un oggetto nella lista di JEI (l'ordine mandato dal server), in fondo se non c'è. */
+	public static int order(String key) {
+		if (orderOf != items) {
+			orderOf = items;
+			ORDER.clear();
+			for (int i = 0; i < items.size(); i++) {
+				String id = customItemId(items.get(i));
+				if (id != null) {
+					ORDER.putIfAbsent(id, i);
+				}
+			}
+		}
+		return ORDER.getOrDefault(key, Integer.MAX_VALUE);
+	}
+
+	private static List<ItemStack> orderOf;
+	private static final Map<String, Integer> ORDER = new HashMap<>();
+
 	private static Field findField(Class<?> type, String name) throws NoSuchFieldException {
 		for (Class<?> c = type; c != null; c = c.getSuperclass()) {
 			try {
