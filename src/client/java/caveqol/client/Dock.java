@@ -193,6 +193,24 @@ public final class Dock {
 	}
 
 	private static List<Group> groups = List.of();
+	/** Con un menu aperto i riquadri dalla parte di JEI sono icone sul bordo dello schermo. */
+	private record Tab(Panel panel, boolean right, int x, int y) {
+		boolean covers(double mx, double my) {
+			return mx >= x && my >= y && mx < x + TAB_W && my < y + TAB_H;
+		}
+	}
+
+	private static final int TAB_W = 21;
+	private static final int TAB_H = 20;
+	/** Sotto ai pulsanti delle pagine di JEI e sopra alla sua ricerca: se li tocca, JEI stringe tutto il suo pannello invece di spostare solo le icone coperte. */
+	private static final int JEI_TOP = 30;
+	private static final int JEI_BOTTOM = 30;
+	private static List<Tab> tabs = List.of();
+	/** Riquadro aperto dalla sua icona, da quando il mouse non ci sta più sopra, e se resta aperto con un clic. */
+	private static Panel fly;
+	private static Group flying;
+	private static long flySeen;
+	private static boolean flyKept;
 	private static List<net.minecraft.client.renderer.Rect2i> areas = List.of();
 	private static Drag drag = Drag.NONE;
 	private static Panel held;
@@ -248,6 +266,11 @@ public final class Dock {
 	/** Schermo vuoto per spostare i riquadri. */
 	public static boolean moving() {
 		return screen() instanceof MoveScreen;
+	}
+
+	/** I riquadri si spostano solo nello schermo Move e nelle impostazioni, mai per sbaglio nei menu. */
+	private static boolean movable() {
+		return moving() || screen() instanceof SettingsScreen;
 	}
 
 	static boolean dragging() {
@@ -497,6 +520,9 @@ public final class Dock {
 
 	private static void layout() {
 		Screen s = screen();
+		List<Panel> right = new ArrayList<>();
+		List<Panel> left = new ArrayList<>();
+		List<Group> open = new ArrayList<>();
 		boolean settings = s instanceof SettingsScreen;
 		Font font = Minecraft.getInstance().font;
 		List<Group> list = new ArrayList<>();
@@ -538,9 +564,128 @@ public final class Dock {
 			position(group);
 			if (!hidden(group)) {
 				list.add(group);
+				continue;
+			}
+			if (Preview.hides(group.x, group.x + group.w * group.s, screenW() / 2f)) {
+				continue;
+			}
+			boolean side = group.x + group.w * group.s / 2 > screenW() / 2f;
+			for (Panel p : visible) {
+				if (p == Panel.PIN && Config.get().pinInMenus) {
+					// la ricetta fissata resta aperta, dov'è nel suo gruppo
+					Group pin = new Group(stack, List.of(p));
+					pin.s = p.spot().size / 100f;
+					if (pin.h * pin.s > screenH() - JEI_TOP - JEI_BOTTOM) {
+						p.room = (int) ((screenH() - JEI_TOP - JEI_BOTTOM) / pin.s);
+						p.measure(font, settings);
+						pin.measure();
+					}
+					fit(pin);
+					position(pin);
+					if (!(s instanceof VaultScreen vaults && vaults.covers(pin.x, pin.y, pin.w * pin.s, pin.h * pin.s))) {
+						open.add(pin);
+					}
+				} else if (Config.get().inMenus == 0 && p != Panel.BOARD) {
+					(side ? right : left).add(p);
+				}
 			}
 		}
+		List<Tab> all = new ArrayList<>();
+		tabs(right, true, all);
+		tabs(left, false, all);
+		tabs = all;
+		for (Group pin : open) {
+			beside(pin);
+			list.add(pin);
+		}
+		flying = null;
+		Tab tab = tabs.stream().filter(t -> t.panel == fly).findFirst().orElse(null);
+		if (tab != null) {
+			flying = fly(tab, font);
+			list.add(flying);
+		} else {
+			fly = null;
+			flyKept = false;
+		}
 		groups = list;
+	}
+
+	/** Le icone una sotto l'altra sul bordo; se non ci stanno, un'altra fila verso l'interno. */
+	private static void tabs(List<Panel> panels, boolean right, List<Tab> out) {
+		int rows = Math.max(1, (screenH() - JEI_TOP - JEI_BOTTOM) / TAB_H);
+		for (int i = 0; i < panels.size(); i++) {
+			int row = i / rows;
+			out.add(new Tab(panels.get(i), right, right ? screenW() - TAB_W * (row + 1) : TAB_W * row, JEI_TOP + i % rows * TAB_H));
+		}
+	}
+
+	/** La ricetta fissata lascia libere le icone e le righe di JEI in alto e in basso. */
+	private static void beside(Group pin) {
+		for (Tab t : tabs) {
+			if (pin.touches(t.x, t.y, TAB_W, TAB_H)) {
+				pin.x = t.right ? Math.max(0, t.x - pin.w * pin.s) : t.x + TAB_W;
+			}
+		}
+		pin.y = Math.clamp(pin.y, JEI_TOP, Math.max(JEI_TOP, screenH() - JEI_BOTTOM - pin.h * pin.s));
+	}
+
+	/** Il riquadro aperto, accanto alla sua icona e sopra a JEI. */
+	private static Group fly(Tab tab, Font font) {
+		Panel p = tab.panel;
+		p.grouped = false;
+		p.room = screenH() - 8;
+		measure(p, font, false);
+		Group group = new Group(List.of(List.of(p)), List.of(p));
+		group.s = p.spot().size / 100f;
+		fit(group);
+		int edge = tab.right ? tabs.stream().filter(Tab::right).mapToInt(Tab::x).min().orElse(tab.x) : tabs.stream().filter(t -> !t.right).mapToInt(t -> t.x + TAB_W).max().orElse(tab.x);
+		group.x = tab.right ? edge - group.w * group.s + 1 : edge - 1;
+		group.y = Math.clamp(tab.y, 2, Math.max(2, screenH() - 2 - group.h * group.s));
+		return group;
+	}
+
+	/** Apre il riquadro dell'icona sotto il mouse; si chiude poco dopo che il mouse se ne va. */
+	private static void hover(boolean mouse) {
+		if (!mouse || tabs.isEmpty()) {
+			fly = null;
+			flyKept = false;
+			return;
+		}
+		Tab at = tab();
+		long now = System.currentTimeMillis();
+		if (at != null && (at.panel == fly || !flyKept)) {
+			fly = at.panel;
+			flySeen = now;
+		} else if (flying != null && flying.covers(mouseX(), mouseY())) {
+			flySeen = now;
+		} else if (!flyKept && now - flySeen > 250) {
+			fly = null;
+		}
+	}
+
+	private static Tab tab() {
+		return tabs.stream().filter(t -> t.covers(mouseX(), mouseY())).findFirst().orElse(null);
+	}
+
+	private static void tabs(GuiGraphicsExtractor g) {
+		Tab over = drag == Drag.NONE ? tab() : null;
+		for (Tab t : tabs) {
+			boolean on = t == over || t.panel == fly;
+			g.nextStratum();
+			g.fill(t.x, t.y, t.x + TAB_W, t.y + TAB_H, on ? 0xF03C3C45 : 0xE0121216);
+			int line = line(0);
+			// una linea sola tra un'icona e l'altra
+			boolean last = tabs.stream().noneMatch(o -> o.x == t.x && o.y == t.y + TAB_H);
+			g.fill(t.x, t.y, t.x + TAB_W, t.y + 1, line);
+			if (last) {
+				g.fill(t.x, t.y + TAB_H, t.x + TAB_W, t.y + TAB_H + 1, line);
+			}
+			g.fill(t.right ? t.x : t.x + TAB_W - 1, t.y, t.right ? t.x + 1 : t.x + TAB_W, t.y + TAB_H, line);
+			if (t.panel.accent() != 0) {
+				g.fill(t.right ? t.x : t.x + TAB_W - 2, t.y + 1, t.right ? t.x + 2 : t.x + TAB_W, t.y + TAB_H, t.panel.accent());
+			}
+			SettingsScreen.icon(g, t.panel, t.right ? t.x + 4 : t.x + 1, t.y + 2);
+		}
 	}
 
 	/** Mai più grande dello schermo. */
@@ -549,9 +694,11 @@ public final class Dock {
 	}
 
 	/** Config.hideInMenus */
-	static final String[] HIDE = {"Right Side", "Left Side", "Both Sides", "Never"};
+	static final String[] HIDE = {"Right Side", "Left Side", "Both Sides"};
+	/** Config.inMenus */
+	static final String[] IN_MENUS = {"Icons", "Hidden", "Stay Open"};
 
-	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI. */
+	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI: diventano icone o spariscono. */
 	private static boolean hidden(Group group) {
 		Screen s = screen();
 		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || drag != Drag.NONE && group.panels.contains(held)) {
@@ -563,6 +710,9 @@ public final class Dock {
 		}
 		if (s instanceof VaultScreen vaults && vaults.covers(group.x, group.y, group.w * group.s, group.h * group.s)) {
 			return true;
+		}
+		if (Config.get().inMenus == 2) {
+			return false;
 		}
 		return switch (Config.get().hideInMenus) {
 			case 0 -> right;
@@ -600,8 +750,12 @@ public final class Dock {
 		// mentre se ne trascina uno la lista di JEI non deve saltare di continuo
 		if (drag == Drag.NONE || areas.isEmpty()) {
 			List<net.minecraft.client.renderer.Rect2i> list = new ArrayList<>();
+			for (Tab t : tabs) {
+				list.add(new net.minecraft.client.renderer.Rect2i(t.x, t.y, TAB_W, TAB_H));
+			}
 			for (Group p : groups) {
-				for (int c = 0; c < p.cols.size(); c++) {
+				// quello aperto da un'icona sta sopra a JEI, che così non si muove
+				for (int c = 0; c < p.cols.size() && p != flying; c++) {
 					list.add(new net.minecraft.client.renderer.Rect2i((int) (p.x + p.colX[c] * p.s), (int) (p.y + p.colY[c] * p.s), (int) Math.ceil(p.colW[c] * p.s) + 1, (int) Math.ceil(p.colH[c] * p.s) + 1));
 				}
 			}
@@ -614,7 +768,7 @@ public final class Dock {
 
 	/** Il mouse è su un riquadro: il menu sotto non lo vede. */
 	public static boolean hovered() {
-		return drag != Drag.NONE || under(mouseX(), mouseY()) != null;
+		return drag != Drag.NONE || under(mouseX(), mouseY()) != null || tab() != null;
 	}
 
 	/** Sposta in su o in giù y finché un avviso di w × h non copre più un riquadro visibile. */
@@ -640,6 +794,7 @@ public final class Dock {
 			merge = null;
 		}
 		layout();
+		hover(mouse && onScreen(screen()));
 		if (drag != Drag.NONE && group(held) == null) {
 			drag = Drag.NONE;
 			merge = null;
@@ -670,6 +825,7 @@ public final class Dock {
 		} else if (top != null) {
 			draw(g, top, mouse, 0);
 		}
+		tabs(g);
 		guides(g);
 	}
 
@@ -826,7 +982,7 @@ public final class Dock {
 	private static void draw(GuiGraphicsExtractor g, Group group, boolean mouse, float glow) {
 		boolean dragged = drag == Drag.MOVE && group.panels.contains(held);
 		boolean over = mouse && (drag == Drag.NONE || drag == Drag.PRESSED) && under(mouseX(), mouseY()) == group;
-		boolean corner = over && group.corner(mouseX(), mouseY());
+		boolean corner = over && movable() && group.corner(mouseX(), mouseY());
 		g.nextStratum();
 		g.pose().pushMatrix();
 		g.pose().translate(group.x + (dragged ? lagX : 0), group.y + (dragged ? lagY : 0));
@@ -844,7 +1000,7 @@ public final class Dock {
 				Panel first = group.cols.get(c).getFirst();
 				g.pose().pushMatrix();
 				g.pose().translate(group.colX[c], group.colY[c]);
-				line = frame(g, Math.round(first.vw), Math.round(first.vh), mouse, glow, 0);
+				line = frame(g, Math.round(first.vw), Math.round(first.vh), mouse, glow, group == flying ? 1 : 0);
 				g.pose().popMatrix();
 			}
 			for (Panel p : group.cols.get(c)) {
@@ -873,7 +1029,7 @@ public final class Dock {
 			section(g, lifted, w, 1, false, bright);
 			g.pose().popMatrix();
 		}
-		if (over || drag == Drag.SIZE && group.panels.contains(held)) {
+		if (over && movable() || drag == Drag.SIZE && group.panels.contains(held)) {
 			g.nextStratum();
 			corner(g, group, corner || drag == Drag.SIZE);
 		}
@@ -1099,6 +1255,14 @@ public final class Dock {
 		if (drag != Drag.NONE) {
 			return true;
 		}
+		Tab tab = tab();
+		if (tab != null) {
+			// un clic lo tiene aperto, un altro lo chiude
+			flyKept = !(flyKept && fly == tab.panel);
+			fly = tab.panel;
+			flySeen = System.currentTimeMillis();
+			return true;
+		}
 		Group group = under(mouseX(), mouseY());
 		if (group == null || chatLink()) {
 			return false;
@@ -1132,7 +1296,7 @@ public final class Dock {
 		armed = true;
 		lagX = 0;
 		lagY = 0;
-		drag = group.corner(pressX, pressY) ? Drag.SIZE : Drag.PRESSED;
+		drag = movable() && group.corner(pressX, pressY) ? Drag.SIZE : Drag.PRESSED;
 		return true;
 	}
 
@@ -1153,6 +1317,9 @@ public final class Dock {
 			if (!moving() && inside(group, p) && (mouseY() - group.y) / group.s - group.top(p) >= TITLE && p.scrolled(amount)) {
 				return true;
 			}
+		}
+		if (group == flying) {
+			return true;
 		}
 		if (wheel * amount < 0) {
 			wheel = 0;
@@ -1223,7 +1390,8 @@ public final class Dock {
 				settings.open(held);
 			} else if (screen() instanceof MoveScreen move) {
 				move.select(held);
-			} else {
+			} else if (Math.hypot(mouseX() - pressX, mouseY() - pressY) < 6) {
+				// chi prova a trascinarlo in un menu non apre niente
 				held.clicked(0);
 			}
 			return;
@@ -1273,7 +1441,7 @@ public final class Dock {
 		float dx = (float) (mouseX() - pressX);
 		float dy = (float) (mouseY() - pressY);
 		Group group = group(held);
-		if (drag == Drag.PRESSED && Math.hypot(dx, dy) > 3) {
+		if (drag == Drag.PRESSED && movable() && Math.hypot(dx, dy) > 3) {
 			boolean title = group.panels.indexOf(held) > 0 && (pressY - group.y) / group.s - startTop < TITLE;
 			drag = title && Config.get().mergePanels ? Drag.ITEM : Drag.MOVE;
 		}

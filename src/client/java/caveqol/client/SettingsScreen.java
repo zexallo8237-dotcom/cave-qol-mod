@@ -298,7 +298,8 @@ public class SettingsScreen extends Screen {
 					}),
 					new Choice("Merge Animation", "How two panels join.", null, MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v),
 					toggle("Align Panels", "Panels stick to each other's edges.", null, () -> c.alignPanels, v -> c.alignPanels = v),
-					new Choice("Hide in Menus", "Hides that side while a menu is open.", null, Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v),
+					new Choice("In Menus", "What they do while a menu is open. Icons: point at one to open its panel.", null, Dock.IN_MENUS, () -> c.inMenus, v -> c.inMenus = v),
+					new Choice("Menu Side", "The side of the screen where this happens.", null, Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v),
 					toggle("Colored Edge", "Each panel has its own color on the left.", null, () -> c.accents, v -> c.accents = v),
 					new Slider("Background", "How dark it is behind the text.", null, 0, 100, 5, () -> c.background, v -> c.background = v),
 					new Slider("Blur", "Blurs the world behind the panels.", null, 0, 100, 5, () -> c.blur, v -> c.blur = v),
@@ -350,6 +351,7 @@ public class SettingsScreen extends Screen {
 			case CLAUDE -> List.of(show("What Claude is doing. Only for owners.", Panel.CLAUDE), size(Panel.CLAUDE));
 			case PIN -> List.of(
 					show("The recipe you pinned.", Panel.PIN),
+					toggle("Open in Menus", "It never becomes an icon.", null, () -> c.pinInMenus, v -> c.pinInMenus = v),
 					toggle("Only Missing Items", "Hides what you already have.", null, () -> c.onlyMissing, v -> c.onlyMissing = v),
 					toggle("Keep in Scoreboard", "It stays there too.", null, () -> c.keepInScoreboard, v -> c.keepInScoreboard = v),
 					size(Panel.PIN));

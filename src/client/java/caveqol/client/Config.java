@@ -201,6 +201,10 @@ public class Config {
 	public boolean border = true;
 	/** Riquadri nascosti con un menu aperto: Dock.HIDE */
 	public int hideInMenus = 0;
+	/** Con un menu aperto, da quella parte: Dock.IN_MENUS. */
+	public int inMenus = 0;
+	/** La ricetta fissata resta aperta anche nei menu. */
+	public boolean pinInMenus = true;
 	/** Striscia colorata a sinistra, un colore per riquadro (Panel.accent). */
 	public boolean accents = true;
 	/** RRGGBB */
@@ -266,6 +270,7 @@ public class Config {
 		border = d.border;
 		accents = d.accents;
 		hideInMenus = d.hideInMenus;
+		inMenus = d.inMenus;
 		borderColor = d.borderColor;
 	}
 
@@ -522,7 +527,9 @@ public class Config {
 			attachBoard(false);
 		}
 		roll = Math.clamp(roll, 0, RollScreen.STYLES.length - 1);
-		hideInMenus = Math.clamp(hideInMenus, 0, Dock.HIDE.length - 1);
+		// fino alla 1.52.0 il 3 era "Never": adesso quei riquadri diventano icone
+		hideInMenus = hideInMenus > 2 ? 0 : Math.max(0, hideInMenus);
+		inMenus = Math.clamp(inMenus, 0, Dock.IN_MENUS.length - 1);
 		mergeAnimation = Math.clamp(mergeAnimation, 0, MergeAnim.NAMES.length - 1);
 		fixGroups();
 		background = Math.clamp(background, 0, 100);
