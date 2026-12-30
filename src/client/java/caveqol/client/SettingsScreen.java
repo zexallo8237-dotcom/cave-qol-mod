@@ -417,7 +417,7 @@ public class SettingsScreen extends Screen {
 				return e.name();
 			}
 		}
-		return page == PANELS ? "Look" : categories().stream().filter(c -> c.page() == page).findFirst().map(Category::name).orElse("");
+		return page == PANELS ? "All Panels" : categories().stream().filter(c -> c.page() == page).findFirst().map(Category::name).orElse("");
 	}
 
 	private static Icon iconOf(int page) {
@@ -746,7 +746,7 @@ public class SettingsScreen extends Screen {
 			return -2;
 		}
 		for (int i = 0; i < 2; i++) {
-			if (in(mx, my, topX(i), y + 6, 50, 16)) {
+			if (in(mx, my, topX(i), y + 6, topW(i), 16)) {
 				return i == 0 ? -1 : -3;
 			}
 		}
@@ -759,7 +759,12 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int topX(int i) {
-		return x + SIDE + 5 + i * 53;
+		return x + SIDE + 5 + i * 65;
+	}
+
+	/** "All Panels" è più lungo di "Move". */
+	private static int topW(int i) {
+		return i == 0 ? 62 : 38;
 	}
 
 	/** Il quadratino a destra della riga, che accende e spegne. */
@@ -1066,11 +1071,11 @@ public class SettingsScreen extends Screen {
 		int size = entryH();
 		g.fill(to, y + 1, to + 1, y + h - 1, EDGE);
 		for (int i = 0; i < 2; i++) {
-			box(g, topX(i), y + 6, 50, 16, over == (i == 0 ? -1 : -3));
+			box(g, topX(i), y + 6, topW(i), 16, over == (i == 0 ? -1 : -3));
 			if (i == 0 && tab == PANELS) {
-				g.outline(topX(i), y + 6, 50, 16, ON);
+				g.outline(topX(i), y + 6, topW(i), 16, ON);
 			}
-			g.centeredText(font, i == 0 ? "Look" : "Move", topX(i) + 25, y + 10, WHITE);
+			g.centeredText(font, i == 0 ? "All Panels" : "Move", topX(i) + topW(i) / 2, y + 10, WHITE);
 		}
 		for (int i = 0; i < list().size(); i++) {
 			Entry e = list().get(i);

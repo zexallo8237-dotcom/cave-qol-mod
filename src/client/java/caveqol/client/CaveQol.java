@@ -72,6 +72,7 @@ public class CaveQol implements ClientModInitializer {
 		});
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		KeyMapping settings = key("open_settings", InputConstants.KEY_O, category);
+		move = key("move_panels", InputConstants.KEY_M, category);
 		KeyMapping toggle = key("toggle_panel", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping commissions = key("toggle_commissions", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping guild = key("toggle_guild", InputConstants.UNKNOWN.getValue(), category);
@@ -94,6 +95,9 @@ public class CaveQol implements ClientModInitializer {
 			OldMod.tick(mc);
 			while (settings.consumeClick()) {
 				openSettings = true;
+			}
+			while (move.consumeClick()) {
+				openMove = true;
 			}
 			toggle(toggle, Config.get().pin);
 			toggle(commissions, Config.get().commissions);
@@ -121,6 +125,9 @@ public class CaveQol implements ClientModInitializer {
 			}
 		});
 	}
+
+	/** Apre lo schermo per spostare i riquadri; lo stesso tasto lo chiude (MoveScreen). */
+	static KeyMapping move;
 
 	/** Tasto nei comandi di Minecraft, categoria Cave QoL. */
 	static KeyMapping key(String name, int code, KeyMapping.Category category) {

@@ -3,6 +3,7 @@ package caveqol.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -124,6 +125,15 @@ public class MoveScreen extends Screen {
 			onClose();
 		}
 		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (CaveQol.move != null && CaveQol.move.matches(event)) {
+			onClose();
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override
