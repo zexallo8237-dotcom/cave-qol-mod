@@ -102,6 +102,7 @@ public final class PinData {
 		Panel.resetAll();
 		DropAlert.reset();
 		FishBar.reset();
+		DialogueBox.reset();
 		Compass.reset();
 		CaveMap.reset();
 		MobBars.reset();
@@ -122,6 +123,7 @@ public final class PinData {
 			synced = true;
 			connection.sendCommand(COMMAND + " sync");
 		}
+		DialogueBox.tick(mc);
 		String now = options();
 		// dopo un cambio aspetta un momento: trascinando un interruttore non parte un comando a ogni clic
 		if (now.equals(options)) {
@@ -134,12 +136,12 @@ public final class PinData {
 		TreeData.tick();
 	}
 
-	/** Tutte le scelte in un comando solo: il server espelle chi ne manda troppi, e anche chi supera 256 caratteri (ora al massimo 246). v = versione: le funzioni che questa mod ha sempre (qolOpts). */
+	/** Tutte le scelte in un comando solo: il server espelle chi ne manda troppi, e anche chi supera 256 caratteri (ora al massimo 251). v = versione: le funzioni che questa mod ha sempre (qolOpts). */
 	private static String options() {
 		Config c = Config.get();
 		return "pin=" + (c.pin.show && !c.keepInScoreboard ? "hide" : "show") + ",hotc=" + on(c.fullHotc)
 				+ ",comms=" + quests(c.commissions, c.commissionsInScoreboard) + ",guild=" + quests(c.guildQuests, c.guildInScoreboard)
-				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",fish=" + on(c.fishBar) + ",v=47,roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",stats=" + on(c.fullStats) + ",aqua=" + on(c.fullAquarium) + ",map=" + on(c.travelMap) + ",mini=" + on(c.miniMap.show) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show) + ",bfx=" + on(c.bossFx);
+				+ ",sack=" + on(c.guildSack.show) + ",coll=" + on(c.collections.show) + ",goals=" + on(c.goals.show) + ",nav=" + on(c.compass != 2) + ",timers=" + on(c.timers.show) + ",bonus=" + on(c.bonuses.show) + ",session=" + on(c.session.show) + ",gtree=" + on(c.fullGuildTree) + ",lib=" + on(c.fullLibrary) + ",dmg=" + on(c.damageNumbers) + ",mobs=" + on(c.mobModels && c.mobSpawns) + ",kills=" + on(c.mobModels && c.mobKills) + ",trails=" + on(c.trails) + ",fish=" + on(c.fishBar) + ",v=54,dl=" + on(c.dialogues) + ",roll=" + on(c.roll != 3) + ",ench=" + on(c.fullEnchants) + ",stats=" + on(c.fullStats) + ",aqua=" + on(c.fullAquarium) + ",map=" + on(c.travelMap) + ",mini=" + on(c.miniMap.show) + ",claude=" + on(c.claude.show) + ",board=" + on(c.boardPanels) + ",pet=" + on(c.pet.show) + ",obj=" + on(c.objectives.show) + ",bfx=" + on(c.bossFx);
 	}
 
 	private static String on(boolean on) {
@@ -221,6 +223,7 @@ public final class PinData {
 			case "roll" -> RollScreen.handle(rest);
 			case "hit" -> DamageNumbers.handle(rest);
 			case "fish" -> FishBar.handle(rest);
+			case "dlg" -> DialogueBox.handle(rest);
 			case "none" -> {
 				pin = null;
 				incoming = null;

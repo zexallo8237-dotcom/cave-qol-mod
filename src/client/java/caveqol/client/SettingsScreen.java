@@ -288,6 +288,7 @@ public class SettingsScreen extends Screen {
 					}),
 					toggle("Custom Aquarium", "Your trophy fish swim in one big tank.", icon(PinData.vanilla("tropical_fish_bucket"), "menu_aquarium"), () -> c.fullAquarium, v -> c.fullAquarium = v),
 					toggle("Custom Travel Map", "Fast Travel on a map of the cave.", new Icon(null, "map"), () -> c.travelMap, v -> c.travelMap = v),
+					toggle("NPC Dialogues", "NPCs talk in a window. Off: in chat.", icon(Items.BOOK, "menu_guide"), () -> c.dialogues, v -> c.dialogues = v),
 					new Choice("Cosmetic Draw", "The animation when you draw with Trophy Dust.", icon(Items.GLOWSTONE_DUST, "menu_trophy_dust"), RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
 			case PANELS -> List.of(
 					toggle("Merge Panels", "Drag one next to another to join them. Drag its title to take it out.", null, () -> c.mergePanels, v -> {

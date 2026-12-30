@@ -562,6 +562,10 @@ public final class Dock {
 			}
 			fit(group);
 			position(group);
+			if (!onScreen(s) && DialogueBox.covers(group.x, group.y, group.w * group.s, group.h * group.s)) {
+				// mentre un NPC parla la sua finestra ha la precedenza
+				continue;
+			}
 			if (!hidden(group)) {
 				list.add(group);
 				continue;

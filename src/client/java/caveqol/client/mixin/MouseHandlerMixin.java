@@ -24,7 +24,7 @@ public class MouseHandlerMixin {
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
 	private void caveqol$scroll(long window, double horizontal, double vertical, CallbackInfo ci) {
-		if (Dock.scroll(vertical)) {
+		if (Dock.scroll(vertical) || caveqol.client.DialogueBox.scroll(vertical)) {
 			ci.cancel();
 		}
 	}

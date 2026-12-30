@@ -63,6 +63,8 @@ public class Config {
 	public boolean bossFx = true;
 	/** Barra della pesca (FishBar) al posto di quella fatta di caratteri dal server. */
 	public boolean fishBar = true;
+	/** Finestra dei dialoghi degli NPC (DialogueBox); spenta, parlano in chat. */
+	public boolean dialogues = true;
 	/** Vita ed esperienza (HealthHud): cuori, barra o sfere, con i loro stili; orbExp 1 = esperienza di Minecraft. */
 	public int healthMode = 1;
 	public int healthBar;

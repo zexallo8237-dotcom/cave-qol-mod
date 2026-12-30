@@ -80,6 +80,7 @@ public final class PinPanel extends Panel {
 			g.nextStratum();
 		});
 		HealthHud.register();
+		DialogueBox.register();
 		// la scoreboard diventa riquadri (BoardPanel)
 		HudElementRegistry.replaceElement(VanillaHudElements.SCOREBOARD, vanilla -> (g, delta) -> {
 			if (!BoardPanel.hidesSidebar()) {
