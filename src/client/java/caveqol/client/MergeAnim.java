@@ -38,6 +38,14 @@ final class MergeAnim {
 	final List<Panel> moving;
 	/** Posto in cui entrano: 0 = sopra a tutti. */
 	final int index;
+	/** Colonna in cui entrano; se side è vero, index è il posto di una colonna nuova. */
+	int col;
+	boolean side;
+	/** Una colonna sola sotto o sopra a un'altra: valgono le animazioni di questa classe, altrimenti Dock.join. */
+	boolean flat = true;
+	Dock.Group tg;
+	Dock.Group dg;
+	Dock.Group mg;
 	Geo t;
 	Geo d;
 	Geo m;
@@ -62,13 +70,17 @@ final class MergeAnim {
 		return target.contains(panel) || moving.contains(panel);
 	}
 
+	boolean same(List<Panel> target, int col, int index, boolean side) {
+		return this.target.equals(target) && this.col == col && this.index == index && this.side == side;
+	}
+
 	private int style() {
 		// in mezzo a un gruppo si apre sempre il posto
 		return index > 0 && index < target.size() ? SLOT : Config.get().mergeAnimation;
 	}
 
 	void advance(float ms) {
-		float step = ms / TIMES[style()];
+		float step = ms / TIMES[flat ? style() : Config.get().mergeAnimation == NAMES.length - 1 ? NAMES.length - 1 : SLOT];
 		p = Math.clamp(in ? p + step : p - step * 2, 0f, 1f);
 		if (p < 1) {
 			doneAt = 0;

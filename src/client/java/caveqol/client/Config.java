@@ -107,6 +107,15 @@ public class Config {
 		public float x;
 		public float y;
 		public int size = 100;
+		/** Resta fermo lui: dx e dy sono le distanze dal punto dello schermo scelto (corner, da 0 = in alto a sinistra a 8 = in basso a destra). */
+		public boolean anchor;
+		public int corner;
+		public float dx;
+		public float dy;
+		/** I riquadri del gruppo hanno un piccolo spazio in mezzo. */
+		public boolean gap;
+		/** Spostato con il mouse: Dock.position ricava dx e dy da x e y. */
+		transient boolean moved;
 
 		public Spot() {
 		}
@@ -240,6 +249,8 @@ public class Config {
 			now.get(i).x = first.get(i).x;
 			now.get(i).y = first.get(i).y;
 			now.get(i).size = first.get(i).size;
+			now.get(i).anchor = false;
+			now.get(i).gap = false;
 		}
 		attachBoard(false);
 	}
@@ -386,7 +397,10 @@ public class Config {
 			s.x = 1f;
 			s.y = y;
 			s.size = size;
+			s.anchor = false;
+			s.gap = false;
 		}
+		fixGroups();
 	}
 
 	/** Accende o spegne i riquadri della scoreboard; il pin unito a loro non deve coprire la scoreboard vera. */
@@ -408,6 +422,8 @@ public class Config {
 					pin.x = board.x;
 					pin.y = board.y;
 					pin.size = board.size;
+					pin.gap = board.gap;
+					pin.anchor = false;
 				}
 			}
 		}
@@ -428,6 +444,9 @@ public class Config {
 		spot.x = Math.clamp(spot.x, 0f, 1f);
 		spot.y = Math.clamp(spot.y, 0f, 1f);
 		spot.size = Math.clamp(spot.size, 50, 200);
+		spot.corner = Math.clamp(spot.corner, 0, 8);
+		spot.dx = Float.isFinite(spot.dx) ? spot.dx : 0;
+		spot.dy = Float.isFinite(spot.dy) ? spot.dy : 0;
 		return spot;
 	}
 
@@ -520,12 +539,21 @@ public class Config {
 		List<List<String>> good = new ArrayList<>();
 		for (List<String> ids : groups == null || !mergePanels ? List.<List<String>>of() : groups) {
 			List<String> list = new ArrayList<>();
+			int found = 0;
+			boolean column = false;
 			for (String id : ids == null ? List.<String>of() : ids) {
-				if (free.remove(id)) {
+				if (Dock.COLUMN.equals(id)) {
+					column = !list.isEmpty();
+				} else if (free.remove(id)) {
+					if (column) {
+						list.add(Dock.COLUMN);
+						column = false;
+					}
 					list.add(id);
+					found++;
 				}
 			}
-			if (list.size() > 1) {
+			if (found > 1) {
 				good.add(list);
 			}
 		}

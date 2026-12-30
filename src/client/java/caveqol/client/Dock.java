@@ -19,8 +19,11 @@ import net.minecraft.world.item.Items;
  * Posizione, mouse e unione dei riquadri (Panel). Avvicinandone uno a un altro
  * si uniscono (MergeAnim) e diventano un riquadro solo: Config.groups tiene
  * l'ordine, e tutti i riquadri di un gruppo hanno la stessa posizione e
- * dimensione. Il primo titolo sposta il gruppo, gli altri titoli cambiano
- * l'ordine o, di lato, staccano il loro riquadro.
+ * dimensione. Un gruppo può avere più colonne affiancate (in Config.groups le
+ * separa "|"), attaccate o con un piccolo spazio (Spot.gap). Il primo titolo
+ * sposta il gruppo, gli altri titoli cambiano l'ordine o, di lato, staccano il
+ * loro riquadro. Con un anchor (Spot.anchor) quel riquadro resta fermo alla sua
+ * distanza dal bordo dello schermo e gli altri si adattano intorno.
  */
 public final class Dock {
 	static final int LIGHT = 0x78DCFF;
@@ -37,32 +40,156 @@ public final class Dock {
 		NONE, PRESSED, MOVE, ITEM, SIZE
 	}
 
-	/** Riquadri visibili uno sotto l'altro; stack ha anche quelli nascosti. */
-	private static final class Group {
+	/** Separa le colonne in Config.groups. */
+	static final String COLUMN = "|";
+	/** Spazio tra i riquadri con Spot.gap. */
+	private static final int SPACE = 3;
+
+	/** Riquadri visibili, colonna per colonna; stack ha anche quelli nascosti. Misure senza la scala. */
+	static final class Group {
+		final List<List<Panel>> cols;
 		final List<Panel> panels;
-		final List<Panel> stack;
+		final List<List<Panel>> stack;
+		/** Il riquadro che resta fermo; null = il gruppo parte dal suo angolo in alto a sinistra. */
+		final Panel anchor;
+		final boolean gap;
+		final int[] colX;
+		final int[] colY;
+		final int[] colW;
+		final int[] colH;
 		float x;
 		float y;
 		float s;
 		int w;
 		int h;
 
-		Group(List<Panel> panels, List<Panel> stack) {
-			this.panels = panels;
+		Group(List<List<Panel>> stack, List<Panel> visible) {
 			this.stack = stack;
+			cols = stack.stream().map(col -> col.stream().filter(visible::contains).toList()).filter(col -> !col.isEmpty()).toList();
+			panels = flat(cols);
+			anchor = explicit(stack);
+			gap = stack.getFirst().getFirst().spot().gap;
+			colX = new int[cols.size()];
+			colY = new int[cols.size()];
+			colW = new int[cols.size()];
+			colH = new int[cols.size()];
+			measure();
+		}
+
+		/** Posti delle colonne; quelle più corte si allineano dalla parte da cui si misura l'anchor. */
+		void measure() {
+			w = 0;
+			h = 0;
+			for (int c = 0; c < cols.size(); c++) {
+				// attaccate: le due linee in mezzo sono la stessa
+				colX[c] = c == 0 ? 0 : w + (gap ? SPACE : -1);
+				colW[c] = width(cols.get(c));
+				colH[c] = height(cols.get(c)) + (gap ? SPACE * (cols.get(c).size() - 1) : 0);
+				w = colX[c] + colW[c];
+				h = Math.max(h, colH[c]);
+			}
+			int row = anchor == null ? 0 : anchor.spot().corner / 3;
+			for (int c = 0; c < cols.size(); c++) {
+				colY[c] = (h - colH[c]) * row / 2;
+			}
+		}
+
+		int column(Panel panel) {
+			for (int c = 0; c < cols.size(); c++) {
+				if (cols.get(c).contains(panel)) {
+					return c;
+				}
+			}
+			return -1;
+		}
+
+		/** Dove comincia il riquadro i di una colonna; i = quanti sono: dove finisce la colonna. */
+		int row(int c, int i) {
+			List<Panel> col = cols.get(c);
+			return colY[c] + (i == col.size() ? colH[c] : height(col.subList(0, i)) + (gap ? SPACE * i : 0));
+		}
+
+		int left(Panel panel) {
+			return colX[column(panel)];
 		}
 
 		int top(Panel panel) {
-			return height(panels.subList(0, panels.indexOf(panel)));
+			int c = column(panel);
+			return row(c, cols.get(c).indexOf(panel));
+		}
+
+		/** Punto del riquadro fermo da cui si misura; se è nascosto, il posto che avrebbe. */
+		float[] point() {
+			Panel p = anchor == null ? panels.getFirst() : anchor;
+			int corner = anchor == null ? 0 : anchor.spot().corner;
+			float[] at = {0, 0, 0, 0};
+			int c = column(p);
+			if (c >= 0) {
+				at = new float[] {colX[c], top(p), colW[c], p.h};
+			} else {
+				int before = -1;
+				for (List<Panel> col : stack) {
+					boolean seen = col.stream().anyMatch(panels::contains);
+					if (col.contains(p)) {
+						if (seen) {
+							int i = (int) col.subList(0, col.indexOf(p)).stream().filter(panels::contains).count();
+							at = new float[] {colX[before + 1], row(before + 1, i), colW[before + 1], 0};
+						} else {
+							at = new float[] {before < 0 ? 0 : colX[before] + colW[before], h * (corner / 3) / 2f, 0, 0};
+						}
+						break;
+					}
+					before += seen ? 1 : 0;
+				}
+			}
+			return new float[] {at[0] + at[2] * (corner % 3) / 2, at[1] + at[3] * (corner / 3) / 2};
 		}
 
 		boolean covers(double mx, double my) {
-			return mx >= x && my >= y && mx < x + w * s && my < y + h * s;
+			for (int c = 0; c < cols.size(); c++) {
+				if (mx >= x + colX[c] * s && my >= y + colY[c] * s && mx < x + (colX[c] + colW[c]) * s && my < y + (colY[c] + colH[c]) * s) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		boolean touches(float ax, float ay, float aw, float ah) {
+			for (int c = 0; c < cols.size(); c++) {
+				if (ax < x + (colX[c] + colW[c]) * s && ax + aw > x + colX[c] * s && ay < y + (colY[c] + colH[c]) * s && ay + ah > y + colY[c] * s) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		/** L'angolo per ridimensionare è quello lontano dal punto fermo. */
+		boolean handleRight() {
+			return point()[0] <= w / 2f;
+		}
+
+		boolean handleBottom() {
+			return point()[1] <= h / 2f;
+		}
+
+		int handleX() {
+			return handleRight() ? w : 0;
+		}
+
+		int handleY() {
+			int c = handleRight() ? cols.size() - 1 : 0;
+			return colY[c] + (handleBottom() ? colH[c] : 0);
 		}
 
 		boolean corner(double mx, double my) {
-			return covers(mx, my) && mx >= x + (w - CORNER) * s && my >= y + (h - CORNER) * s;
+			double dx = (mx - x) / s - handleX();
+			double dy = (my - y) / s - handleY();
+			return covers(mx, my) && Math.abs(dx) <= CORNER && Math.abs(dy) <= CORNER;
 		}
+	}
+
+	private static List<Panel> flat(List<List<Panel>> cols) {
+		return cols.stream().flatMap(List::stream).toList();
 	}
 
 	private static List<Group> groups = List.of();
@@ -76,6 +203,10 @@ public final class Dock {
 	private static int startSize;
 	/** Dov'era il riquadro preso dentro al suo gruppo. */
 	private static int startTop;
+	private static int startLeft;
+	/** Punto che resta fermo mentre si ridimensiona. */
+	private static float fixX;
+	private static float fixY;
 	/** Appena staccato: prima di unirsi di nuovo deve allontanarsi. */
 	private static boolean armed;
 	/** Di quanto il riquadro staccato è ancora indietro rispetto al mouse. */
@@ -125,7 +256,7 @@ public final class Dock {
 
 	/** Nessun riquadro in questo rettangolo. */
 	static boolean empty(int x, int y, int w, int h) {
-		return groups.stream().noneMatch(p -> x < p.x + p.w * p.s && x + w > p.x && y < p.y + p.h * p.s && y + h > p.y);
+		return groups.stream().noneMatch(p -> p.touches(x, y, w, h));
 	}
 
 	static double mouseX() {
@@ -158,43 +289,72 @@ public final class Dock {
 		return null;
 	}
 
-	/** Il gruppo salvato di un riquadro, nascosti compresi; da solo se non è unito. */
-	private static List<Panel> stack(Panel panel) {
+	/** Le colonne del gruppo salvato di un riquadro, nascosti compresi; da solo se non è unito. */
+	private static List<List<Panel>> stack(Panel panel) {
 		for (List<String> ids : Config.get().groups) {
 			if (ids.contains(panel.id)) {
-				return ids.stream().map(Dock::panel).toList();
+				List<List<Panel>> cols = new ArrayList<>();
+				cols.add(new ArrayList<>());
+				for (String id : ids) {
+					if (id.equals(COLUMN)) {
+						cols.add(new ArrayList<>());
+					} else {
+						cols.getLast().add(panel(id));
+					}
+				}
+				cols.removeIf(List::isEmpty);
+				return cols;
 			}
 		}
-		return List.of(panel);
+		return List.of(List.of(panel));
 	}
 
-	private static void save(List<Panel> stack) {
+	private static void save(List<List<Panel>> stack) {
+		List<Panel> all = flat(stack);
 		List<List<String>> groups = Config.get().groups;
-		groups.removeIf(ids -> stack.stream().anyMatch(p -> ids.contains(p.id)));
-		if (stack.size() > 1) {
-			groups.add(new ArrayList<>(stack.stream().map(p -> p.id).toList()));
+		groups.removeIf(ids -> all.stream().anyMatch(p -> ids.contains(p.id)));
+		if (all.size() > 1) {
+			List<String> ids = new ArrayList<>();
+			for (List<Panel> col : stack) {
+				if (!col.isEmpty()) {
+					if (!ids.isEmpty()) {
+						ids.add(COLUMN);
+					}
+					col.forEach(p -> ids.add(p.id));
+				}
+			}
+			groups.add(ids);
 		}
 	}
 
-	private static void place(List<Panel> stack, float x, float y) {
-		for (Panel p : stack) {
+	/** Angolo in alto a sinistra del gruppo; con un anchor, layout ne ricava le distanze. */
+	private static void place(List<List<Panel>> stack, float x, float y) {
+		for (Panel p : flat(stack)) {
 			p.spot().x = Math.clamp(x / screenW(), 0f, 1f);
 			p.spot().y = Math.clamp(y / screenH(), 0f, 1f);
+			p.spot().moved = true;
 		}
 	}
 
 	/** Dimensione di un riquadro e di quelli uniti a lui. */
 	static void resize(Panel panel, int size) {
-		stack(panel).forEach(p -> p.spot().size = size);
+		flat(stack(panel)).forEach(p -> p.spot().size = size);
 	}
 
-	/** Toglie un riquadro dal suo gruppo. */
+	/** Toglie un riquadro dal suo gruppo. Se era l'anchor, agli altri fa da anchor il primo che resta. */
 	static void leave(Panel panel) {
-		List<Panel> rest = new ArrayList<>(stack(panel));
-		if (rest.size() > 1) {
-			rest.remove(panel);
+		List<List<Panel>> rest = new ArrayList<>(stack(panel).stream().map(ArrayList::new).toList());
+		if (flat(rest).size() > 1) {
+			rest.forEach(col -> col.remove(panel));
+			rest.removeIf(List::isEmpty);
 			Config.get().groups.removeIf(ids -> ids.contains(panel.id));
 			save(rest);
+			if (panel.spot().anchor) {
+				Config.Spot next = rest.getFirst().getFirst().spot();
+				next.anchor = true;
+				next.corner = panel.spot().corner;
+				next.moved = true;
+			}
 		}
 	}
 
@@ -204,12 +364,101 @@ public final class Dock {
 			int i = 0;
 			for (Panel p : group.panels) {
 				if (group.panels.size() > 1) {
-					place(List.of(p), group.x, group.y + group.top(p) * group.s + 3 * i++);
+					place(List.of(List.of(p)), group.x + group.left(p) * group.s, group.y + group.top(p) * group.s + 3 * i++);
 				}
 			}
 		}
 		Config.get().groups.clear();
 		merge = null;
+	}
+
+	// ------------------------------------------------------------------ anchor
+
+	private static Panel explicit(List<List<Panel>> stack) {
+		return flat(stack).stream().filter(p -> p.spot().anchor).findFirst().orElse(null);
+	}
+
+	/** Il gruppo di un riquadro, se adesso si vede (AnchorWindow). */
+	static Group of(Panel panel) {
+		return group(panel);
+	}
+
+	/** Il riquadro resta fermo, misurato da uno dei nove punti (0 = in alto a sinistra, 8 = in basso a destra). Il gruppo non si sposta. */
+	static void anchor(Group group, Panel panel, int corner) {
+		flat(group.stack).forEach(p -> p.spot().anchor = false);
+		panel.spot().anchor = true;
+		panel.spot().corner = corner;
+		place(group.stack, group.x, group.y);
+		layout();
+	}
+
+	/** Distanza dal bordo (o dal centro) dello schermo, in pixel dell'interfaccia: x e y. */
+	static float[] distance(Group group) {
+		float[] at = group.point();
+		int corner = group.anchor == null ? 0 : group.anchor.spot().corner;
+		return new float[] {away(group.x + at[0] * group.s, screenW(), corner % 3), away(group.y + at[1] * group.s, screenH(), corner / 3)};
+	}
+
+	private static float away(float at, int screen, int side) {
+		return side == 0 ? at : side == 1 ? at - screen / 2f : screen - at;
+	}
+
+	private static float from(float away, int screen, int side) {
+		return side == 0 ? away : side == 1 ? screen / 2f + away : screen - away;
+	}
+
+	static void distance(Group group, boolean vertical, float value) {
+		if (group.anchor == null) {
+			anchor(group, group.panels.getFirst(), 0);
+		}
+		Config.Spot spot = explicit(group.stack).spot();
+		if (vertical) {
+			spot.dy = value;
+		} else {
+			spot.dx = value;
+		}
+		layout();
+		// mai fuori dallo schermo: vale la distanza che si vede
+		Group now = group(group.panels.getFirst());
+		if (now != null) {
+			float[] real = distance(now);
+			spot.dx = Math.abs(real[0] - spot.dx) > 0.01f ? real[0] : spot.dx;
+			spot.dy = Math.abs(real[1] - spot.dy) > 0.01f ? real[1] : spot.dy;
+		}
+	}
+
+	/** Uniti con un piccolo spazio in mezzo; il riquadro fermo resta dov'è. */
+	static void gap(Group group, boolean gap) {
+		flat(group.stack).forEach(p -> p.spot().gap = gap);
+		layout();
+	}
+
+	/** Posto del gruppo sullo schermo. */
+	private static void position(Group group) {
+		Config.Spot first = group.panels.getFirst().spot();
+		Config.Spot a = group.anchor == null ? null : group.anchor.spot();
+		float x = first.x * screenW();
+		float y = first.y * screenH();
+		float[] at = group.point();
+		if (a != null && !a.moved) {
+			x = from(a.dx, screenW(), a.corner % 3) - at[0] * group.s;
+			y = from(a.dy, screenH(), a.corner / 3) - at[1] * group.s;
+		}
+		group.x = Math.clamp(x, 0, Math.max(0, screenW() - group.w * group.s));
+		group.y = Math.clamp(y, 0, Math.max(0, screenH() - group.h * group.s));
+		if (a != null) {
+			if (a.moved) {
+				float[] away = distance(group);
+				a.dx = away[0];
+				a.dy = away[1];
+			}
+			// se l'anchor viene tolto, il gruppo riparte da qui
+			for (Panel p : flat(group.stack)) {
+				p.spot().x = group.x / screenW();
+				p.spot().y = group.y / screenH();
+				p.spot().moved = false;
+			}
+		}
 	}
 
 	static int height(List<Panel> panels) {
@@ -256,9 +505,9 @@ public final class Dock {
 			if (seen.contains(first)) {
 				continue;
 			}
-			List<Panel> stack = stack(first);
+			List<List<Panel>> stack = stack(first);
 			List<Panel> visible = new ArrayList<>();
-			for (Panel p : stack) {
+			for (Panel p : flat(stack)) {
 				seen.add(p);
 				p.room = Integer.MAX_VALUE;
 				p.grouped = false;
@@ -269,31 +518,34 @@ public final class Dock {
 			if (visible.isEmpty()) {
 				continue;
 			}
-			Group group = new Group(visible, stack);
 			for (Panel p : visible) {
 				if (visible.size() > 1 || merge != null && merge.has(p) && (merge.in || merge.p > 0)) {
 					p.grouped = true;
 					measure(p, font, settings);
 				}
 			}
+			Group group = new Group(stack, visible);
 			group.s = visible.getFirst().spot().size / 100f;
 			int room = screenH() - 4;
-			group.h = height(visible);
-			if (group.h * group.s > room && visible.contains(Panel.PIN) && !Panel.PIN.ghost) {
+			int c = group.column(Panel.PIN);
+			if (c >= 0 && group.colH[c] * group.s > room && !Panel.PIN.ghost) {
 				// le righe del pin che non entrano si scorrono con la rotella
-				Panel.PIN.room = (int) (room / group.s) - (group.h - Panel.PIN.h);
+				Panel.PIN.room = (int) (room / group.s) - (group.colH[c] - Panel.PIN.h);
 				Panel.PIN.measure(font, settings);
-				group.h = height(visible);
+				group.measure();
 			}
-			group.s = Math.min(group.s, room / (float) group.h);
-			group.w = width(visible);
-			group.x = Math.clamp(visible.getFirst().spot().x * screenW(), 0, Math.max(0, screenW() - group.w * group.s));
-			group.y = Math.clamp(visible.getFirst().spot().y * screenH(), 0, Math.max(0, screenH() - group.h * group.s));
+			fit(group);
+			position(group);
 			if (!hidden(group)) {
 				list.add(group);
 			}
 		}
 		groups = list;
+	}
+
+	/** Mai più grande dello schermo. */
+	private static void fit(Group group) {
+		group.s = Math.min(group.s, Math.min((screenH() - 4) / (float) group.h, screenW() / (float) group.w));
 	}
 
 	/** Config.hideInMenus */
@@ -347,7 +599,13 @@ public final class Dock {
 	static List<net.minecraft.client.renderer.Rect2i> areas() {
 		// mentre se ne trascina uno la lista di JEI non deve saltare di continuo
 		if (drag == Drag.NONE || areas.isEmpty()) {
-			areas = groups.stream().map(p -> new net.minecraft.client.renderer.Rect2i((int) p.x, (int) p.y, (int) Math.ceil(p.w * p.s) + 1, (int) Math.ceil(p.h * p.s) + 1)).toList();
+			List<net.minecraft.client.renderer.Rect2i> list = new ArrayList<>();
+			for (Group p : groups) {
+				for (int c = 0; c < p.cols.size(); c++) {
+					list.add(new net.minecraft.client.renderer.Rect2i((int) (p.x + p.colX[c] * p.s), (int) (p.y + p.colY[c] * p.s), (int) Math.ceil(p.colW[c] * p.s) + 1, (int) Math.ceil(p.colH[c] * p.s) + 1));
+				}
+			}
+			areas = list;
 		}
 		List<net.minecraft.client.renderer.Rect2i> all = new java.util.ArrayList<>(areas);
 		all.addAll(Preview.area());
@@ -363,7 +621,7 @@ public final class Dock {
 	static int free(int x, int y, int w, int h, boolean down) {
 		for (int tries = 0; tries < groups.size(); tries++) {
 			for (Group p : groups) {
-				if (x < p.x + p.w * p.s && x + w > p.x && y < p.y + p.h * p.s && y + h > p.y) {
+				if (p.touches(x, y, w, h)) {
 					y = (int) (down ? p.y + p.h * p.s + 4 : p.y - h - 4);
 				}
 			}
@@ -402,13 +660,15 @@ public final class Dock {
 		for (Group group : groups) {
 			settle(group, 1 - keep);
 			if (group != top && (merge == null || group.panels.stream().noneMatch(merge::has))) {
-				draw(g, group, mouse);
+				draw(g, group, mouse, 0);
 			}
 		}
-		if (merge != null) {
+		if (merge != null && merge.flat) {
 			merge.draw(g, mouse);
+		} else if (merge != null) {
+			join(g, merge, mouse);
 		} else if (top != null) {
-			draw(g, top, mouse);
+			draw(g, top, mouse, 0);
 		}
 		guides(g);
 	}
@@ -423,7 +683,10 @@ public final class Dock {
 			}
 			merge.t = new MergeAnim.Geo(t.x, t.y, t.s, t.w, t.h);
 			merge.d = new MergeAnim.Geo(d.x + lagX, d.y + lagY, d.s, d.w, d.h);
-			merge.m = merged(t, d, merge.index);
+			merge.tg = t;
+			merge.dg = d;
+			merge.mg = merged(t, d);
+			merge.m = new MergeAnim.Geo(merge.mg.x, merge.mg.y, merge.mg.s, merge.mg.w, merge.mg.h);
 		}
 		merge.advance(ms);
 		if (merge.released && merge.p >= 1 && merge.glow() <= 0 || !merge.in && merge.p <= 0 && merge.pre <= 0) {
@@ -432,29 +695,126 @@ public final class Dock {
 		}
 	}
 
-	private static MergeAnim.Geo merged(Group t, Group d, int index) {
-		int w = Math.max(t.w, d.w);
-		int h = t.h + d.h;
-		float s = Math.min(t.s, (screenH() - 4) / (float) h);
-		float y = index == 0 ? t.y - d.h * s : t.y;
-		return new MergeAnim.Geo(Math.clamp(t.x, 0, Math.max(0, screenW() - w * s)), Math.clamp(y, 0, Math.max(0, screenH() - h * s)), s, w, h);
+	/** Le colonne di tutti e due i gruppi, con quello trascinato al suo posto; nascosti compresi. */
+	private static List<List<Panel>> joined() {
+		List<List<Panel>> stack = new ArrayList<>(stack(merge.target.getFirst()).stream().map(col -> (List<Panel>) new ArrayList<>(col)).toList());
+		List<List<Panel>> moving = stack(held);
+		List<List<Panel>> cols = merge.tg.cols;
+		if (merge.side) {
+			int at = merge.index < cols.size() ? full(stack, cols.get(merge.index).getFirst()) : stack.size();
+			stack.addAll(at, moving);
+		} else {
+			List<Panel> seen = cols.get(merge.col);
+			List<Panel> col = stack.get(full(stack, seen.getFirst()));
+			col.addAll(merge.index < seen.size() ? col.indexOf(seen.get(merge.index)) : col.size(), flat(moving));
+		}
+		return stack;
+	}
+
+	private static int full(List<List<Panel>> stack, Panel panel) {
+		for (int c = 0; c < stack.size(); c++) {
+			if (stack.get(c).contains(panel)) {
+				return c;
+			}
+		}
+		return stack.size();
+	}
+
+	/** Il gruppo come sarà: il riquadro fermo resta dov'è. */
+	private static Group merged(Group t, Group d) {
+		List<Panel> visible = new ArrayList<>(t.panels);
+		visible.addAll(d.panels);
+		// l'anchor e lo spazio sono quelli del gruppo fermo
+		Panel other = explicit(d.stack);
+		List<Panel> moving = flat(d.stack);
+		List<Boolean> gaps = moving.stream().map(p -> p.spot().gap).toList();
+		moving.forEach(p -> p.spot().gap = t.gap);
+		if (other != null) {
+			other.spot().anchor = false;
+		}
+		Group m = new Group(joined(), visible);
+		for (int i = 0; i < moving.size(); i++) {
+			moving.get(i).spot().gap = gaps.get(i);
+		}
+		if (other != null) {
+			other.spot().anchor = true;
+		}
+		m.s = t.s;
+		fit(m);
+		float[] was = t.point();
+		float[] now = {m.left(t.panels.getFirst()), m.top(t.panels.getFirst())};
+		if (t.anchor != null) {
+			now = m.point();
+		}
+		m.x = Math.clamp(t.x + was[0] * t.s - now[0] * m.s, 0, Math.max(0, screenW() - m.w * m.s));
+		m.y = Math.clamp(t.y + was[1] * t.s - now[1] * m.s, 0, Math.max(0, screenH() - m.h * m.s));
+		return m;
+	}
+
+	/** Unione di lato, in una colonna o con lo spazio in mezzo: i riquadri scorrono al loro posto. */
+	private static void join(GuiGraphicsExtractor g, MergeAnim a, boolean mouse) {
+		if (a.p >= 1) {
+			settle(a.mg, 1);
+			draw(g, a.mg, mouse, a.glow());
+			return;
+		}
+		if (a.p <= 0) {
+			draw(g, a.tg, mouse, 0);
+			if (a.pre > 0) {
+				g.nextStratum();
+				int color = Math.round(255 * a.pre) << 24 | LIGHT;
+				Group t = a.tg;
+				if (a.side) {
+					boolean end = a.index == t.cols.size();
+					int x = Math.round(t.x + (end ? t.w : t.colX[a.index]) * t.s);
+					int c = end ? a.index - 1 : a.index;
+					g.fill(x - 1, Math.round(t.y + t.colY[c] * t.s), x + 1, Math.round(t.y + (t.colY[c] + t.colH[c]) * t.s), color);
+				} else {
+					int y = Math.round(t.y + t.row(a.col, a.index) * t.s);
+					g.fill(Math.round(t.x + t.colX[a.col] * t.s), y - 1, Math.round(t.x + (t.colX[a.col] + t.colW[a.col]) * t.s), y + 1, color);
+				}
+			}
+			draw(g, a.dg, mouse, 0);
+			return;
+		}
+		float q = a.p * a.p * (3 - 2 * a.p);
+		for (Group from : List.of(a.tg, a.dg)) {
+			float ox = from == a.dg ? a.d.x() - from.x : 0;
+			float oy = from == a.dg ? a.d.y() - from.y : 0;
+			for (Panel p : from.panels) {
+				float s = from.s + (a.mg.s - from.s) * q;
+				float x0 = from.x + ox + from.left(p) * from.s;
+				float y0 = from.y + oy + from.top(p) * from.s;
+				float x1 = a.mg.x + a.mg.left(p) * a.mg.s;
+				float y1 = a.mg.y + a.mg.top(p) * a.mg.s;
+				int w0 = from.colW[from.column(p)];
+				int w = Math.round(w0 + (a.mg.colW[a.mg.column(p)] - w0) * q);
+				g.nextStratum();
+				g.pose().pushMatrix();
+				g.pose().translate(x0 + (x1 - x0) * q, y0 + (y1 - y0) * q);
+				g.pose().scale(s, s);
+				section(g, p, w, 1, false, frame(g, w, p.h, mouse, 0.4f * (1 - q), from == a.dg ? 1 - q : 0));
+				g.pose().popMatrix();
+			}
+		}
 	}
 
 	/** I riquadri scorrono verso il loro posto nel gruppo. */
 	private static void settle(Group group, float step) {
 		boolean smooth = drag == Drag.ITEM || System.currentTimeMillis() < settle;
-		int top = 0;
-		for (Panel p : group.panels) {
-			boolean lifted = drag == Drag.ITEM && p == held;
-			float s = smooth ? step : 1;
-			if (!lifted) {
-				p.off = near(p.off, top, s);
-				p.ox = near(p.ox, 0, s);
+		for (int c = 0; c < group.cols.size(); c++) {
+			for (int i = 0; i < group.cols.get(c).size(); i++) {
+				Panel p = group.cols.get(c).get(i);
+				boolean lifted = drag == Drag.ITEM && p == held;
+				float s = smooth ? step : 1;
+				if (!lifted) {
+					p.off = near(p.off, group.row(c, i), s);
+					p.ox = near(p.ox, group.colX[c], s);
+				}
+				p.lift = lifted ? near(p.lift, 1, step) : near(p.lift, 0, s) < 0.04f ? 0 : near(p.lift, 0, s);
+				p.vw = near(p.vw, group.colW[c], s);
+				p.vh = near(p.vh, group.gap ? p.h : group.colH[c], s);
 			}
-			p.lift = lifted ? near(p.lift, 1, step) : near(p.lift, 0, s) < 0.04f ? 0 : near(p.lift, 0, s);
-			p.vw = near(p.vw, group.w, s);
-			p.vh = near(p.vh, group.h, s);
-			top += p.h;
 		}
 	}
 
@@ -463,11 +823,8 @@ public final class Dock {
 		return Math.abs(to - next) < 0.02f || step >= 1 ? to : next;
 	}
 
-	private static void draw(GuiGraphicsExtractor g, Group group, boolean mouse) {
+	private static void draw(GuiGraphicsExtractor g, Group group, boolean mouse, float glow) {
 		boolean dragged = drag == Drag.MOVE && group.panels.contains(held);
-		Panel first = group.panels.getFirst();
-		int w = Math.round(first.vw);
-		int h = Math.round(first.vh);
 		boolean over = mouse && (drag == Drag.NONE || drag == Drag.PRESSED) && under(mouseX(), mouseY()) == group;
 		boolean corner = over && group.corner(mouseX(), mouseY());
 		g.nextStratum();
@@ -479,21 +836,36 @@ public final class Dock {
 		for (Panel p : group.panels) {
 			lifted = p.lift > 0 ? p : lifted;
 		}
-		int line = frame(g, w, h, mouse, lifted == null ? 0 : 0.25f * lifted.lift, 0);
-		for (Panel p : group.panels) {
-			p.over = over && !corner && inside(group, p);
-			p.my = (mouseY() - group.y) / group.s - group.top(p);
-			p.mx = (mouseX() - group.x) / group.s;
-			if (p.lift <= 0) {
+		glow = Math.max(glow, lifted == null ? 0 : 0.25f * lifted.lift);
+		for (int c = 0; c < group.cols.size(); c++) {
+			int line = 0;
+			if (!group.gap) {
+				// una cornice sola per tutta la colonna
+				Panel first = group.cols.get(c).getFirst();
 				g.pose().pushMatrix();
-				g.pose().translate(p.ox, p.off);
-				section(g, p, w, many ? 1 : 0, p.off > 0.5f, line);
+				g.pose().translate(group.colX[c], group.colY[c]);
+				line = frame(g, Math.round(first.vw), Math.round(first.vh), mouse, glow, 0);
 				g.pose().popMatrix();
+			}
+			for (Panel p : group.cols.get(c)) {
+				p.over = over && !corner && inside(group, p);
+				p.my = (mouseY() - group.y) / group.s - group.top(p);
+				p.mx = (mouseX() - group.x) / group.s - group.colX[c];
+				if (p.lift <= 0) {
+					g.pose().pushMatrix();
+					g.pose().translate(p.ox, p.off);
+					int w = Math.round(p.vw);
+					if (group.gap) {
+						line = frame(g, w, Math.round(p.vh), mouse, glow, 0);
+					}
+					section(g, p, w, many ? 1 : 0, !group.gap && p.off > group.colY[c] + 0.5f, line);
+					g.pose().popMatrix();
+				}
 			}
 		}
 		if (lifted != null) {
-			int slot = group.top(lifted);
-			dashed(g, 0, slot, w, lifted.h, Math.round(200 * lifted.lift) << 24 | LIGHT);
+			int w = Math.round(lifted.vw);
+			dashed(g, group.left(lifted), group.top(lifted), w, lifted.h, Math.round(200 * lifted.lift) << 24 | LIGHT);
 			g.nextStratum();
 			g.pose().pushMatrix();
 			g.pose().translate(lifted.ox, lifted.off);
@@ -503,15 +875,16 @@ public final class Dock {
 		}
 		if (over || drag == Drag.SIZE && group.panels.contains(held)) {
 			g.nextStratum();
-			corner(g, w, h, corner || drag == Drag.SIZE);
+			corner(g, group, corner || drag == Drag.SIZE);
 		}
 		g.pose().popMatrix();
 	}
 
 	private static boolean inside(Group group, Panel p) {
-		double my = (mouseY() - group.y) / group.s;
-		int top = group.top(p);
-		return my >= top && my < top + p.h;
+		double mx = (mouseX() - group.x) / group.s - group.left(p);
+		double my = (mouseY() - group.y) / group.s - group.top(p);
+		// lo spazio in mezzo è del riquadro sopra
+		return mx >= 0 && my >= 0 && mx < group.colW[group.column(p)] && my < p.h + (group.gap ? SPACE : 0);
 	}
 
 	/** Un riquadro dentro a un gruppo, da (0, 0) e largo w. */
@@ -585,9 +958,9 @@ public final class Dock {
 	}
 
 	private static void pick(GuiGraphicsExtractor g, Font font, Group group, Panel p, int color, boolean name) {
-		int x0 = Math.round(group.x);
+		int x0 = Math.round(group.x + group.left(p) * group.s);
 		int y0 = Math.round(group.y + group.top(p) * group.s);
-		int x1 = Math.round(group.x + group.w * group.s);
+		int x1 = Math.round(group.x + (group.left(p) + group.colW[group.column(p)]) * group.s);
 		int y1 = Math.round(group.y + (group.top(p) + p.h) * group.s);
 		g.nextStratum();
 		g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, color);
@@ -680,15 +1053,17 @@ public final class Dock {
 	}
 
 	/** Angolo per ridimensionare. */
-	private static void corner(GuiGraphicsExtractor g, int w, int h, boolean active) {
+	private static void corner(GuiGraphicsExtractor g, Group group, boolean active) {
 		int color = active ? Panel.WHITE : ARROW;
-		for (int k = 0; k < 3; k++) {
-			g.fill(w - 3 - k * 2, h - 3, w - 2 - k * 2, h - 2, color);
-			if (k > 0) {
-				g.fill(w - 3, h - 3 - k * 2, w - 2, h - 2 - k * 2, color);
-			}
+		int x = group.handleX();
+		int y = group.handleY();
+		boolean right = group.handleRight();
+		boolean bottom = group.handleBottom();
+		for (int[] dot : new int[][] {{0, 0}, {2, 0}, {4, 0}, {0, 2}, {0, 4}, {2, 2}}) {
+			int px = right ? x - 3 - dot[0] : x + 2 + dot[0];
+			int py = bottom ? y - 3 - dot[1] : y + 2 + dot[1];
+			g.fill(px, py, px + 1, py + 1, color);
 		}
-		g.fill(w - 5, h - 5, w - 4, h - 4, color);
 	}
 
 	// ------------------------------------------------------------------- mouse
@@ -733,7 +1108,7 @@ public final class Dock {
 			p = inside(group, q) ? q : p;
 		}
 		p.my = (mouseY() - group.y) / group.s - group.top(p);
-		p.mx = (mouseX() - group.x) / group.s;
+		p.mx = (mouseX() - group.x) / group.s - group.left(p);
 		if (button != 0) {
 			if (screen() instanceof SettingsScreen settings) {
 				settings.open(p);
@@ -749,6 +1124,10 @@ public final class Dock {
 		startX = group.x;
 		startY = group.y;
 		startTop = group.top(p);
+		startLeft = group.left(p);
+		float[] fixed = group.point();
+		fixX = group.x + fixed[0] * group.s;
+		fixY = group.y + fixed[1] * group.s;
 		startSize = p.spot().size;
 		armed = true;
 		lagX = 0;
@@ -808,6 +1187,12 @@ public final class Dock {
 		}
 		float k = size / 100f / group.s;
 		resize(group.panels.getFirst(), size);
+		if (group.anchor != null) {
+			// resta fermo l'anchor
+			layout();
+			Config.save();
+			return;
+		}
 		place(group.stack, zoomed(group.x, group.w * group.s, screenW(), mouseX(), k), zoomed(group.y, group.h * group.s, screenH(), mouseY(), k));
 		layout();
 		// il posto vero, dentro allo schermo
@@ -836,10 +1221,15 @@ public final class Dock {
 			if (screen() instanceof SettingsScreen settings) {
 				// nelle impostazioni un clic apre le sue opzioni
 				settings.open(held);
-			} else if (!moving()) {
+			} else if (screen() instanceof MoveScreen move) {
+				move.select(held);
+			} else {
 				held.clicked(0);
 			}
 			return;
+		}
+		if (screen() instanceof MoveScreen move) {
+			move.dropped(held);
 		}
 		if (was == Drag.ITEM) {
 			settle = System.currentTimeMillis() + 700;
@@ -851,19 +1241,28 @@ public final class Dock {
 				merge = null;
 			}
 		}
+		// ricava le distanze dell'anchor prima di salvare
+		layout();
 		Config.save();
 	}
 
 	/** I riquadri uniti diventano un gruppo; l'animazione finisce da sola. */
 	private static void commit() {
-		List<Panel> stack = new ArrayList<>(stack(merge.target.getFirst()));
-		List<Panel> moving = stack(held);
-		int at = merge.index < merge.target.size() ? stack.indexOf(merge.target.get(merge.index)) : stack.size();
-		int size = merge.target.getFirst().spot().size;
-		stack.addAll(at, moving);
+		List<List<Panel>> stack = joined();
+		Config.Spot target = merge.target.getFirst().spot();
+		int size = target.size;
+		boolean gap = target.gap;
+		flat(merge.dg.stack).forEach(p -> p.spot().anchor = false);
 		save(stack);
-		stack.forEach(p -> p.spot().size = size);
-		place(stack, merge.m.x(), merge.m.y());
+		for (Panel p : flat(stack)) {
+			p.spot().size = size;
+			p.spot().gap = gap;
+		}
+		if (merge.tg.anchor == null) {
+			place(stack, merge.mg.x, merge.mg.y);
+		} else {
+			flat(stack).forEach(p -> p.spot().moved = false);
+		}
 		merge.pre = 1;
 		merge.released = true;
 		lagX = 0;
@@ -882,12 +1281,17 @@ public final class Dock {
 			case MOVE -> move(group, startX + dx, startY + dy);
 			case ITEM -> item(group, dx, dy);
 			case SIZE -> {
-				double wanted = Math.max((pressX - startX + dx) / (pressX - startX), (pressY - startY + dy) / (pressY - startY));
+				double wanted = Math.max(ratio(pressX - fixX, pressY - fixY, dx), ratio(pressY - fixY, pressX - fixX, dy));
 				resize(held, Math.clamp(Math.round(startSize * wanted / 5) * 5, 50, 200));
 			}
 			default -> {
 			}
 		}
+	}
+
+	/** Di quanto cresce; un lato molto più corto dell'altro non conta, altrimenti basta un pixel per ingrandire troppo. */
+	private static double ratio(double size, double other, float moved) {
+		return Math.abs(size) < 0.4 * Math.abs(other) ? 0 : (size + moved) / size;
 	}
 
 	private static void move(Group d, float x, float y) {
@@ -904,23 +1308,46 @@ public final class Dock {
 		}
 		Group best = null;
 		int index = 0;
+		int col = 0;
+		boolean side = false;
 		float distance = Float.MAX_VALUE;
+		float w = d.w * d.s;
+		float h = d.h * d.s;
 		for (Group t : groups) {
 			if (t == d) {
 				continue;
 			}
-			float side = Math.min(Math.abs(x - t.x), Math.min(Math.abs(x + d.w * d.s - t.x - t.w * t.s), Math.abs(x + d.w * d.s / 2 - t.x - t.w * t.s / 2)));
-			for (int i = 0; i <= t.panels.size(); i++) {
-				float edge = t.y + height(t.panels.subList(0, i)) * t.s;
-				float gap = Math.abs((i == 0 ? y + d.h * d.s : y) - edge);
-				float now = (float) Math.hypot(Math.max(0, side - 20), gap);
-				if (merge != null && merge.in && merge.target.equals(t.panels) && merge.index == i) {
-					// già unito: si stacca solo tirando di più
-					now = Math.max(0, now - (AWAY - SNAP));
+			// sopra, sotto o in mezzo a una colonna; più colonne insieme si uniscono solo di lato
+			for (int c = 0; c < t.cols.size() && d.cols.size() == 1; c++) {
+				float left = t.x + t.colX[c] * t.s;
+				float right = left + t.colW[c] * t.s;
+				float off = Math.min(Math.abs(x - left), Math.min(Math.abs(x + w - right), Math.abs(x + w / 2 - (left + right) / 2)));
+				for (int i = 0; i <= t.cols.get(c).size(); i++) {
+					float gap = Math.abs((i == 0 ? y + h : y) - t.y - t.row(c, i) * t.s);
+					float now = stay(t, c, i, false, (float) Math.hypot(Math.max(0, off - 20), gap));
+					if (now < distance) {
+						best = t;
+						index = i;
+						col = c;
+						side = false;
+						distance = now;
+					}
 				}
+			}
+			// di lato
+			for (int i = 0; i <= t.cols.size(); i++) {
+				int c = Math.min(i, t.cols.size() - 1);
+				float edge = t.x + (i == t.cols.size() ? t.w : t.colX[i]) * t.s;
+				float from = t.y + t.colY[c] * t.s;
+				float to = from + t.colH[c] * t.s;
+				float shared = Math.min(y + h, to) - Math.max(y, from);
+				float miss = Math.max(0, Math.min(h, to - from) * 0.4f - shared);
+				float now = stay(t, 0, i, true, (float) Math.hypot(miss, (i == 0 ? x + w : x) - edge));
 				if (now < distance) {
 					best = t;
 					index = i;
+					col = 0;
+					side = true;
 					distance = now;
 				}
 			}
@@ -935,16 +1362,24 @@ public final class Dock {
 			}
 			return;
 		}
-		if (merge == null || !merge.target.equals(best.panels) || merge.index != index) {
+		if (merge == null || !merge.same(best.panels, col, index, side)) {
 			// prima finisce di staccarsi dal posto di prima
 			if (merge != null && merge.p > 0) {
 				merge.in = false;
 				return;
 			}
 			merge = new MergeAnim(best.panels, d.panels, index);
+			merge.col = col;
+			merge.side = side;
+			merge.flat = !side && best.cols.size() == 1 && d.cols.size() == 1 && !best.gap;
 		}
 		merge.in = distance < SNAP;
 		merge.pre = Math.clamp(1 - (distance - SNAP) / (NEAR - SNAP), 0f, 1f);
+	}
+
+	/** Già unito: si stacca solo tirando di più. */
+	private static float stay(Group t, int col, int index, boolean side, float distance) {
+		return merge != null && merge.in && merge.same(t.panels, col, index, side) ? Math.max(0, distance - (AWAY - SNAP)) : distance;
 	}
 
 	/** Il bordo più vicino degli altri riquadri o dello schermo, se è abbastanza vicino. */
@@ -1014,26 +1449,31 @@ public final class Dock {
 	/** Un titolo che non è il primo: in su e in giù cambia posto, di lato si stacca. */
 	private static void item(Group group, float dx, float dy) {
 		float top = startTop + dy / group.s;
-		if (Math.abs(dx) > PULL || top + held.h < -6 || top > group.h + 6) {
+		int c = group.column(held);
+		// da solo nella sua colonna non ha un ordine da cambiare: si stacca subito
+		boolean alone = group.cols.get(c).size() == 1 && Math.hypot(dx, dy) > 12;
+		if (alone || Math.abs(dx) > PULL || top + held.h < group.colY[c] - 6 || top > group.colY[c] + group.colH[c] + 6) {
 			detach(group, dx, dy);
 			return;
 		}
 		held.off = top;
-		held.ox = dx / 2 / group.s;
-		List<Panel> rest = new ArrayList<>(group.panels);
+		held.ox = group.colX[c] + dx / 2 / group.s;
+		List<Panel> rest = new ArrayList<>(group.cols.get(c));
+		int was = rest.indexOf(held);
 		rest.remove(held);
 		int at = 0;
-		int y = 0;
+		int y = group.colY[c];
 		for (Panel p : rest) {
 			if (top + 11 > y + p.h / 2f) {
 				at++;
 			}
-			y += p.h;
+			y += p.h + (group.gap ? SPACE : 0);
 		}
-		if (at != group.panels.indexOf(held)) {
-			List<Panel> stack = new ArrayList<>(group.stack);
-			stack.remove(held);
-			stack.add(at < rest.size() ? stack.indexOf(rest.get(at)) : stack.size(), held);
+		if (at != was) {
+			List<List<Panel>> stack = new ArrayList<>(group.stack.stream().map(col -> (List<Panel>) new ArrayList<>(col)).toList());
+			List<Panel> col = stack.get(full(stack, held));
+			col.remove(held);
+			col.add(at < rest.size() ? col.indexOf(rest.get(at)) : col.size(), held);
 			save(stack);
 		}
 	}
@@ -1041,11 +1481,14 @@ public final class Dock {
 	private static void detach(Group group, float dx, float dy) {
 		float seenX = group.x + held.ox * group.s;
 		float seenY = group.y + held.off * group.s;
-		place(group.stack, group.x, group.y);
+		if (group.anchor == null) {
+			place(group.stack, group.x, group.y);
+		}
 		leave(held);
 		held.grouped = false;
 		held.measure(Minecraft.getInstance().font, screen() instanceof SettingsScreen);
 		// il mouse resta sul titolo anche se da solo è più stretto
+		startX += startLeft * group.s;
 		startX = (float) pressX - Math.min((float) pressX - startX, (held.w - 12) * group.s);
 		startY += startTop * group.s;
 		lagX = seenX - startX - dx;
@@ -1056,7 +1499,7 @@ public final class Dock {
 		armed = false;
 		drag = Drag.MOVE;
 		settle = System.currentTimeMillis() + 700;
-		place(List.of(held), startX + dx, startY + dy);
+		place(List.of(List.of(held)), startX + dx, startY + dy);
 	}
 
 	// ----------------------------------------------------------------- esempio

@@ -12,7 +12,8 @@ import net.minecraft.sounds.SoundEvents;
 /**
  * Schermo vuoto per spostare i riquadri: niente barra della vita, chat o menu
  * (HudMixin). I riquadri accesi che adesso sono vuoti si vedono in grigio. La
- * barra dei pulsanti si toglie da sola dai piedi: mai un riquadro sotto.
+ * barra dei pulsanti si toglie da sola dai piedi: mai un riquadro sotto. Un clic
+ * su un riquadro apre la finestrella del suo anchor (AnchorWindow).
  */
 public class MoveScreen extends Screen {
 	private static final int W = 272;
@@ -25,6 +26,7 @@ public class MoveScreen extends Screen {
 	private int y;
 	/** Primo clic su Reset All: il secondo, entro 3 secondi, lo fa davvero. */
 	private long sure;
+	private AnchorWindow window;
 
 	public MoveScreen(Screen parent) {
 		super(Component.literal("Move Panels"));
@@ -33,7 +35,22 @@ public class MoveScreen extends Screen {
 
 	/** La barra copre questo punto. */
 	boolean covers(double mx, double my) {
-		return mx >= x && my >= y && mx < x + W && my < y + H;
+		return mx >= x && my >= y && mx < x + W && my < y + H || window != null && window.covers(mx, my);
+	}
+
+	/** Clic su un riquadro senza trascinarlo. */
+	void select(Panel panel) {
+		if (window != null) {
+			window.apply();
+		}
+		window = new AnchorWindow(panel);
+	}
+
+	/** Finito di trascinare: con la finestrella aperta passa a quel riquadro. */
+	void dropped(Panel panel) {
+		if (window != null) {
+			window = new AnchorWindow(panel);
+		}
 	}
 
 	/** Al centro in basso o in alto; se c'è un riquadro, il posto libero più in basso. */
@@ -56,7 +73,7 @@ public class MoveScreen extends Screen {
 	}
 
 	private boolean bar(int x, int y) {
-		if (!Dock.empty(x - 4, y - 4, W + 8, H + 8)) {
+		if (!Dock.empty(x - 4, y - 4, W + 8, H + 8) || window != null && window.touches(x - 4, y - 4, W + 8, H + 8)) {
 			return false;
 		}
 		this.x = x;
@@ -86,16 +103,28 @@ public class MoveScreen extends Screen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		Dock.draw(g, true);
-		Dock.outline(g, font);
+		if (window == null || Dock.dragging()) {
+			Dock.outline(g, font);
+		}
+		if (window != null && window.group() == null) {
+			window = null;
+		}
+		if (window != null) {
+			window.lines(g, font, width, height);
+		}
 		if (Dock.dragging()) {
 			// mentre si trascina tutto lo schermo è libero
 			return;
+		}
+		if (window != null) {
+			window.draw(g, font, mouseX, mouseY, width, height);
 		}
 		placeBar();
 		g.nextStratum();
 		g.fill(x, y, x + W, y + H, 0xFF1A1A1E);
 		g.outline(x, y, W, H, 0xFF4E4E58);
-		g.text(font, "Drag to move", x + 7, y + 9, 0xFFA5A5AF, true);
+		g.text(font, "Drag: move", x + 7, y + 4, 0xFFA5A5AF, true);
+		g.text(font, "Click: anchor", x + 7, y + 14, 0xFFA5A5AF, true);
 		boolean ask = System.currentTimeMillis() < sure;
 		for (int i = 0; i < BUTTONS.length; i++) {
 			SettingsScreen.box(g, buttonX(i), y + 5, BW, 16, buttonAt(mouseX, mouseY) == i);
@@ -107,6 +136,17 @@ public class MoveScreen extends Screen {
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
 		int i = event.button() == 0 ? buttonAt(event.x(), event.y()) : -1;
+		if (i < 0 && window != null) {
+			boolean on = window.covers(event.x(), event.y());
+			if (on && event.button() == 0) {
+				minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
+			}
+			if (!on || event.button() == 0 && !window.click(event.x(), event.y(), event.hasShiftDown())) {
+				window.apply();
+				window = null;
+			}
+			return true;
+		}
 		if (i < 0) {
 			return super.mouseClicked(event, doubled);
 		}
@@ -128,7 +168,19 @@ public class MoveScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
+		if (window != null && window.covers(mx, my)) {
+			window.scroll(mx, my, dy, minecraft.hasShiftDown());
+			return true;
+		}
+		return super.mouseScrolled(mx, my, dx, dy);
+	}
+
+	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (window != null && window.key(event.key())) {
+			return true;
+		}
 		if (CaveQol.move != null && CaveQol.move.matches(event)) {
 			onClose();
 			return true;
@@ -143,6 +195,9 @@ public class MoveScreen extends Screen {
 
 	@Override
 	public void removed() {
+		if (window != null) {
+			window.apply();
+		}
 		Config.save();
 	}
 
