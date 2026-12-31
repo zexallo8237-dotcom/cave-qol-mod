@@ -75,6 +75,11 @@ public final class GoalsPanel extends Panel {
 	}
 
 	@Override
+	boolean headed() {
+		return titled();
+	}
+
+	@Override
 	protected boolean measure(Font font, boolean settings) {
 		rows = received.isEmpty() && settings ? List.of(row("#pearl", 146, 211, "&6Abyssal Pearl", "Drowned Keeper"),
 				row("#gear", 130, 37, "&6Rusted Gear", "Iron Minotaur"), row("#fang", 15, 35, "&aStone Fang", "Mossy Golem")) : received;
@@ -102,8 +107,7 @@ public final class GoalsPanel extends Panel {
 	}
 
 	private static void bar(GuiGraphicsExtractor g, Row r, int x1, int x2, int y) {
-		g.fill(x1, y, x2, y + 4, BAR);
-		g.fill(x1, y, x1 + (int) ((x2 - x1) * r.done() / Math.max(1, r.done() + r.left())), y + 4, r.left() <= 1 ? GREEN : GOLD);
+		Look.bar(g, x1, y, x2 - x1, 4, (double) r.done() / Math.max(1, r.done() + r.left()), BAR, r.left() <= 1 ? GREEN : GOLD);
 	}
 
 	private static int color(Row r) {
@@ -116,7 +120,7 @@ public final class GoalsPanel extends Panel {
 		if (titled()) {
 			g.item(PinData.model(Items.BOOK, "mob_index"), 4, 3);
 			g.text(font, "Drop Goals", TEXT, 7, WHITE, true);
-			g.fill(4, 21, w - 4, 22, line);
+			Look.fill(g, 4, 21, w - 4, 22, line);
 			top = HEAD - 2;
 		}
 		Row r = rows.getFirst();

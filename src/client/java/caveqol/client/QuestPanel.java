@@ -224,7 +224,7 @@ public final class QuestPanel extends Panel {
 		int right = w - 5;
 		String time = time();
 		g.text(font, time, right - font.width(time), 7, GRAY, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 		int yy = HEAD - 1;
 		for (Row r : rows) {
 			ItemStack stack = stack(r.icon());
@@ -232,7 +232,7 @@ public final class QuestPanel extends Panel {
 				g.item(stack, 4, yy);
 				if (r.off()) {
 					g.nextStratum();
-					g.fill(4, yy, 20, yy + 16, 0xB016161A);
+					Look.fill(g, 4, yy, 20, yy + 16, 0xB016161A);
 				}
 			}
 			if (r.off()) {
@@ -242,9 +242,8 @@ public final class QuestPanel extends Panel {
 			}
 			String count = r.count(pick != null);
 			g.text(font, count, right - font.width(count), yy + 2, r.off() ? OFF : r.max() ? GREEN : YELLOW, true);
-			g.fill(TEXT, yy + 13, right, yy + 16, BAR);
-			int filled = r.total() <= 0 ? 0 : (int) Math.min(right - TEXT, (right - TEXT) * r.done() / r.total());
-			g.fill(TEXT, yy + 13, TEXT + filled, yy + 16, r.off() ? OFF : GREEN);
+
+			Look.bar(g, TEXT, yy + 13, right - TEXT, 3, r.total() <= 0 ? 0 : (double) r.done() / r.total(), BAR, r.off() ? OFF : GREEN);
 			yy += ROW;
 		}
 	}

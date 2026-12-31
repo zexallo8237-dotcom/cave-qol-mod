@@ -92,6 +92,11 @@ public abstract class Panel {
 		};
 	}
 
+	/** Ha il titolo in alto? In Ore UI prende una fascia. */
+	boolean headed() {
+		return true;
+	}
+
 	protected abstract Config.Spot spot();
 
 	/** Prepara le righe e calcola w e h. @return false se non c'è niente da mostrare */

@@ -265,11 +265,21 @@ public class SettingsScreen extends Screen {
 		return new Slider("Size", "", null, 50, 200, 5, () -> panel.spot().size, v -> Dock.resize(panel, v));
 	}
 
+	private static Screen minecraftScreen() {
+		return Minecraft.getInstance().gui.screen();
+	}
+
 	/** Le opzioni di una pagina. */
 	private static List<Option> options(int page) {
 		Config c = Config.get();
 		return switch (page) {
 			case 0 -> List.of(
+					new Choice("Style", "How the whole mod looks: panels, settings and screens.", icon(Items.PAINTING, "opt_style"), Look.NAMES, () -> c.style, v -> {
+						c.style = v;
+						if (minecraftScreen() instanceof SettingsScreen s) {
+							s.rebuildWidgets();
+						}
+					}),
 					toggle("Search in Menus", "The JEI search darkens the other items.", icon(Items.BOOK, "craft_search"), () -> c.menuSearch, v -> c.menuSearch = v),
 					toggle("Lock Items", "Press L on an item to keep it safe.", icon(Items.BARRIER, "craft_locked"), () -> c.itemLock, v -> c.itemLock = v),
 					toggle("Fishing Bar", "Shows when to reel in.", icon(Items.FISHING_ROD, "stat_cat_fishing"), () -> c.fishBar, v -> c.fishBar = v),
@@ -471,7 +481,7 @@ public class SettingsScreen extends Screen {
 		buttons.clear();
 		boolean typing = search != null && search.isFocused();
 		int box = searchW();
-		search = new EditBox(font, x + w - 8 - box + 19, y + 10, box - 32, 9, Component.literal("Search"));
+		search = new EditBox(Look.font(), x + w - 8 - box + 19, y + 10, box - 32, 9, Component.literal("Search"));
 		search.setBordered(false);
 		search.setMaxLength(30);
 		search.setHint(Component.literal("Search...").withStyle(s -> s.withColor(0x787882)));
@@ -493,7 +503,7 @@ public class SettingsScreen extends Screen {
 			setFocused(search);
 			search.setFocused(true);
 		}
-		hex = new EditBox(font, 0, 0, 58, 13, Component.literal("Color"));
+		hex = new EditBox(Look.font(), 0, 0, 58, 13, Component.literal("Color"));
 		hex.setMaxLength(7);
 		hex.setValue(Config.get().borderColor);
 		hex.setResponder(text -> {
@@ -613,7 +623,7 @@ public class SettingsScreen extends Screen {
 		if (!narrow()) {
 			room -= (o instanceof Toggle ? 40 : control()) + 6;
 		}
-		List<FormattedCharSequence> help = o.help().isEmpty() ? List.of() : font.split(mark(o.help()), room);
+		List<FormattedCharSequence> help = o.help().isEmpty() ? List.of() : Look.font().split(mark(o.help()), room);
 		int size = help.isEmpty() ? 20 : (narrow() ? 21 : 19) + help.size() * 10;
 		rows.add(new Row(page, o, help, top, size));
 		return top + size + GAP;
@@ -804,11 +814,12 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		// niente sfocatura del gioco: qui si deve vedere bene l'aspetto dei riquadri
-		g.fill(0, 0, width, height, 0x60000000);
+		Look.fill(g, 0, 0, width, height, 0x60000000);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		Look.begin(1);
 		if (tab == HEALTH) {
 			// le righe dipendono da quello che si sceglie nella prima
 			layout();
@@ -819,23 +830,45 @@ public class SettingsScreen extends Screen {
 			Compass.draw(g, tab == COMPASS);
 		}
 		boolean compass = tab != DROPS && !Dock.hovered() && !covers(mouseX, mouseY) && Compass.over(mouseX, mouseY);
-		Dock.pick(g, font, entry() == null || searching() ? null : entry().panel(), compass);
+		Dock.pick(g, Look.font(), entry() == null || searching() ? null : entry().panel(), compass);
 		g.nextStratum();
-		g.fill(x, y, x + w, y + h, BACK);
-		g.outline(x, y, w, h, EDGE);
-		g.fill(x + SIDE, y + 1, x + SIDE + 1, y + h - 1, EDGE);
-		g.text(font, Component.literal("Cave QoL").withStyle(s -> s.withBold(true)), x + 10, y + 10, WHITE, true);
+		Look.begin(1);
+		Look.box(g, x, y, w, h, BACK, EDGE);
+		if (Look.linear()) {
+			// la colonna delle schede è più scura
+			Look.round(g, x + 0.4f, y + 0.4f, SIDE, h - 0.8f, 7, 0xFF0A0B0C, 0);
+			g.fill(x + SIDE - 10, y + 1, x + SIDE, y + h - 1, 0xFF0A0B0C);
+		} else if (Look.ore()) {
+			g.fill(x + 1, y + 1, x + SIDE, y + h - 1, 0xFF3E3F41);
+		}
+		Look.head(g, x, y, w, 25);
+		Look.fill(g, x + SIDE, y + (Look.ore() ? 26 : 1), x + SIDE + 1, y + h - 1, EDGE);
+		g.text(Look.font(), Component.literal("Cave QoL").withStyle(Look::title), x + 10, y + 10, WHITE, true);
 		for (int i = 0; i < categories().size(); i++) {
 			Category c = categories().get(i);
 			int ty = y + 28 + i * TAB;
 			boolean open = !searching() && (c.page() == PANELS ? panels() : tab == c.page());
 			boolean over = in(mouseX, mouseY, x + 1, ty, SIDE - 1, TAB);
-			if (open) {
-				g.fill(x + 1, ty, x + SIDE, ty + TAB, MID);
-				g.fill(x + 1, ty, x + 3, ty + TAB, ON);
+			if (Look.linear()) {
+				if (open || over) {
+					Look.row(g, x + 3, ty + 1, SIDE - 5, TAB - 2, open ? MID : 0xFF26262C);
+				}
+				Look.symbol(g, i, x + 8, ty + 3, open ? WHITE : 0xFF9CA0A8);
+				g.text(Look.font(), open ? Component.literal(c.name()).withStyle(Look::title) : Component.literal(c.name()), x + 28, ty + 7, open || over ? WHITE : 0xFFB4B8BF, true);
+				continue;
 			}
-			icon(g, c.icon(), x + 7, ty + 3);
-			g.text(font, c.name(), x + 27, ty + 7, open || over ? WHITE : SUB, true);
+			if (Look.ore()) {
+				if (open) {
+					Look.primary(g, x + 3, ty + 1, SIDE - 4, TAB - 1, false);
+				} else {
+					Look.button(g, x + 3, ty + 1, SIDE - 4, TAB - 1, over);
+				}
+			} else if (open) {
+				Look.fill(g, x + 1, ty, x + SIDE, ty + TAB, MID);
+				Look.fill(g, x + 1, ty, x + 3, ty + TAB, ON);
+			}
+			icon(g, c.icon(), x + (Look.ore() ? 5 : 7), ty + (Look.ore() ? 2 : 3));
+			g.text(Look.font(), c.name(), x + (Look.ore() ? 24 : 27), ty + (Look.ore() ? 6 : 7), open || over || Look.ore() ? WHITE : SUB, true);
 		}
 		boolean list = panels() && !searching();
 		if (list) {
@@ -844,15 +877,14 @@ public class SettingsScreen extends Screen {
 		// titolo e ricerca
 		int tx = left() + 8;
 		if (searching()) {
-			g.text(font, Component.literal("Results").withStyle(s -> s.withBold(true)), tx, y + 10, WHITE, true);
+			g.text(Look.font(), Component.literal("Results").withStyle(Look::title), tx, y + 10, WHITE, true);
 		} else {
 			icon(g, iconOf(tab), tx, y + 6);
-			g.text(font, Component.literal(title(tab)).withStyle(s -> s.withBold(true)), tx + 20, y + 10, WHITE, true);
+			g.text(Look.font(), Component.literal(title(tab)).withStyle(Look::title), tx + 20, y + 10, WHITE, true);
 		}
 		int sw = searchW();
 		int sx = x + w - 8 - sw;
-		g.fill(sx, y + 6, sx + sw, y + 22, 0xFF101014);
-		g.outline(sx, y + 6, sw, 16, search.isFocused() || in(mouseX, mouseY, sx, y + 6, sw, 16) ? SUB : EDGE);
+		Look.box(g, sx, y + 6, sw, 16, 0xFF101014, search.isFocused() || in(mouseX, mouseY, sx, y + 6, sw, 16) ? SUB : EDGE);
 		g.item(magnifier(), sx + 1, y + 6);
 		if (!query.isEmpty()) {
 			cross(g, x + w - 18, y + 11, clearAt(mouseX, mouseY) ? WHITE : SUB);
@@ -860,8 +892,13 @@ public class SettingsScreen extends Screen {
 		cards(g, mouseX, mouseY);
 		example(g);
 		for (Button b : buttons) {
-			box(g, b.x(), y + h - 22, BUTTON, 16, in(mouseX, mouseY, b.x(), y + h - 22, BUTTON, 16));
-			g.centeredText(font, b.name(), b.x() + BUTTON / 2, y + h - 18, WHITE);
+			boolean on = in(mouseX, mouseY, b.x(), y + h - 22, BUTTON, 16);
+			if (b.name().equals("Done")) {
+				Look.primary(g, b.x(), y + h - 22, BUTTON, 16, on);
+			} else {
+				box(g, b.x(), y + h - 22, BUTTON, 16, on);
+			}
+			g.centeredText(Look.font(), b.name(), b.x() + BUTTON / 2, y + h - 18, WHITE);
 		}
 		Row color = colorRow();
 		hex.visible = custom && color != null && middle(color) - 7 >= viewY() && middle(color) + 7 <= viewY() + viewH();
@@ -886,8 +923,8 @@ public class SettingsScreen extends Screen {
 
 	private static void cross(GuiGraphicsExtractor g, int x, int y, int color) {
 		for (int k = 0; k < 5; k++) {
-			g.fill(x + k, y + k, x + k + 1, y + k + 1, color);
-			g.fill(x + 4 - k, y + k, x + 5 - k, y + k + 1, color);
+			Look.fill(g, x + k, y + k, x + k + 1, y + k + 1, color);
+			Look.fill(g, x + 4 - k, y + k, x + 5 - k, y + k + 1, color);
 		}
 	}
 
@@ -904,24 +941,27 @@ public class SettingsScreen extends Screen {
 				continue;
 			}
 			if (row.option() == null) {
-				g.fill(from, ry, to, ry + row.h(), row == hover ? 0xFF3C3C45 : MID);
+				if (Look.classic()) {
+					g.fill(from, ry, to, ry + row.h(), row == hover ? 0xFF3C3C45 : MID);
+				} else {
+					Look.button(g, from, ry, to - from, row.h(), row == hover);
+				}
 				icon(g, iconOf(row.page()), from + 4, ry + 1);
-				g.text(font, mark(title(row.page())).copy().withStyle(s -> s.withBold(true)), from + 25, ry + 5, WHITE, true);
+				g.text(Look.font(), mark(title(row.page())).copy().withStyle(Look::title), from + 25, ry + 5, WHITE, true);
 				String go = "Open >";
-				g.text(font, go, to - 6 - font.width(go), ry + 5, row == hover ? WHITE : HELP, true);
+				g.text(Look.font(), go, to - 6 - Look.font().width(go), ry + 5, row == hover ? WHITE : HELP, true);
 				continue;
 			}
 			card(g, row, ry, row == hover, mouseX);
 		}
 		g.disableScissor();
 		if (rows.isEmpty()) {
-			g.centeredText(font, "Nothing found", (from + to) / 2, top + 40, SUB);
+			g.centeredText(Look.font(), "Nothing found", (from + to) / 2, top + 40, SUB);
 		}
 		if (total > viewH()) {
 			int size = Math.max(16, viewH() * viewH() / total);
 			int at = top + Math.round((viewH() - size) * scroll / (total - viewH()));
-			g.fill(to + 2, top, to + 5, bottom, 0xFF26262C);
-			g.fill(to + 2, at, to + 5, at + size, barDragged || in(mouseX, mouseY, to + 1, top, 6, viewH()) ? SUB : OFF);
+			Look.scroll(g, to + 2, top, 3, bottom - top, at, size, barDragged || in(mouseX, mouseY, to + 1, top, 6, viewH()));
 		}
 	}
 
@@ -931,46 +971,45 @@ public class SettingsScreen extends Screen {
 		int to = x1();
 		int right = to - 6;
 		int mid = middle(row);
-		g.fill(from, ry, to, ry + row.h(), CARD);
-		g.outline(from, ry, to - from, row.h(), over ? OFF : CARD_EDGE);
+		Look.box(g, from, ry, to - from, row.h(), CARD, over ? OFF : CARD_EDGE);
 		boolean off = option instanceof Toggle t && !t.get().getAsBoolean();
 		int tx = textX(option);
 		if (option.icon() != null) {
 			icon(g, option.icon(), from + 6, ry + (row.h() - 16) / 2);
 		}
-		g.text(font, mark(option.name()), tx, ry + (row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
+		g.text(Look.font(), mark(option.name()), tx, ry + (row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
 		for (int i = 0; i < row.help().size(); i++) {
-			g.text(font, row.help().get(i), tx, ry + (narrow() ? 18 : 16) + i * 10, HELP, true);
+			g.text(Look.font(), row.help().get(i), tx, ry + (narrow() ? 18 : 16) + i * 10, HELP, true);
 		}
 		switch (option) {
-			case Toggle t -> {
-				String text = off ? "Off" : "On";
-				g.text(font, text, right - 22 - font.width(text), mid - 4, off ? OFF : ON, true);
-				g.fill(right - 18, mid - 5, right, mid + 5, MID);
-				g.outline(right - 18, mid - 5, 18, 10, EDGE);
-				g.fill(off ? right - 17 : right - 9, mid - 4, off ? right - 9 : right - 1, mid + 4, off ? OFF : ON);
-			}
+			case Toggle t -> Look.toggle(g, Look.font(), right, mid, !off);
 			case Slider s -> {
 				int value = s.get().getAsInt();
 				int sx = dropX();
 				int at = sx + Math.round(sliderW() * (value - s.min()) / (float) (s.max() - s.min()));
-				g.fill(sx, mid - 1, sx + sliderW(), mid + 1, EDGE);
-				g.fill(sx, mid - 1, at, mid + 1, SUB);
-				g.fill(at - 2, mid - 4, at + 2, mid + 4, WHITE);
+				if (Look.classic()) {
+					g.fill(sx, mid - 1, sx + sliderW(), mid + 1, EDGE);
+					g.fill(sx, mid - 1, at, mid + 1, SUB);
+					g.fill(at - 2, mid - 4, at + 2, mid + 4, WHITE);
+				} else {
+					Look.bar(g, sx, mid - 1, sliderW(), 2, (at - sx) / (double) sliderW(), EDGE, Look.linear() ? 0xFF5E6AD2 : ON);
+					g.nextStratum();
+					Look.knob(g, at, mid);
+				}
 				String text = value + "%";
-				g.text(font, text, right - font.width(text), mid - 4, SUB, true);
+				g.text(Look.font(), text, right - Look.font().width(text), mid - 4, SUB, true);
 			}
 			case Choice c -> {
 				box(g, dropX(), mid - 7, control(), 14, over && mouseX >= dropX());
-				g.text(font, c.values()[c.get().getAsInt()], dropX() + 6, mid - 4, WHITE, true);
+				g.text(Look.font(), c.values()[c.get().getAsInt()], dropX() + 6, mid - 4, WHITE, true);
 				arrow(g, mid);
 			}
 			case Color c -> {
 				int dx = dropX();
 				box(g, dx, mid - 7, control(), 14, over && mouseX >= dx);
-				g.fill(dx + 4, mid - 3, dx + 10, mid + 3, 0xFF000000 | Config.get().borderRgb());
+				Look.fill(g, dx + 4, mid - 3, dx + 10, mid + 3, 0xFF000000 | Config.get().borderRgb());
 				if (!custom) {
-					g.text(font, colorName(), dx + 14, mid - 4, WHITE, true);
+					g.text(Look.font(), colorName(), dx + 14, mid - 4, WHITE, true);
 				}
 				arrow(g, mid);
 			}
@@ -988,11 +1027,11 @@ public class SettingsScreen extends Screen {
 		if (tab == MOBS) {
 			int ex = x + w - 8 - BESIDE;
 			int ey = viewY();
-			g.fill(ex, ey, ex + BESIDE, ey + 96, 0xFF24272C);
-			DamageNumbers.example(g, font, ex + 1, ey + 10, BESIDE - 2, 85);
+			Look.fill(g, ex, ey, ex + BESIDE, ey + 96, 0xFF24272C);
+			DamageNumbers.example(g, Look.font(), ex + 1, ey + 10, BESIDE - 2, 85);
 			g.nextStratum();
-			g.outline(ex, ey, BESIDE, 96, EDGE);
-			g.centeredText(font, "How it looks", ex + BESIDE / 2, ey + 102, HELP);
+			Look.outline(g, ex, ey, BESIDE, 96, EDGE);
+			g.centeredText(Look.font(), "How it looks", ex + BESIDE / 2, ey + 102, HELP);
 			return;
 		}
 		int size = sample();
@@ -1002,14 +1041,14 @@ public class SettingsScreen extends Screen {
 		int ey = y + h - 28 - size;
 		int from = left() + 6;
 		int room = x + w - 8 - from;
-		g.fill(left() + 1, ey - 3, x + w - 1, ey - 2, CARD_EDGE);
+		Look.fill(g, left() + 1, ey - 3, x + w - 1, ey - 2, CARD_EDGE);
 		if (tab == HEALTH) {
-			g.fill(from, ey, from + room, ey + size, 0xFF24272C);
+			Look.fill(g, from, ey, from + room, ey + size, 0xFF24272C);
 			PanelBlur.draw(g, 1, from, ey, room, size);
 			g.nextStratum();
-			HealthHud.example(g, font, from + 4, ey + 4, room - 8, size - 8);
+			HealthHud.example(g, Look.font(), from + 4, ey + 4, room - 8, size - 8);
 			g.nextStratum();
-			g.outline(from, ey, room, size, EDGE);
+			Look.outline(g, from, ey, room, size, EDGE);
 			return;
 		}
 		if (tab == PANELS) {
@@ -1017,21 +1056,21 @@ public class SettingsScreen extends Screen {
 			g.pose().pushMatrix();
 			g.pose().translate(from + Math.round((room - 126 * s) / 2), ey);
 			g.pose().scale(s, s);
-			g.fill(0, 0, 126, 79, 0xFF24272C);
+			Look.fill(g, 0, 0, 126, 79, 0xFF24272C);
 			PanelBlur.draw(g, 1, 0, 0, 126, 79);
 			Dock.example(g, 1, 1, 124, 77, ms);
 			g.nextStratum();
-			g.outline(0, 0, 126, 79, EDGE);
+			Look.outline(g, 0, 0, 126, 79, EDGE);
 			g.pose().popMatrix();
 		} else if (!Dock.sample(g, entry().panel(), from, ey, room, size)) {
-			g.centeredText(font, "Empty right now", from + room / 2, ey + size / 2 - 4, SUB);
+			g.centeredText(Look.font(), "Empty right now", from + room / 2, ey + size / 2 - 4, SUB);
 		}
 	}
 
 	/** Freccina dei menu a tendina. */
 	private void arrow(GuiGraphicsExtractor g, int mid) {
 		for (int k = 0; k < 4; k++) {
-			g.fill(dropX() + control() - 11 + k, mid - 2 + k, dropX() + control() - 4 - k, mid - 1 + k, SUB);
+			Look.fill(g, dropX() + control() - 11 + k, mid - 2 + k, dropX() + control() - 4 - k, mid - 1 + k, SUB);
 		}
 	}
 
@@ -1044,24 +1083,23 @@ public class SettingsScreen extends Screen {
 		g.nextStratum();
 		int dx = dropX();
 		int ly = listY();
-		g.fill(dx, ly, dx + control(), ly + listH(), BACK);
-		g.outline(dx, ly, control(), listH(), EDGE);
+		Look.box(g, dx, ly, control(), listH(), BACK, EDGE);
 		Choice choice = row.option() instanceof Choice c ? c : null;
 		for (int i = 0; i < listCount(); i++) {
 			int cy = ly + 1 + i * 13;
 			if (in(mouseX, mouseY, dx, cy, control(), 13)) {
-				g.fill(dx + 1, cy, dx + control() - 1, cy + 13, MID);
+				Look.fill(g, dx + 1, cy, dx + control() - 1, cy + 13, MID);
 			}
 			if (choice != null) {
-				g.text(font, choice.values()[i], dx + 6, cy + 3, i == choice.get().getAsInt() ? ON : WHITE, true);
+				g.text(Look.font(), choice.values()[i], dx + 6, cy + 3, i == choice.get().getAsInt() ? Look.chosen(ON) : WHITE, true);
 				continue;
 			}
 			if (COLORS[i][1] != null) {
-				g.fill(dx + 4, cy + 3, dx + 10, cy + 9, 0xFF000000 | Integer.parseInt(COLORS[i][1], 16));
+				Look.fill(g, dx + 4, cy + 3, dx + 10, cy + 9, 0xFF000000 | Integer.parseInt(COLORS[i][1], 16));
 			} else {
-				g.text(font, "#", dx + 4, cy + 3, SUB, true);
+				g.text(Look.font(), "#", dx + 4, cy + 3, SUB, true);
 			}
-			g.text(font, COLORS[i][0], dx + 14, cy + 3, WHITE, true);
+			g.text(Look.font(), COLORS[i][0], dx + 14, cy + 3, WHITE, true);
 		}
 	}
 
@@ -1072,13 +1110,13 @@ public class SettingsScreen extends Screen {
 		int to = x + LIST_END;
 		int over = entryAt(mouseX, mouseY);
 		int size = entryH();
-		g.fill(to, y + 1, to + 1, y + h - 1, EDGE);
+		Look.fill(g, to, y + (Look.ore() ? 26 : 1), to + 1, y + h - 1, EDGE);
 		for (int i = 0; i < 2; i++) {
 			box(g, topX(i), y + 6, topW(i), 16, over == (i == 0 ? -1 : -3));
 			if (i == 0 && tab == PANELS) {
-				g.outline(topX(i), y + 6, topW(i), 16, ON);
+				Look.outline(g, topX(i), y + 6, topW(i), 16, Look.chosen(ON));
 			}
-			g.centeredText(font, i == 0 ? "All Panels" : "Move", topX(i) + topW(i) / 2, y + 10, WHITE);
+			g.centeredText(Look.font(), i == 0 ? "All Panels" : "Move", topX(i) + topW(i) / 2, y + 10, WHITE);
 		}
 		for (int i = 0; i < list().size(); i++) {
 			Entry e = list().get(i);
@@ -1086,29 +1124,27 @@ public class SettingsScreen extends Screen {
 			boolean on = shown(e.panel());
 			boolean open = e.panel().tab == tab;
 			if (open) {
-				g.fill(from, ry, to, ry + size, MID);
+				Look.fill(g, from, ry, to, ry + size, MID);
 			}
 			int color = e.panel().accent() == 0 ? 0xFF55FFFE : e.panel().accent();
-			g.fill(from, ry, from + 2, ry + size, on ? color : 0xFF3A3A42);
+			Look.fill(g, from, ry, from + 2, ry + size, on ? color : 0xFF3A3A42);
 			icon(g, e, from + 4, ry + (size - 16) / 2);
-			g.text(font, e.name(), from + 23, ry + (size - 8) / 2, on ? WHITE : over == i || open ? SUB : OFF, true);
+			g.text(Look.font(), e.name(), from + 23, ry + (size - 8) / 2, on ? WHITE : over == i || open ? SUB : OFF, true);
 			boolean dot = over == i && dot(mouseX);
 			int dy = ry + (size - 8) / 2;
-			g.fill(to - 12, dy, to - 4, dy + 8, on ? ON : 0xFF3A3A42);
-			g.outline(to - 12, dy, 8, 8, dot ? WHITE : EDGE);
+			Look.check(g, to - 12, dy, on, dot);
 		}
 		// le icone dei riquadri spenti sono più scure
 		g.nextStratum();
 		for (int i = 0; i < list().size(); i++) {
 			if (!shown(list().get(i).panel())) {
-				g.fill(from + 4, entryY(i), from + 20, entryY(i) + size, (list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
+				Look.fill(g, from + 4, entryY(i), from + 20, entryY(i) + size, Look.color(list().get(i).panel().tab == tab ? MID : BACK) & 0xFFFFFF | 0xA0000000);
 			}
 		}
 	}
 
 	static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean over) {
-		g.fill(x, y, x + w, y + h, over ? 0xFF3C3C45 : MID);
-		g.outline(x, y, w, h, over ? SUB : EDGE);
+		Look.button(g, x, y, w, h, over);
 	}
 
 	// ------------------------------------------------------------------- mouse

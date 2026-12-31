@@ -56,6 +56,8 @@ public class Config {
 	public double mapZ = 0;
 	public List<String> mapKnown = new ArrayList<>();
 	/** Animazione dell'estrazione degli aspetti: RollScreen.STYLES. */
+	/** Aspetto di tutta la mod: 0 Classic, 1 Linear, 2 Ore UI (Look). */
+	public int style = 0;
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
 	public boolean trails = true;

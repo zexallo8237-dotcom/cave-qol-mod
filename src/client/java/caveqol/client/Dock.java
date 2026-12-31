@@ -501,7 +501,14 @@ public final class Dock {
 	}
 
 	/** Misure di un riquadro; in MoveScreen quelli accesi ma vuoti diventano un segnaposto grigio. */
+	/** Il carattere con cui scrive un riquadro, alla sua dimensione. */
+	private static Font fontOf(Panel p) {
+		Look.begin(p.spot().size / 100f);
+		return Look.font();
+	}
+
 	private static boolean measure(Panel p, Font font, boolean settings) {
+		font = fontOf(p);
 		p.ghost = false;
 		if (p.measure(font, settings)) {
 			return true;
@@ -524,7 +531,7 @@ public final class Dock {
 		List<Panel> left = new ArrayList<>();
 		List<Group> open = new ArrayList<>();
 		boolean settings = s instanceof SettingsScreen;
-		Font font = Minecraft.getInstance().font;
+		Font font = Look.font();
 		List<Group> list = new ArrayList<>();
 		List<Panel> seen = new ArrayList<>();
 		for (Panel first : Panel.ALL) {
@@ -557,7 +564,7 @@ public final class Dock {
 			if (c >= 0 && group.colH[c] * group.s > room && !Panel.PIN.ghost) {
 				// le righe del pin che non entrano si scorrono con la rotella
 				Panel.PIN.room = (int) (room / group.s) - (group.colH[c] - Panel.PIN.h);
-				Panel.PIN.measure(font, settings);
+				Panel.PIN.measure(fontOf(Panel.PIN), settings);
 				group.measure();
 			}
 			fit(group);
@@ -581,7 +588,7 @@ public final class Dock {
 					pin.s = p.spot().size / 100f;
 					if (pin.h * pin.s > screenH() - JEI_TOP - JEI_BOTTOM) {
 						p.room = (int) ((screenH() - JEI_TOP - JEI_BOTTOM) / pin.s);
-						p.measure(font, settings);
+						p.measure(fontOf(p), settings);
 						pin.measure();
 					}
 					fit(pin);
@@ -676,17 +683,17 @@ public final class Dock {
 		for (Tab t : tabs) {
 			boolean on = t == over || t.panel == fly;
 			g.nextStratum();
-			g.fill(t.x, t.y, t.x + TAB_W, t.y + TAB_H, on ? 0xF03C3C45 : 0xE0121216);
+			Look.fill(g, t.x, t.y, t.x + TAB_W, t.y + TAB_H, on ? 0xF03C3C45 : 0xE0121216);
 			int line = line(0);
 			// una linea sola tra un'icona e l'altra
 			boolean last = tabs.stream().noneMatch(o -> o.x == t.x && o.y == t.y + TAB_H);
-			g.fill(t.x, t.y, t.x + TAB_W, t.y + 1, line);
+			Look.fill(g, t.x, t.y, t.x + TAB_W, t.y + 1, line);
 			if (last) {
-				g.fill(t.x, t.y + TAB_H, t.x + TAB_W, t.y + TAB_H + 1, line);
+				Look.fill(g, t.x, t.y + TAB_H, t.x + TAB_W, t.y + TAB_H + 1, line);
 			}
-			g.fill(t.right ? t.x : t.x + TAB_W - 1, t.y, t.right ? t.x + 1 : t.x + TAB_W, t.y + TAB_H, line);
+			Look.fill(g, t.right ? t.x : t.x + TAB_W - 1, t.y, t.right ? t.x + 1 : t.x + TAB_W, t.y + TAB_H, line);
 			if (t.panel.accent() != 0) {
-				g.fill(t.right ? t.x : t.x + TAB_W - 2, t.y + 1, t.right ? t.x + 2 : t.x + TAB_W, t.y + TAB_H, t.panel.accent());
+				Look.fill(g, t.right ? t.x : t.x + TAB_W - 2, t.y + 1, t.right ? t.x + 2 : t.x + TAB_W, t.y + TAB_H, t.panel.accent());
 			}
 			SettingsScreen.icon(g, t.panel, t.right ? t.x + 4 : t.x + 1, t.y + 2);
 		}
@@ -928,10 +935,10 @@ public final class Dock {
 					boolean end = a.index == t.cols.size();
 					int x = Math.round(t.x + (end ? t.w : t.colX[a.index]) * t.s);
 					int c = end ? a.index - 1 : a.index;
-					g.fill(x - 1, Math.round(t.y + t.colY[c] * t.s), x + 1, Math.round(t.y + (t.colY[c] + t.colH[c]) * t.s), color);
+					Look.fill(g, x - 1, Math.round(t.y + t.colY[c] * t.s), x + 1, Math.round(t.y + (t.colY[c] + t.colH[c]) * t.s), color);
 				} else {
 					int y = Math.round(t.y + t.row(a.col, a.index) * t.s);
-					g.fill(Math.round(t.x + t.colX[a.col] * t.s), y - 1, Math.round(t.x + (t.colX[a.col] + t.colW[a.col]) * t.s), y + 1, color);
+					Look.fill(g, Math.round(t.x + t.colX[a.col] * t.s), y - 1, Math.round(t.x + (t.colX[a.col] + t.colW[a.col]) * t.s), y + 1, color);
 				}
 			}
 			draw(g, a.dg, mouse, 0);
@@ -1049,27 +1056,30 @@ public final class Dock {
 
 	/** Un riquadro dentro a un gruppo, da (0, 0) e largo w. */
 	private static void section(GuiGraphicsExtractor g, Panel p, int w, float band, boolean separator, int line) {
-		if (band > 0.02f) {
-			g.fill(1, 1, w - 1, 21, Math.round(95 * band) << 24 | 0x5C5C68);
+		if (Look.ore() && p.headed()) {
+			Look.panelHead(g, w, p.h);
+		} else if (band > 0.02f && !Look.ore()) {
+			g.fill(1, 1, w - 1, 21, Look.linear() ? Math.round(14 * band) << 24 | 0xFFFFFF : Math.round(95 * band) << 24 | 0x5C5C68);
 		}
 		if (separator) {
-			g.fill(0, 0, w, 1, line);
+			Look.fill(g, 0, 0, w, 1, line);
 		}
 		if (Config.get().accents && p.accent() != 0) {
-			g.fill(0, separator ? 1 : 0, 2, p.h, p.ghost ? 0xFF3A3A42 : p.accent());
+			Look.accent(g, separator ? 1 : 0, p.h, p.ghost ? 0xFF3A3A42 : p.accent());
 		}
 		if (p.ghost) {
-			Font font = Minecraft.getInstance().font;
+			Font font = Look.font();
 			SettingsScreen.icon(g, p, 4, 3);
 			g.text(font, SettingsScreen.name(p), Panel.TEXT, 7, GHOST, true);
 			g.text(font, EMPTY, 6, 24, GHOST, true);
 			g.nextStratum();
-			g.fill(4, 3, 20, 19, 0x9018181C);
+			Look.fill(g, 4, 3, 20, 19, 0x9018181C);
 			return;
 		}
 		int own = p.w;
 		p.w = w;
-		p.content(g, Minecraft.getInstance().font, line);
+		Look.begin(g);
+		p.content(g, Look.font(), line);
 		p.w = own;
 	}
 
@@ -1086,13 +1096,12 @@ public final class Dock {
 		int w = Math.round(group.w * group.s);
 		int h = Math.round(group.h * group.s);
 		g.nextStratum();
-		g.outline(x - 2, y - 2, w + 4, h + 4, Panel.WHITE);
+		Look.outline(g, x - 2, y - 2, w + 4, h + 4, Panel.WHITE);
 		String size = Math.round(group.s * 100) + "%";
 		int tw = font.width(size) + 8;
 		int tx = x + w + 4 + tw <= screenW() ? x + w + 4 : x - 4 - tw;
 		int ty = Math.clamp(y - 2, 0, screenH() - 13);
-		g.fill(tx, ty, tx + tw, ty + 13, 0xFF1A1A1E);
-		g.outline(tx, ty, tw, 13, 0xFF4E4E58);
+		Look.box(g, tx, ty, tw, 13, 0xFF1A1A1E, 0xFF4E4E58);
 		g.text(font, size, tx + 4, ty + 3, Panel.WHITE, true);
 	}
 
@@ -1123,7 +1132,7 @@ public final class Dock {
 		int x1 = Math.round(group.x + (group.left(p) + group.colW[group.column(p)]) * group.s);
 		int y1 = Math.round(group.y + (group.top(p) + p.h) * group.s);
 		g.nextStratum();
-		g.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, color);
+		Look.outline(g, x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, color);
 		if (name) {
 			label(g, font, SettingsScreen.name(p), x0 - 1, y0 >= 15 ? y0 - 15 : y1 + 2);
 		}
@@ -1133,8 +1142,7 @@ public final class Dock {
 		int w = font.width(text) + 7;
 		x = Math.clamp(x, 0, Math.max(0, screenW() - w));
 		g.nextStratum();
-		g.fill(x, y, x + w, y + 13, 0xFF1A1A1E);
-		g.outline(x, y, w, 13, Panel.WHITE);
+		Look.box(g, x, y, w, 13, 0xFF1A1A1E, Panel.WHITE);
 		g.text(font, text, x + 4, y + 3, Panel.WHITE, true);
 	}
 
@@ -1153,7 +1161,7 @@ public final class Dock {
 	/** Colore del bordo e delle linee; glow = quanto è acceso. */
 	static int line(float glow) {
 		Config config = Config.get();
-		int base = config.border ? config.borderRgb() : 0x5C5C68;
+		int base = !config.border || !Look.classic() && config.borderColor.equals(Config.GRAY) ? Look.panelLine() : config.borderRgb();
 		int color = 0xFF;
 		for (int shift = 16; shift >= 0; shift -= 8) {
 			int a = base >> shift & 0xFF;
@@ -1166,7 +1174,7 @@ public final class Dock {
 	/** Colore dello sfondo; solid = 1 per un riquadro sollevato, che copre quelli sotto. */
 	static int background(float solid) {
 		float alpha = Config.get().background / 100f;
-		return Math.round((alpha + (Math.max(alpha, 0.94f) - alpha) * Math.clamp(solid, 0f, 1f)) * 255) << 24 | 0x0E0E12;
+		return Math.round((alpha + (Math.max(alpha, 0.94f) - alpha) * Math.clamp(solid, 0f, 1f)) * 255) << 24 | Look.panelBack();
 	}
 
 	static void back(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, boolean mouse, int color) {
@@ -1178,11 +1186,26 @@ public final class Dock {
 				g.fillGradient(x0, y0, x1, y1, 0xC0101010, 0xD0101010);
 			}
 		}
-		g.fill(x0, y0, x1, y1, color);
+		Look.fill(g, x0, y0, x1, y1, color);
 	}
 
 	/** Sfocatura, sfondo e bordo, uguali per tutti i riquadri. @return colore delle linee */
 	static int frame(GuiGraphicsExtractor g, int w, int h, boolean mouse, float glow, float solid) {
+		if (Look.linear()) {
+			// angoli tondi: la sfocatura li lascia fuori
+			int color = background(solid);
+			back(g, 4, 0, w - 4, h, mouse, 0);
+			back(g, 0, 4, 4, h - 4, mouse, 0);
+			back(g, w - 4, 4, w, h - 4, mouse, 0);
+			g.nextStratum();
+			Look.round(g, 0, 0, w, h, 5, color, 0);
+			g.nextStratum();
+			int line = line(glow);
+			if (Config.get().border || glow > 0.1f) {
+				Look.round(g, 0, 0, w, h, 5, line, 0.34f);
+			}
+			return line;
+		}
 		back(g, 0, 0, w, h, mouse, background(solid));
 		// a dimensioni non intere il gioco sbaglia l'ingombro dello sfondo e il bordo destro o in basso finiva sotto
 		g.nextStratum();
@@ -1203,12 +1226,12 @@ public final class Dock {
 			return;
 		}
 		for (int i = x0; i < x1; i += 5) {
-			g.fill(i, y0, Math.min(x1, i + 3), y0 + 1, color);
-			g.fill(i, y1 - 1, Math.min(x1, i + 3), y1, color);
+			Look.fill(g, i, y0, Math.min(x1, i + 3), y0 + 1, color);
+			Look.fill(g, i, y1 - 1, Math.min(x1, i + 3), y1, color);
 		}
 		for (int i = y0 + 1; i < y1 - 1; i += 5) {
-			g.fill(x0, i, x0 + 1, Math.min(y1 - 1, i + 3), color);
-			g.fill(x1 - 1, i, x1, Math.min(y1 - 1, i + 3), color);
+			Look.fill(g, x0, i, x0 + 1, Math.min(y1 - 1, i + 3), color);
+			Look.fill(g, x1 - 1, i, x1, Math.min(y1 - 1, i + 3), color);
 		}
 	}
 
@@ -1222,7 +1245,7 @@ public final class Dock {
 		for (int[] dot : new int[][] {{0, 0}, {2, 0}, {4, 0}, {0, 2}, {0, 4}, {2, 2}}) {
 			int px = right ? x - 3 - dot[0] : x + 2 + dot[0];
 			int py = bottom ? y - 3 - dot[1] : y + 2 + dot[1];
-			g.fill(px, py, px + 1, py + 1, color);
+			Look.fill(g, px, py, px + 1, py + 1, color);
 		}
 	}
 
@@ -1234,7 +1257,7 @@ public final class Dock {
 		if (!(screen() instanceof ChatScreen)) {
 			return false;
 		}
-		var finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(mc.font, (int) mouseX(), (int) mouseY());
+		var finder = new net.minecraft.client.gui.ActiveTextCollector.ClickableStyleFinder(Look.font(), (int) mouseX(), (int) mouseY());
 		mc.gui.hud.getChat().captureClickableText(finder, screenH(), mc.gui.hud.getGuiTicks(),
 				net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND);
 		return finder.result() != null && finder.result().getClickEvent() != null;
@@ -1610,11 +1633,11 @@ public final class Dock {
 		g.nextStratum();
 		if (guideX != null) {
 			int at = Math.min(Math.round(guideX[0]), screenW() - 1);
-			g.fill(at, (int) guideX[1] - 6, at + 1, (int) guideX[2] + 6, GUIDE);
+			Look.fill(g, at, (int) guideX[1] - 6, at + 1, (int) guideX[2] + 6, GUIDE);
 		}
 		if (guideY != null) {
 			int at = Math.min(Math.round(guideY[0]), screenH() - 1);
-			g.fill((int) guideY[1] - 6, at, (int) guideY[2] + 6, at + 1, GUIDE);
+			Look.fill(g, (int) guideY[1] - 6, at, (int) guideY[2] + 6, at + 1, GUIDE);
 		}
 	}
 
@@ -1658,7 +1681,7 @@ public final class Dock {
 		}
 		leave(held);
 		held.grouped = false;
-		held.measure(Minecraft.getInstance().font, screen() instanceof SettingsScreen);
+		held.measure(fontOf(held), screen() instanceof SettingsScreen);
 		// il mouse resta sul titolo anche se da solo è più stretto
 		startX += startLeft * group.s;
 		startX = (float) pressX - Math.min((float) pressX - startX, (held.w - 12) * group.s);
@@ -1708,7 +1731,7 @@ public final class Dock {
 		protected void content(GuiGraphicsExtractor g, Font font, int line) {
 			g.item(icon, 4, 3);
 			g.text(font, title, TEXT, 7, WHITE, true);
-			g.fill(4, 21, w - 4, 22, line);
+			Look.fill(g, 4, 21, w - 4, 22, line);
 			row.accept(new Drawer(g, font, w - 5));
 		}
 
@@ -1727,7 +1750,7 @@ public final class Dock {
 		p.room = h;
 		p.grouped = false;
 		p.over = false;
-		boolean any = p.measure(Minecraft.getInstance().font, true);
+		boolean any = p.measure(fontOf(p), true);
 		if (any) {
 			float s = Math.min(1, Math.min(w / (float) p.w, h / (float) p.h));
 			g.pose().pushMatrix();
@@ -1755,8 +1778,7 @@ public final class Dock {
 			samples = List.of(new Sample("Commissions", PinData.model(Items.PAPER, "menu_commissions"), 45, d -> {
 				d.g.text(d.font, "Mine any node", 6, 26, Panel.WHITE, true);
 				d.g.text(d.font, "3/8", d.right - d.font.width("3/8"), 26, Panel.YELLOW, true);
-				d.g.fill(6, 37, d.right, 40, 0xFF2E2E35);
-				d.g.fill(6, 37, 6 + (d.right - 6) * 3 / 8, 40, Panel.GREEN);
+				Look.bar(d.g, 6, 37, d.right - 6, 3, 0.375, 0xFF2E2E35, Panel.GREEN);
 			}), new Sample("Timers", PinData.model(Items.RAW_GOLD, "weather_rich_veins"), 38, d -> {
 				d.g.text(d.font, "Rich Veins", 6, 26, Panel.WHITE, true);
 				d.g.text(d.font, "3:12", d.right - d.font.width("3:12"), 26, Panel.YELLOW, true);

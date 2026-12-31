@@ -216,13 +216,14 @@ public final class MapScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, BACK);
+		Look.fill(g, 0, 0, width, height, BACK);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		Look.begin(1);
 		hover = pan && moved ? null : at(mx, my);
-		g.fill(x - 3, y - 3, x + w + 3, y + h + 3, EDGE);
+		Look.fill(g, x - 3, y - 3, x + w + 3, y + h + 3, EDGE);
 		g.enableScissor(x, y, x + w, y + h);
 		CaveMap.draw(g, x, y, w, h, zoom, cx, cz);
 		g.nextStratum();
@@ -256,9 +257,9 @@ public final class MapScreen extends Screen {
 		CaveMap.Place p = places.get(i);
 		int tx = tileX(i);
 		int ty = tileY(i);
-		g.fill(tx - 10, ty - 10, tx + 10, ty + 10, over ? WHITE : 0xFF000000);
-		g.fill(tx - 9, ty - 9, tx + 9, ty + 9, over ? WHITE : 0xFF000000 | p.color());
-		g.fill(tx - 8, ty - 8, tx + 8, ty + 8, TILE);
+		Look.fill(g, tx - 10, ty - 10, tx + 10, ty + 10, over ? WHITE : 0xFF000000);
+		Look.fill(g, tx - 9, ty - 9, tx + 9, ty + 9, over ? WHITE : 0xFF000000 | p.color());
+		Look.fill(g, tx - 8, ty - 8, tx + 8, ty + 8, TILE);
 		g.item(PinData.item(p.icon()), tx - 8, ty - 8);
 		if (tracked(p)) {
 			g.nextStratum();
@@ -270,9 +271,9 @@ public final class MapScreen extends Screen {
 	private static void mark(GuiGraphicsExtractor g, int mx, int my) {
 		for (int k = 0; k < 7; k++) {
 			int half = 3 - Math.abs(3 - k);
-			g.fill(mx + 3 - half, my + k, mx + 4 + half, my + k + 1, 0xFF000000);
+			Look.fill(g, mx + 3 - half, my + k, mx + 4 + half, my + k + 1, 0xFF000000);
 			if (half > 0) {
-				g.fill(mx + 4 - half, my + k, mx + 3 + half, my + k + 1, AQUA);
+				Look.fill(g, mx + 4 - half, my + k, mx + 3 + half, my + k + 1, AQUA);
 			}
 		}
 	}
@@ -305,51 +306,50 @@ public final class MapScreen extends Screen {
 
 	private static void arrow(GuiGraphicsExtractor g, int[] half, int top, int legs, int color) {
 		for (int i = 0; i < half.length; i++) {
-			g.fill(-half[i], top + i, half[i], top + i + 1, color);
+			Look.fill(g, -half[i], top + i, half[i], top + i + 1, color);
 		}
 		int low = top + half.length;
-		g.fill(-legs, low, -legs + 3, low + 1, color);
-		g.fill(legs - 3, low, legs, low + 1, color);
+		Look.fill(g, -legs, low, -legs + 3, low + 1, color);
+		Look.fill(g, legs - 3, low, legs, low + 1, color);
 	}
 
 	private void side(GuiGraphicsExtractor g) {
 		int top = y - 3;
 		int bottom = y + h + 3;
-		g.fill(sideX, top, sideX + sideW, bottom, SIDE);
-		g.outline(sideX, top, sideW, bottom - top, EDGE);
+		Look.box(g, sideX, top, sideW, bottom - top, SIDE, EDGE);
 		int right = sideX + sideW - 9;
-		g.text(font, getTitle(), sideX + 9, y + 7, GOLD, true);
+		g.text(Look.font(), getTitle(), sideX + 9, y + 7, GOLD, true);
 		String count = places.size() + "/" + CaveMap.total + " places";
-		g.text(font, count, right - font.width(count), y + 7, GRAY, true);
-		g.fill(sideX + 7, y + 20, right + 2, y + 21, EDGE);
+		g.text(Look.font(), count, right - Look.font().width(count), y + 7, GRAY, true);
+		Look.fill(g, sideX + 7, y + 20, right + 2, y + 21, EDGE);
 		int shown = Math.min(rows(), places.size() - scroll);
 		for (int k = 0; k < shown; k++) {
 			CaveMap.Place p = places.get(k + scroll);
 			int ry = y + LIST + k * ROW;
 			if (p == hover) {
-				g.fill(sideX + 4, ry, sideX + sideW - 4, ry + ROW, 0xFF34343C);
+				Look.fill(g, sideX + 4, ry, sideX + sideW - 4, ry + ROW, 0xFF34343C);
 			}
-			g.fill(sideX + 9, ry + 3, sideX + 16, ry + 10, 0xFF000000 | p.color());
+			Look.fill(g, sideX + 9, ry + 3, sideX + 16, ry + 10, 0xFF000000 | p.color());
 			int end = right;
 			if (CaveMap.here()) {
 				String far = (int) Math.sqrt(minecraft.player.distanceToSqr(p.x(), p.y(), p.z())) + "m";
-				end -= font.width(far);
-				g.text(font, far, end, ry + 3, DIM, true);
+				end -= Look.font().width(far);
+				g.text(Look.font(), far, end, ry + 3, DIM, true);
 			}
 			if (tracked(p)) {
 				end -= 11;
 				mark(g, end, ry + 3);
 			}
-			g.text(font, font.plainSubstrByWidth(p.name(), end - sideX - 25), sideX + 22, ry + 3, WHITE, true);
+			g.text(Look.font(), Look.font().plainSubstrByWidth(p.name(), end - sideX - 25), sideX + 22, ry + 3, WHITE, true);
 		}
 		if (places.size() > rows()) {
 			// barra di scorrimento
 			int size = rows() * ROW;
 			int bar = Math.max(10, size * rows() / places.size());
 			int by = y + LIST + (size - bar) * scroll / (places.size() - rows());
-			g.fill(sideX + sideW - 4, by, sideX + sideW - 2, by + bar, EDGE);
+			Look.fill(g, sideX + sideW - 4, by, sideX + sideW - 2, by + bar, EDGE);
 		}
-		g.centeredText(font, "Scroll: zoom  Drag: move", sideX + sideW / 2, bottom - 14, 0xFF55555E);
+		g.centeredText(Look.font(), "Scroll: zoom  Drag: move", sideX + sideW / 2, bottom - 14, 0xFF55555E);
 	}
 
 	private void tooltip(GuiGraphicsExtractor g, int mx, int my) {

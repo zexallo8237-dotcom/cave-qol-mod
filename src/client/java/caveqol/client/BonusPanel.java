@@ -118,6 +118,11 @@ public final class BonusPanel extends Panel {
 	}
 
 	@Override
+	boolean headed() {
+		return grouped || Config.get().bonusStyle != 1;
+	}
+
+	@Override
 	protected boolean measure(Font font, boolean settings) {
 		long now = System.currentTimeMillis();
 		rows = received.stream().filter(r -> !r.timed() || r.end() > now).toList();
@@ -165,8 +170,7 @@ public final class BonusPanel extends Panel {
 	}
 
 	private static void bar(GuiGraphicsExtractor g, Row r, int x, int y, int width) {
-		g.fill(x, y, x + width, y + 2, TRACK);
-		g.fill(x, y, x + Math.round(width * r.left()), y + 2, r.color());
+		Look.bar(g, x, y, width, 2, r.left(), TRACK, r.color());
 	}
 
 	@Override
@@ -174,7 +178,7 @@ public final class BonusPanel extends Panel {
 		if (grouped || style() != 1) {
 			icon10(g, "frenzy", 7, 6);
 			g.text(font, "Bonuses", TEXT, 7, WHITE, true);
-			g.fill(4, 21, w - 4, 22, line);
+			Look.fill(g, 4, 21, w - 4, 22, line);
 		}
 		switch (style()) {
 			case 1 -> strip(g, font);

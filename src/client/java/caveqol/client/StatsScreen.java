@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
  * sopra a una fonte si legge il dettaglio, che è la descrizione dell'oggetto.
  */
 public class StatsScreen extends Screen {
-	private static final int COL = 140;
+	private static final int COL = 148;
 	private static final int SIDE = 224;
 	private static final int TOP = 30;
 	private static final int HEAD = 16;
@@ -157,7 +157,7 @@ public class StatsScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, 0x7D000000);
+		Look.fill(g, 0, 0, width, height, 0x7D000000);
 	}
 
 	@Override
@@ -170,36 +170,41 @@ public class StatsScreen extends Screen {
 		int my = (int) (mouseY / scale);
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
-		g.fill(x, y, x + W, y + h, BACK);
-		g.outline(x, y, W, h, EDGE);
-		g.centeredText(font, getTitle().copy().withStyle(s -> s.withBold(true)), x + W / 2, y + 11, WHITE);
-		g.fill(x + 1, y + TOP - 2, x + W - 1, y + TOP - 1, EDGE);
+		Look.begin(g);
+		Look.box(g, x, y, W, h, BACK, EDGE);
+		Look.head(g, x, y, W, 23);
+		g.centeredText(Look.font(), getTitle().copy().withStyle(Look::title), x + W / 2, y + 11, WHITE);
+		Look.fill(g, x + 1, y + TOP - 2, x + W - 1, y + TOP - 1, EDGE);
 		each((c, stat, sx, sy) -> {
 			if (stat == null) {
-				g.fill(sx, sy, sx + COL, sy + HEAD, MID);
-				g.fill(sx, sy, sx + 2, sy + HEAD, c.color());
+				if (Look.linear()) {
+					Look.row(g, sx, sy, COL, HEAD, 0xFF26262C);
+					Look.round(g, sx + 1, sy + 3, 2, HEAD - 6, 1, c.color(), 0);
+				} else {
+					Look.fill(g, sx, sy, sx + COL, sy + HEAD, MID);
+					Look.fill(g, sx, sy, sx + 2, sy + HEAD, c.color());
+				}
 				icon(g, c.icon(), sx + 5, sy);
-				g.text(font, c.name(), sx + 25, sy + 4, WHITE, true);
+				g.text(Look.font(), c.name(), sx + 25, sy + 4, WHITE, true);
 				return;
 			}
 			boolean on = stat.key().equals(clicked.isEmpty() ? data.selected : clicked);
 			if (on || in(mx, my, sx, sy, COL, ROW)) {
-				g.fill(sx, sy, sx + COL, sy + ROW, on ? 0xFF383C4A : 0xFF26262C);
+				Look.row(g, sx, sy, COL, ROW, on ? 0xFF383C4A : 0xFF26262C);
 			}
 			if (on) {
-				g.outline(sx, sy, COL, ROW, GOLD);
+				Look.outline(g, sx, sy, COL, ROW, GOLD);
 			}
 			icon(g, stat.icon(), sx + 5, sy);
-			g.text(font, net.minecraft.ChatFormatting.stripFormatting(stat.name().getString()), sx + 25, sy + 5, on ? WHITE : 0xFFD7D7DE, true);
-			g.text(font, stat.value(), sx + COL - 5 - font.width(stat.value()), sy + 5, stat.value().startsWith("0") && number(stat.value()) == 0 ? DIM : WHITE, true);
+			g.text(Look.font(), net.minecraft.ChatFormatting.stripFormatting(stat.name().getString()), sx + 25, sy + 5, on ? WHITE : 0xFFD7D7DE, true);
+			g.text(Look.font(), stat.value(), sx + COL - 5 - Look.font().width(stat.value()), sy + 5, stat.value().startsWith("0") && number(stat.value()) == 0 ? DIM : WHITE, true);
 		});
 		ItemStack tip = side(g, mx, my);
 		boolean over = done(mx, my);
 		int bx = x + W - 12 - 70;
 		int by = y + h - 24;
-		g.fill(bx, by, bx + 70, by + 16, over ? 0xFF3C3C45 : MID);
-		g.outline(bx, by, 70, 16, over ? SUB : EDGE);
-		g.centeredText(font, "Done", bx + 35, by + 4, WHITE);
+		Look.primary(g, bx, by, 70, 16, over);
+		g.centeredText(Look.font(), "Done", bx + 35, by + 4, WHITE);
 		g.pose().popMatrix();
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		if (!tip.isEmpty()) {
@@ -248,7 +253,7 @@ public class StatsScreen extends Screen {
 	private List<FormattedCharSequence> lines() {
 		List<FormattedCharSequence> out = new ArrayList<>();
 		for (Component c : data.lines) {
-			out.addAll(font.split((FormattedText) c, SIDE - 12));
+			out.addAll(Look.font().split((FormattedText) c, SIDE - 12));
 		}
 		return out;
 	}
@@ -257,7 +262,7 @@ public class StatsScreen extends Screen {
 	private ItemStack side(GuiGraphicsExtractor g, int mx, int my) {
 		int a = x + 12 + COL * 2 + 8 + 14;
 		int right = a + SIDE;
-		g.fill(a - 8, y + TOP - 1, a - 7, y + h - 1, EDGE);
+		Look.fill(g, a - 8, y + TOP - 1, a - 7, y + h - 1, EDGE);
 		Stat stat = null;
 		for (Category c : data.categories) {
 			for (Stat s : c.stats()) {
@@ -275,16 +280,16 @@ public class StatsScreen extends Screen {
 		g.pose().scale(1.5f, 1.5f);
 		icon(g, stat.icon(), 0, 0);
 		g.pose().popMatrix();
-		g.text(font, stat.name().copy().withStyle(s -> s.withBold(true)), a + 30, yy + 1, WHITE, true);
-		int vw = font.width(stat.value()) * 3 / 2;
+		g.text(Look.font(), stat.name().copy().withStyle(Look::title), a + 30, yy + 1, WHITE, true);
+		int vw = Look.font().width(stat.value()) * 3 / 2;
 		g.pose().pushMatrix();
 		g.pose().translate(right - vw, yy);
 		g.pose().scale(1.5f, 1.5f);
-		g.text(font, stat.value(), 0, 0, WHITE, true);
+		g.text(Look.font(), stat.value(), 0, 0, WHITE, true);
 		g.pose().popMatrix();
 		int dy = yy + 13;
-		for (var part : font.split((FormattedText) Component.literal(data.description), SIDE - 30)) {
-			g.text(font, part, a + 30, dy, SUB, true);
+		for (var part : Look.font().split((FormattedText) Component.literal(data.description), SIDE - 30)) {
+			g.text(Look.font(), part, a + 30, dy, SUB, true);
 			dy += 10;
 		}
 		yy = y + TOP + 44;
@@ -294,35 +299,34 @@ public class StatsScreen extends Screen {
 		double most = Math.max(0.001, data.sources.stream().mapToDouble(Source::number).max().orElse(1));
 		ItemStack tip = ItemStack.EMPTY;
 		if (data.sources.isEmpty()) {
-			g.text(font, "Nothing gives you this stat right now.", a, yy + 4, DIM, true);
+			g.text(Look.font(), "Nothing gives you this stat right now.", a, yy + 4, DIM, true);
 		}
 		for (int i = from; i < Math.min(data.sources.size(), from + room); i++) {
 			Source s = data.sources.get(i);
 			boolean over = in(mx, my, a - 3, yy, SIDE + 3, SOURCE);
 			if (over) {
-				g.fill(a - 3, yy, right, yy + SOURCE - 1, 0xFF26262C);
+				Look.fill(g, a - 3, yy, right, yy + SOURCE - 1, 0xFF26262C);
 				tip = PinData.item(s.icon());
 			}
 			icon(g, s.icon(), a, yy + 2);
-			g.text(font, s.title(), a + 22, yy + 2, WHITE, true);
-			g.text(font, s.value(), right - 3 - font.width(s.value()), yy + 2, WHITE, true);
+			g.text(Look.font(), s.title(), a + 22, yy + 2, WHITE, true);
+			g.text(Look.font(), s.value(), right - 3 - Look.font().width(s.value()), yy + 2, WHITE, true);
 			if (s.number() > 0) {
 				int bar = SIDE - 25;
-				g.fill(a + 22, yy + 13, a + 22 + bar, yy + 16, MID);
-				g.fill(a + 22, yy + 13, a + 22 + (int) Math.max(1, Math.round(bar * s.number() / most)), yy + 16, stat.color());
+				Look.bar(g, a + 22, yy + 13, bar, 3, Math.max(1.0 / bar, s.number() / most), MID, stat.color());
 			}
 			yy += SOURCE;
 		}
 		if (data.sources.size() > room) {
 			String more = (from + room) + " of " + data.sources.size() + " - scroll for more";
-			g.text(font, more, a, y + h - 20, DIM, true);
+			g.text(Look.font(), more, a, y + h - 20, DIM, true);
 		}
 		if (!lines.isEmpty()) {
 			int top = y + h - 30 - lines.size() * 11 - 6;
-			g.fill(a, top, right, top + lines.size() * 11 + 6, MID);
+			Look.fill(g, a, top, right, top + lines.size() * 11 + 6, MID);
 			int ly = top + 4;
 			for (FormattedCharSequence line : lines) {
-				g.text(font, line, a + 6, ly, WHITE, true);
+				g.text(Look.font(), line, a + 6, ly, WHITE, true);
 				ly += 11;
 			}
 		}

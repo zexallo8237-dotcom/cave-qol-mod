@@ -120,7 +120,7 @@ final class AnchorWindow {
 			int y0 = Math.round(group.y + group.top(p) * group.s);
 			int x1 = Math.round(group.x + (group.colX[c] + group.colW[c]) * group.s);
 			int y1 = Math.round(group.y + (group.top(p) + p.h) * group.s);
-			g.outline(x0, y0, x1 - x0, y1 - y0, BLUE);
+			Look.outline(g, x0, y0, x1 - x0, y1 - y0, BLUE);
 		}
 		int sideX = corner(group) % 3;
 		int sideY = corner(group) / 3;
@@ -129,12 +129,12 @@ final class AnchorWindow {
 		int lineX = Math.min(px, screenW - 1);
 		int lineY = Math.min(py, screenH - 1);
 		for (int i = Math.min(px, toX); i < Math.max(px, toX); i += 5) {
-			g.fill(i, lineY, Math.min(Math.max(px, toX), i + 3), lineY + 1, BLUE);
+			Look.fill(g, i, lineY, Math.min(Math.max(px, toX), i + 3), lineY + 1, BLUE);
 		}
 		for (int i = Math.min(py, toY); i < Math.max(py, toY); i += 5) {
-			g.fill(lineX, i, lineX + 1, Math.min(Math.max(py, toY), i + 3), BLUE);
+			Look.fill(g, lineX, i, lineX + 1, Math.min(Math.max(py, toY), i + 3), BLUE);
 		}
-		g.fill(lineX - 1, lineY - 1, lineX + 2, lineY + 2, BLUE);
+		Look.fill(g, lineX - 1, lineY - 1, lineX + 2, lineY + 2, BLUE);
 		// le due targhette fuori dal riquadro, dalla parte da cui si misura
 		float[] away = Dock.distance(group);
 		String[] text = {"X " + Math.round(away[0]), "Y " + Math.round(away[1])};
@@ -143,8 +143,7 @@ final class AnchorWindow {
 			int w = font.width(text[i]) + 7;
 			int tx = Math.clamp(px > screenW / 2 ? px - 5 - w : px + 5, 0, screenW - w);
 			int ty = Math.clamp(up ? py - 32 + i * 15 : py + 4 + i * 15, 0, screenH - 13);
-			g.fill(tx, ty, tx + w, ty + 13, DARK);
-			g.outline(tx, ty, w, 13, BLUE);
+			Look.box(g, tx, ty, w, 13, DARK, BLUE);
 			g.text(font, text[i], tx + 4, ty + 3, Panel.WHITE, true);
 		}
 	}
@@ -161,13 +160,12 @@ final class AnchorWindow {
 		place(group, screenW, screenH);
 		int h = height(group);
 		g.nextStratum();
-		g.fill(x, y, x + W, y + h, DARK);
-		g.outline(x, y, W, h, EDGE);
+		Look.box(g, x, y, W, h, DARK, EDGE);
 		icon(g, x + 7, y + 6);
-		g.text(font, "§lAnchor", x + 16, y + 6, Panel.WHITE, true);
+		g.text(font, net.minecraft.network.chat.Component.literal("Anchor").withStyle(Look::title), x + 16, y + 6, Panel.WHITE, true);
 		boolean close = close(mx, my);
 		g.text(font, "x", x + W - 11, y + 5, close ? Panel.WHITE : 0xFF787882, true);
-		g.fill(x + 6, y + 18, x + W - 6, y + 19, EDGE);
+		Look.fill(g, x + 6, y + 18, x + W - 6, y + 19, EDGE);
 		List<Panel> list = list(group);
 		int rows = rows(group);
 		first = Math.clamp(first, 0, list.size() - rows);
@@ -177,9 +175,9 @@ final class AnchorWindow {
 			Panel p = list.get(first + i);
 			int ry = y + 22 + i * ROW;
 			boolean on = p == fixed(group);
-			g.fill(x + 6, ry, right, ry + 16, on ? 0xFF2E2E36 : first + i == over ? 0xFF34343C : 0xFF1E1E23);
+			Look.fill(g, x + 6, ry, right, ry + 16, on ? 0xFF2E2E36 : first + i == over ? 0xFF34343C : 0xFF1E1E23);
 			if (on) {
-				g.fill(x + 6, ry, x + 8, ry + 16, GREEN);
+				Look.fill(g, x + 6, ry, x + 8, ry + 16, Look.chosen(GREEN));
 				icon(g, right - 9, ry + 4);
 			}
 			SettingsScreen.icon(g, p, x + 9, ry);
@@ -189,20 +187,18 @@ final class AnchorWindow {
 			int all = rows * ROW - 1;
 			int bar = Math.max(10, all * rows / list.size());
 			int at = (all - bar) * first / (list.size() - rows);
-			g.fill(x + W - 9, y + 22, x + W - 6, y + 22 + all, 0xFF101014);
-			g.fill(x + W - 9, y + 22 + at, x + W - 6, y + 22 + at + bar, 0xFF787882);
+			Look.fill(g, x + W - 9, y + 22, x + W - 6, y + 22 + all, 0xFF101014);
+			Look.fill(g, x + W - 9, y + 22 + at, x + W - 6, y + 22 + at + bar, 0xFF787882);
 		}
 		int gy = gridY(group);
 		g.text(font, "From", x + 7, gy - 10, Panel.GRAY, true);
-		g.fill(x + 7, gy, x + 7 + GRID, gy + GRID, 0xFF101014);
-		g.outline(x + 7, gy, GRID, GRID, EDGE);
+		Look.box(g, x + 7, gy, GRID, GRID, 0xFF101014, EDGE);
 		int dot = dot(group, mx, my);
 		for (int i = 0; i < 9; i++) {
 			int dx = x + 7 + 3 + i % 3 * 12;
 			int dy = gy + 3 + i / 3 * 12;
 			boolean on = i == corner(group);
-			g.fill(dx, dy, dx + 10, dy + 10, on ? 0xFF2E7D32 : i == dot ? 0xFF3C3C45 : 0xFF2C2C33);
-			g.outline(dx, dy, 10, 10, on ? GREEN : i == dot ? 0xFF8A8A98 : EDGE);
+			Look.box(g, dx, dy, 10, 10, on ? 0xFF2E7D32 : i == dot ? 0xFF3C3C45 : 0xFF2C2C33, on ? Look.chosen(GREEN) : i == dot ? 0xFF8A8A98 : EDGE);
 		}
 		float[] away = Dock.distance(group);
 		int button = button(group, mx, my);
@@ -212,8 +208,7 @@ final class AnchorWindow {
 			SettingsScreen.box(g, x + 65, ny, 14, 16, button == i * 3);
 			g.centeredText(font, "-", x + 72, ny + 4, Panel.WHITE);
 			boolean edit = editing == i;
-			g.fill(x + 81, ny, x + 109, ny + 16, 0xFF101014);
-			g.outline(x + 81, ny, 28, 16, edit ? GREEN : button == i * 3 + 1 ? 0xFF8A8A98 : EDGE);
+			Look.box(g, x + 81, ny, 28, 16, 0xFF101014, edit ? Look.chosen(GREEN) : button == i * 3 + 1 ? 0xFF8A8A98 : EDGE);
 			g.centeredText(font, edit ? typed + (System.currentTimeMillis() / 400 % 2 == 0 ? "_" : " ") : "" + Math.round(away[i]), x + 95, ny + 4, Panel.WHITE);
 			SettingsScreen.box(g, x + 111, ny, 14, 16, button == i * 3 + 2);
 			g.centeredText(font, "+", x + 118, ny + 4, Panel.WHITE);
@@ -224,7 +219,7 @@ final class AnchorWindow {
 			for (int i = 0; i < 2; i++) {
 				SettingsScreen.box(g, x + 6 + i * 61, sy, 59, 16, style == i);
 				if (group.gap == (i == 1)) {
-					g.outline(x + 6 + i * 61, sy, 59, 16, GREEN);
+					Look.outline(g, x + 6 + i * 61, sy, 59, 16, Look.chosen(GREEN));
 				}
 				g.centeredText(font, STYLES[i], x + 6 + i * 61 + 29, sy + 4, Panel.WHITE);
 			}
@@ -235,7 +230,7 @@ final class AnchorWindow {
 		for (int j = 0; j < ICON.length; j++) {
 			for (int i = 0; i < 5; i++) {
 				if (ICON[j].charAt(i) == '#') {
-					g.fill(x + i, y + j, x + i + 1, y + j + 1, BLUE);
+					Look.fill(g, x + i, y + j, x + i + 1, y + j + 1, BLUE);
 				}
 			}
 		}

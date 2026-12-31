@@ -57,6 +57,11 @@ public final class MapPanel extends Panel {
 	}
 
 	@Override
+	boolean headed() {
+		return titled();
+	}
+
+	@Override
 	protected boolean measure(Font font, boolean settings) {
 		if (!CaveMap.ready() || !CaveMap.here()) {
 			return false;
@@ -85,7 +90,7 @@ public final class MapPanel extends Panel {
 		if (titled()) {
 			icon(g, "map", 4, 3);
 			g.text(font, style() == 1 ? "Minimap" : name, TEXT, 7, style() == 1 ? WHITE : color, true);
-			g.fill(4, 21, w - 4, 22, line);
+			Look.fill(g, 4, 21, w - 4, 22, line);
 		}
 		map(g, me, mc.player.getViewYRot(part), 3, top(), w - 4, tall());
 		int yy = top() + tall() + 4;
@@ -106,7 +111,7 @@ public final class MapPanel extends Panel {
 		List<CaveMap.Place> list = new ArrayList<>(CaveMap.places);
 		list.sort(Comparator.comparingDouble(p -> me.distanceToSqr(p.x(), p.y(), p.z())));
 		for (CaveMap.Place p : list.subList(0, Math.min(NEAREST, list.size()))) {
-			g.fill(6, yy, 13, yy + 7, 0xFF000000 | p.color());
+			Look.fill(g, 6, yy, 13, yy + 7, 0xFF000000 | p.color());
 			g.text(font, p.name(), 18, yy, WHITE, true);
 			String far = (int) Math.sqrt(me.distanceToSqr(p.x(), p.y(), p.z())) + "m";
 			g.text(font, far, w - 4 - font.width(far), yy, DIM, true);
@@ -160,9 +165,9 @@ public final class MapPanel extends Panel {
 			g.pose().pushMatrix();
 			g.pose().translate(px, py);
 			g.pose().scale(0.625f, 0.625f);
-			g.fill(-10, -10, 10, 10, 0xFF000000);
-			g.fill(-9, -9, 9, 9, tracked ? AQUA : 0xFF000000 | p.color());
-			g.fill(-8, -8, 8, 8, TILE);
+			Look.fill(g, -10, -10, 10, 10, 0xFF000000);
+			Look.fill(g, -9, -9, 9, 9, tracked ? AQUA : 0xFF000000 | p.color());
+			Look.fill(g, -8, -8, 8, 8, TILE);
 			g.item(PinData.item(p.icon()), -8, -8);
 			g.pose().popMatrix();
 		}

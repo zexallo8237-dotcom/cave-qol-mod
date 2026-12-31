@@ -73,10 +73,10 @@ public final class DropAlert {
 			if (SettingsScreen.tab() == SettingsScreen.DROPS && Config.get().dropAlerts) {
 				Alert gear = new Alert(PinData.named(PinData.model(Items.PLAYER_HEAD, "rusted_gear"), "Rusted Gear"), LEGENDARY);
 				if (Config.get().dropStyle != 2) {
-					big(g, mc.font, gear);
+					big(g, Look.font(), gear);
 				}
 				if (Config.get().dropStyle != 1) {
-					small(g, mc.font, Config.get().dropStyle == 2 ? gear : new Alert(PinData.named(PinData.model(Items.BONE, "charred_bone"), "Charred Bone"), 1), 0);
+					small(g, Look.font(), Config.get().dropStyle == 2 ? gear : new Alert(PinData.named(PinData.model(Items.BONE, "charred_bone"), "Charred Bone"), 1), 0);
 				}
 			}
 			return;
@@ -99,16 +99,16 @@ public final class DropAlert {
 			}
 			if (center) {
 				busy = true;
-				big(g, mc.font, a);
+				big(g, Look.font(), a);
 			} else {
-				small(g, mc.font, a, corner++);
+				small(g, Look.font(), a, corner++);
 			}
 		}
 	}
 
 	/** Il riquadro è largo quanto la scritta più lunga. */
 	private static void big(GuiGraphicsExtractor g, Font font, Alert a) {
-		Component title = Component.literal(RARITIES[a.rarity].toUpperCase() + " DROP").withStyle(s -> s.withBold(true));
+		Component title = Component.literal(RARITIES[a.rarity].toUpperCase() + " DROP").withStyle(Look::title);
 		Component name = a.stack.getHoverName();
 		int w = 14 + 32 + 12 + Math.max(font.width(title), font.width(name)) + 14;
 		int h = 48;
@@ -116,8 +116,7 @@ public final class DropAlert {
 		// nelle impostazioni sopra alla finestra
 		int y = Dock.screen() instanceof SettingsScreen ? 6 : g.guiHeight() / 5;
 		g.nextStratum();
-		g.fill(x, y, x + w, y + h, BACK);
-		g.outline(x, y, w, h, COLORS[a.rarity]);
+		Look.box(g, x, y, w, h, BACK, COLORS[a.rarity]);
 		g.pose().pushMatrix();
 		g.pose().translate(x + 14, y + 8);
 		g.pose().scale(2, 2);
@@ -142,8 +141,8 @@ public final class DropAlert {
 		int moved = Dock.free(x, top ? 6 : g.guiHeight() - (left ? 60 : 36) - h, w, h, top);
 		y = top ? Math.max(y, moved + index * (h + 4)) : Math.min(y, moved - index * (h + 4));
 		g.nextStratum();
-		g.fill(x, y, x + w, y + h, BACK);
-		g.fill(x, y, x + 2, y + h, COLORS[a.rarity]);
+		Look.fill(g, x, y, x + w, y + h, BACK);
+		Look.fill(g, x, y, x + 2, y + h, COLORS[a.rarity]);
 		g.item(a.stack, x + 7, y + 5);
 		g.text(font, name, x + 28, y + 4, COLORS[a.rarity], true);
 		g.text(font, title, x + 28, y + 14, GRAY, true);

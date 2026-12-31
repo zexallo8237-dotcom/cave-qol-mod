@@ -81,7 +81,7 @@ abstract class BoardPanel extends Panel {
 		g.item(icon, 4, 3);
 		g.text(font, title, TEXT, 7, WHITE, true);
 		g.text(font, side, w - 5 - font.width(side), 7, GRAY, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 	}
 
 	/** Livello con la barra: Mining e pet. */
@@ -135,9 +135,8 @@ abstract class BoardPanel extends Panel {
 		protected void content(GuiGraphicsExtractor g, Font font, int line) {
 			title(g, font, icon(), name(example), percent(), line);
 			int right = w - 5;
-			g.fill(5, HEAD, right, HEAD + 3, BAR);
 			int filled = total() <= 0 ? right - 5 : (int) Math.min(right - 5, (right - 5) * done() / total());
-			g.fill(5, HEAD, 5 + filled, HEAD + 3, color);
+			Look.bar(g, 5, HEAD, right - 5, 3, filled / (double) (right - 5), BAR, color);
 			g.text(font, count(), 5, HEAD + 6, GRAY, true);
 		}
 	}

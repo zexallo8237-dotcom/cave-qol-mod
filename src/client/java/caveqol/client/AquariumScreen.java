@@ -157,7 +157,7 @@ public class AquariumScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, 0x7D000000);
+		Look.fill(g, 0, 0, width, height, 0x7D000000);
 	}
 
 	@Override
@@ -170,12 +170,12 @@ public class AquariumScreen extends Screen {
 		int my = (int) (mouseY / scale);
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
-		g.fill(x, y, x + W, y + H, BACK);
-		g.outline(x, y, W, H, EDGE);
-		g.fill(x + 1, y + 17, x + W - 1, y + 18, EDGE);
+		Look.begin(g);
+		Look.box(g, x, y, W, H, BACK, EDGE);
+		Look.fill(g, x + 1, y + 17, x + W - 1, y + 18, EDGE);
 		long placed = data.fish.stream().filter(f -> f.best() > 0).count();
-		Component title = getTitle().copy().withStyle(s -> s.withBold(true)).append(Component.literal("  " + placed + "/" + data.fish.size()).withStyle(s -> s.withBold(false).withColor(SUB & 0xFFFFFF)));
-		g.centeredText(font, title, x + W / 2, y + 5, WHITE);
+		Component title = getTitle().copy().withStyle(Look::title).append(Component.literal("  " + placed + "/" + data.fish.size()).withStyle(s -> s.withBold(false).withColor(SUB & 0xFFFFFF)));
+		g.centeredText(Look.font(), title, x + W / 2, y + 5, WHITE);
 		tank(g);
 		String over = hit(mx, my);
 		for (int k = 0; k < data.lakes.size(); k++) {
@@ -185,11 +185,11 @@ public class AquariumScreen extends Screen {
 					float[] at = place(k, n++);
 					sprite(g, f.key(), f.best(), at[0], at[1], 2, at[2] > 0);
 					if (f.key().equals(selected) || f.key().equals(over)) {
-						g.outline(Math.round(at[0]) - 2, Math.round(at[1]) - 2, 40, 40, f.key().equals(selected) ? GOLD : 0x90FFFFFF);
+						Look.outline(g, Math.round(at[0]) - 2, Math.round(at[1]) - 2, 40, 40, f.key().equals(selected) ? GOLD : 0x90FFFFFF);
 					}
 					if (f.held() > f.best()) {
 						// uno migliore da mettere
-						g.text(font, "!", Math.round(at[0]) + 34, Math.round(at[1]) - 1, 0xFF55FF55, true);
+						g.text(Look.font(), "!", Math.round(at[0]) + 34, Math.round(at[1]) - 1, 0xFF55FF55, true);
 					}
 				}
 			}
@@ -200,9 +200,9 @@ public class AquariumScreen extends Screen {
 			long n = data.fish.stream().filter(f -> f.lake().equals(lake.key()) && f.best() > 0).count();
 			int ly = y + TY + k * LAYER + 4;
 			String name = net.minecraft.ChatFormatting.stripFormatting(lake.name().getString());
-			g.text(font, name, x + TX + 4, ly, NAME[Math.min(k, 2)], true);
-			g.text(font, n + "/4", x + TX + 8 + font.width(name), ly, WHITE, true);
-			g.text(font, net.minecraft.ChatFormatting.stripFormatting(lake.reward().getString()), x + TX + TW - 4 - font.width(lake.reward()), ly, n >= 4 ? 0xFF55FF55 : 0xFFB4C4CC, true);
+			g.text(Look.font(), name, x + TX + 4, ly, NAME[Math.min(k, 2)], true);
+			g.text(Look.font(), n + "/4", x + TX + 8 + Look.font().width(name), ly, WHITE, true);
+			g.text(Look.font(), net.minecraft.ChatFormatting.stripFormatting(lake.reward().getString()), x + TX + TW - 4 - Look.font().width(lake.reward()), ly, n >= 4 ? 0xFF55FF55 : 0xFFB4C4CC, true);
 		}
 		side(g, mx, my);
 		String all = data.dust > 0 ? "Place & Salvage (+" + data.dust + " Dust)" : "Place & Salvage";
@@ -218,9 +218,15 @@ public class AquariumScreen extends Screen {
 
 	private void button(GuiGraphicsExtractor g, int bx, int by, int w, String text, int mx, int my, boolean on, int color) {
 		boolean over = on && in(mx, my, bx, by, w, 16);
-		g.fill(bx, by, bx + w, by + 16, on ? over ? lighter(color) : color : 0xFF242429);
-		g.outline(bx, by, w, 16, over ? SUB : EDGE);
-		g.centeredText(font, text, bx + w / 2, by + 4, on ? WHITE : DIM);
+		if (Look.classic()) {
+			g.fill(bx, by, bx + w, by + 16, on ? over ? lighter(color) : color : 0xFF242429);
+			g.outline(bx, by, w, 16, over ? SUB : EDGE);
+		} else if (on && (color == 0xFF347A42 || text.equals("Done"))) {
+			Look.primary(g, bx, by, w, 16, over);
+		} else {
+			Look.box(g, bx, by, w, 16, on ? over ? 0xFF3C3C45 : 0xFF2E2E35 : 0xFF242429, over ? SUB : EDGE);
+		}
+		g.centeredText(Look.font(), text, bx + w / 2, by + 4, on ? WHITE : DIM);
 	}
 
 	private static int lighter(int c) {
@@ -242,7 +248,7 @@ public class AquariumScreen extends Screen {
 		int top = y + TY;
 		for (int k = 0; k < 3; k++) {
 			for (int i = 0; i < LAYER; i += 4) {
-				g.fill(a, top + k * LAYER + i, a + TW, top + k * LAYER + i + 4, mix(WATER[k], WATER[k + 1], i / (float) LAYER * (k < 2 ? 0.85f : 1f)));
+				Look.fill(g, a, top + k * LAYER + i, a + TW, top + k * LAYER + i + 4, mix(WATER[k], WATER[k + 1], i / (float) LAYER * (k < 2 ? 0.85f : 1f)));
 			}
 		}
 		double t = time();
@@ -250,22 +256,22 @@ public class AquariumScreen extends Screen {
 			int rx = a + TW * (2 * i + 1) / 8 + (int) (5 * Math.sin(t * 0.7 + i * 2));
 			for (int s = 0; s < 124; s += 4) {
 				int from = Math.max(a, rx - s / 6);
-				g.fill(from, top + s, Math.min(a + TW, from + 9 + s / 16), top + s + 4, 0x0EFFFFFF);
+				Look.fill(g, from, top + s, Math.min(a + TW, from + 9 + s / 16), top + s + 4, 0x0EFFFFFF);
 			}
 		}
 		for (int i = 0; i < TW; i += 2) {
 			int wave = (int) Math.round(1.2 * Math.sin(i / 6.0 + t * 2));
-			g.fill(a + i, top + 1 + Math.max(-1, wave), a + i + 2, top + 2 + Math.max(-1, wave), 0xFFD2ECF5);
+			Look.fill(g, a + i, top + 1 + Math.max(-1, wave), a + i + 2, top + 2 + Math.max(-1, wave), 0xFFD2ECF5);
 		}
 		for (int k = 1; k < 3; k++) {
 			for (int i = 0; i < TW; i += 6) {
-				g.fill(a + i, top + k * LAYER, a + i + 3, top + k * LAYER + 1, 0x90AAC8D6);
+				Look.fill(g, a + i, top + k * LAYER, a + i + 3, top + k * LAYER + 1, 0x90AAC8D6);
 			}
 		}
 		int bottom = top + TH;
 		for (int i = 0; i < TW; i++) {
 			int up = 7 + (int) (2 * Math.sin(i / 9.0 + 5));
-			g.fill(a + i, bottom - up, a + i + 1, bottom, i * 7 % 5 == 0 ? 0xFF403E54 : 0xFF545268);
+			Look.fill(g, a + i, bottom - up, a + i + 1, bottom, i * 7 % 5 == 0 ? 0xFF403E54 : 0xFF545268);
 		}
 		Random r = new Random(5);
 		int[] coral = {0xFFE0545C, 0xFFE8A046, 0xFFAA5AD2, 0xFF5096E6};
@@ -276,12 +282,12 @@ public class AquariumScreen extends Screen {
 			if (r.nextInt(4) < 2) {
 				for (int s = 0; s < tall; s++) {
 					int wx = px + (int) Math.round(1.6 * Math.sin(s / 5.0 + t * 1.6 + i));
-					g.fill(wx, bottom - 8 - s, wx + 2, bottom - 7 - s, s / 3 % 2 == 0 ? 0xFF3E8C4A : 0xFF5AB05C);
+					Look.fill(g, wx, bottom - 8 - s, wx + 2, bottom - 7 - s, s / 3 % 2 == 0 ? 0xFF3E8C4A : 0xFF5AB05C);
 				}
 			} else {
 				int[] h = {6, 10, 8, 11, 5};
 				for (int s = 0; s < 5; s++) {
-					g.fill(px - 3 + s * 2, bottom - 8 - h[s], px - 2 + s * 2, bottom - 7, s % 2 == 0 ? color : mix(color, WHITE, 0.35f));
+					Look.fill(g, px - 3 + s * 2, bottom - 8 - h[s], px - 2 + s * 2, bottom - 7, s % 2 == 0 ? color : mix(color, WHITE, 0.35f));
 				}
 			}
 		}
@@ -289,11 +295,11 @@ public class AquariumScreen extends Screen {
 			int bx = a + 10 + r.nextInt(TW - 20);
 			double f = (t * 0.09 + i / 7.0) % 1;
 			int by = bottom - 14 - (int) (f * (TH - 22));
-			g.fill(bx, by, bx + 2, by + 2, 0x90FFFFFF);
+			Look.fill(g, bx, by, bx + 2, by + 2, 0x90FFFFFF);
 		}
-		g.outline(a - 1, top - 1, TW + 2, TH + 2, 0xFF437766);
-		g.outline(a - 2, top - 2, TW + 4, TH + 4, 0xFF60AA8E);
-		g.outline(a - 3, top - 3, TW + 6, TH + 6, 0xFF355D4E);
+		Look.outline(g, a - 1, top - 1, TW + 2, TH + 2, 0xFF437766);
+		Look.outline(g, a - 2, top - 2, TW + 4, TH + 4, 0xFF60AA8E);
+		Look.outline(g, a - 3, top - 3, TW + 6, TH + 6, 0xFF355D4E);
 	}
 
 	/** quality 0 = ombra */
@@ -316,29 +322,29 @@ public class AquariumScreen extends Screen {
 		}
 		int a = x + SIDE;
 		int mid = a + SW / 2;
-		g.fill(a, y + 24, a + SW, y + 66, MID);
+		Look.fill(g, a, y + 24, a + SW, y + 66, MID);
 		sprite(g, f.key(), f.best(), mid - 18, y + 27, 2, false);
-		g.centeredText(font, f.name(), mid, y + 70, f.best() > 0 ? QUALITY_COLOR[f.best() - 1] : f.name().equals("???") ? 0xFFFF5555 : WHITE);
+		g.centeredText(Look.font(), f.name(), mid, y + 70, f.best() > 0 ? QUALITY_COLOR[f.best() - 1] : f.name().equals("???") ? 0xFFFF5555 : WHITE);
 		for (Lake lake : data.lakes) {
 			if (lake.key().equals(f.lake())) {
-				g.centeredText(font, lake.name(), mid, y + 81, SUB);
+				g.centeredText(Look.font(), lake.name(), mid, y + 81, SUB);
 			}
 		}
 		for (int q = 0; q < 4; q++) {
 			int bx = a + 3 + q * 26;
 			boolean has = q < f.best();
-			g.fill(bx, y + 93, bx + 24, y + 117, MID);
-			g.outline(bx, y + 93, 24, 24, has ? QUALITY_COLOR[q] : q == f.held() - 1 && q >= f.best() ? 0xFF55FF55 : EDGE);
+			Look.fill(g, bx, y + 93, bx + 24, y + 117, MID);
+			Look.outline(g, bx, y + 93, 24, 24, has ? QUALITY_COLOR[q] : q == f.held() - 1 && q >= f.best() ? 0xFF55FF55 : EDGE);
 			sprite(g, f.key(), has ? q + 1 : 0, bx + 3, y + 96, 1, false);
 		}
 		int yy = y + 122;
 		if (f.best() > 0) {
-			g.text(font, Component.literal("Bonus: ").append(f.bonus().get(f.best() - 1)), a + 2, yy, SUB, true);
+			g.text(Look.font(), Component.literal("Bonus: ").append(f.bonus().get(f.best() - 1)), a + 2, yy, SUB, true);
 			yy += 11;
 		}
 		if (f.best() < 4) {
 			int next = Math.max(f.best(), f.held() - 1);
-			g.text(font, Component.literal(QUALITY[next] + ": ").append(f.bonus().get(next)), a + 2, yy, QUALITY_COLOR[next], true);
+			g.text(Look.font(), Component.literal(QUALITY[next] + ": ").append(f.bonus().get(next)), a + 2, yy, QUALITY_COLOR[next], true);
 		}
 		boolean can = f.held() > f.best() && data.open;
 		String label = f.held() > f.best() ? "Place " + QUALITY[f.held() - 1] : f.best() == 4 ? "Best quality!" : "None to place";
@@ -346,14 +352,14 @@ public class AquariumScreen extends Screen {
 			label = "Harbor stage 5";
 		}
 		button(g, a, y + 146, SW, label, mx, my, can, 0xFF347A42);
-		g.fill(a, y + 168, a + SW, y + 169, EDGE);
-		g.text(font, "How to catch it", a + 2, y + 173, GOLD, true);
+		Look.fill(g, a, y + 168, a + SW, y + 169, EDGE);
+		g.text(Look.font(), "How to catch it", a + 2, y + 173, GOLD, true);
 		yy = y + 184;
-		for (var part : font.split((FormattedText) Component.literal(f.how()), SW - 2)) {
-			g.text(font, part, a + 2, yy, 0xFFD7D7DE, true);
+		for (var part : Look.font().split((FormattedText) Component.literal(f.how()), SW - 2)) {
+			g.text(Look.font(), part, a + 2, yy, 0xFFD7D7DE, true);
 			yy += 10;
 		}
-		g.text(font, "1 in " + f.odds() + " catches", a + 2, yy, DIM, true);
+		g.text(Look.font(), "1 in " + f.odds() + " catches", a + 2, yy, DIM, true);
 	}
 
 	/** Il pesce sotto il mouse, "" se nessuno. */

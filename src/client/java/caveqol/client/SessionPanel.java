@@ -214,7 +214,7 @@ public final class SessionPanel extends Panel {
 		g.text(font, "This Session", TEXT, 7, WHITE, true);
 		// grigio scuro = tempo fermo
 		g.text(font, time, right - font.width(time), 7, !example && idle() ? 0xFF6E6E78 : GRAY, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 		int yy = HEAD + 1;
 		for (Line l : lines) {
 			g.text(font, l.name(), 6, yy, GRAY, true);
@@ -222,7 +222,7 @@ public final class SessionPanel extends Panel {
 			yy += 11;
 		}
 		if (!got.isEmpty()) {
-			g.fill(4, yy + 1, w - 4, yy + 2, line);
+			Look.fill(g, 4, yy + 1, w - 4, yy + 2, line);
 			yy += 4;
 		}
 		for (Got i : got) {

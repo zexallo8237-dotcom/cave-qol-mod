@@ -66,7 +66,10 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			{0xC6C6C6, 0x8B8B8B, 0xFFFFFF, 0x555555, 0x373737, 0x404040, 0xB4B4B4, 0xA2A2A2, 0x7E7E7E, 0x6E6E6E, 0x6A6A6A, 0xA8A8A8, 0x3A3A3A, 0xD6D6F0, 0xB8B8D0, 0xA0A0A0},
 			{0x858994, 0x5F636E, 0xB4B8C4, 0x3B3E48, 0x272932, 0x191B22, 0x7B7F8A, 0x6D717C, 0x565A65, 0x4B4F59, 0x424650, 0x747884, 0x1F2129, 0x9CA2B8, 0x8489A0, 0x3B3E48},
 			{0x444855, 0x2F323D, 0x686D7D, 0x22242D, 0x15171E, 0xD2D6E2, 0x414552, 0x363A46, 0x2B2E39, 0x252832, 0x20222B, 0x434754, 0x868B9B, 0x5C627A, 0x50566C, 0x686D7D},
-			{0x1E2029, 0x14161D, 0x363A47, 0x0C0D12, 0x08090D, 0xC6CAD8, 0x20222B, 0x191B23, 0x14161C, 0x101218, 0x0D0E13, 0x252833, 0x6A6F80, 0x363B50, 0x2C3042, 0x363A47}};
+			{0x1E2029, 0x14161D, 0x363A47, 0x0C0D12, 0x08090D, 0xC6CAD8, 0x20222B, 0x191B23, 0x14161C, 0x101218, 0x0D0E13, 0x252833, 0x6A6F80, 0x363B50, 0x2C3042, 0x363A47},
+			// gli stili Linear e Ore UI (Look)
+			{0x0F1012, 0x16171A, 0x26272C, 0x0A0B0C, 0x26272C, 0xE2E4E7, 0x1C1D21, 0x17181B, 0x121316, 0x0C0D0E, 0x0A0B0C, 0x1C1D21, 0x6B6F78, 0x2A2B31, 0x222328, 0x2B2C31},
+			{0x313233, 0x1E1E1F, 0x5A5B5D, 0x242526, 0x000000, 0xFFFFFF, 0x48494A, 0x3E3F41, 0x2A2B2C, 0x2A2B2C, 0x1E1E1F, 0x48494A, 0xA0A1A4, 0x5A5B5D, 0x525355, 0x000000}};
 	private static final String[] THEME_NAMES = {"Light", "Dusk", "Night", "Midnight"};
 	/** Disegni del pulsante: sole, mezza luna, luna. */
 	private static final String[][] SKY = {
@@ -76,7 +79,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	private static final int[] SKY_COLORS = {0xFFE8A010, 0xFFF0CC70, 0xFFC8D4FF, 0xFF8F9FE8};
 
 	private static int theme() {
-		return Math.clamp(Config.get().vaultDark, 0, 3);
+		return Look.classic() ? Math.clamp(Config.get().vaultDark, 0, 3) : 3 + Look.style();
 	}
 
 	/** Un colore della finestra chiara nel tono scelto. */
@@ -170,7 +173,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			at.caveqol$x(GX + 1 + i % 9 * 18);
 			at.caveqol$y(top + (i < 27 ? 15 + i / 9 * 18 : 73));
 		}
-		box = new EditBox(font, leftPos + 82, topPos + 6, 86, 10, Component.literal("Search"));
+		box = new EditBox(Look.font(), leftPos + 82, topPos + 6, 86, 10, Component.literal("Search"));
 		box.setBordered(false);
 		box.setMaxLength(60);
 		box.setValue(search);
@@ -258,7 +261,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				return i;
 			}
 		}
-		if (in(mx, my, W + 3, 2, 18, 18)) {
+		if (Look.classic() && in(mx, my, W + 3, 2, 18, 18)) {
 			return THEME;
 		}
 		return -1;
@@ -358,7 +361,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				VaultData.sackFirst = !VaultData.sackFirst;
 				VaultData.send(VaultData.SACK_FIRST, VaultData.sackFirst ? 1 : 0);
 			} else if (b == THEME) {
-				c.vaultDark = Math.floorMod(theme() + step, THEMES.length);
+				c.vaultDark = Math.floorMod(theme() + step, THEME_NAMES.length);
 			} else if (b == 4) {
 				VaultData.send(VaultData.FILL_SACKS, 0);
 			} else if (b == CRAFTING) {
@@ -518,6 +521,10 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	// ---- disegno ----------------------------------------------------------------------------
 
 	private static void raised(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill) {
+		if (!Look.classic()) {
+			Look.button(g, x, y, w, h, fill == c(0xFFD6D6F0));
+			return;
+		}
 		g.fill(x, y, x + w, y + h, 0xFF000000);
 		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, c(0xFF555555));
 		g.fill(x + 1, y + 1, x + w - 2, y + h - 2, c(0xFFFFFFFF));
@@ -525,6 +532,12 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 	}
 
 	private static void well(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill) {
+		if (Look.linear() && h > 5) {
+			// caselle: solo una riga sottile
+			g.fill(x, y, x + w, y + h, 0xFF232428);
+			g.fill(x + 1, y + 1, x + w, y + h, fill);
+			return;
+		}
 		g.fill(x, y, x + w, y + h, c(0xFFFFFFFF));
 		g.fill(x, y, x + w - 1, y + h - 1, c(DARK));
 		g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
@@ -532,6 +545,13 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private void window(GuiGraphicsExtractor g, int x, int y) {
 		int h = top + IH;
+		if (!Look.classic()) {
+			Look.box(g, x, y, W, h, 0xFF1A1A1E, 0xFF4E4E58);
+			int line = y + top - 1;
+			Look.fill(g, x + (craftY < 0 ? 1 : 171), line, x + W - 1, line + 1, 0xFF4E4E58);
+			Look.fill(g, x + 171, line, x + 172, line + 92, 0xFF4E4E58);
+			return;
+		}
 		g.fill(x + 1, y, x + W - 1, y + h, 0xFF000000);
 		g.fill(x, y + 1, x + W, y + h - 1, 0xFF000000);
 		g.fill(x + 1, y + 1, x + W - 1, y + h - 1, c(0xFFFFFFFF));
@@ -560,6 +580,22 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			int w = tabW(i);
 			int y = topPos - (open ? TAB : TAB - 2);
 			int fill = open ? c(0xFFC6C6C6) : locked ? c(0xFF7E7E7E) : over == i ? c(0xFFB8B8D0) : c(0xFFA2A2A2);
+			if (!Look.classic()) {
+				if (Look.linear()) {
+					Look.round(g, x + 0.5f, y, w - 1, topPos - y - 2, 4, open ? 0xFF2A2B31 : over == i && !locked ? 0xFF1D1E22 : 0xE00F1012, 0);
+				} else if (open) {
+					Look.primary(g, x, y, w, topPos - y, false);
+				} else {
+					Look.button(g, x, y, w, topPos - y, over == i && !locked);
+				}
+				g.nextStratum();
+				String text = i == 0 ? "All" : "" + i;
+				g.text(Look.font(), text, locked ? x + 4 : x + (w - Look.font().width(text) + 1) / 2, y + (locked ? 3 : 4), locked ? c(0xFF3A3A3A) : 0xFFFFFFFF, false);
+				if (locked) {
+					lock(g, x + 10, y);
+				}
+				continue;
+			}
 			g.fill(x + 1, y, x + w - 1, topPos, 0xFF000000);
 			g.fill(x, y + 1, x + w, topPos, 0xFF000000);
 			g.fill(x + 1, y + 1, x + w - 1, topPos, locked ? c(0xFFA8A8A8) : c(0xFFFFFFFF));
@@ -571,10 +607,10 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 			String name = i == 0 ? "All" : "" + i;
 			if (locked) {
-				g.text(font, name, x + 4, y + 3, c(0xFF3A3A3A), false);
+				g.text(Look.font(), name, x + 4, y + 3, c(0xFF3A3A3A), false);
 				lock(g, x + 10, y);
 			} else {
-				g.text(font, name, x + (w - font.width(name) + 1) / 2, y + 4, c(TEXT), false);
+				g.text(Look.font(), name, x + (w - Look.font().width(name) + 1) / 2, y + 4, c(TEXT), false);
 			}
 		}
 	}
@@ -688,18 +724,25 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		int y = topPos;
 		window(g, x, y);
 		tabs(g, mouseX, mouseY);
-		g.text(font, VaultData.number == 0 ? "All Vaults" : "Vault " + VaultData.number, x + 8, y + 6, c(TEXT), false);
-		g.fill(x + 80, y + 4, x + 170, y + 16, c(0xFFA0A0A0));
-		g.fill(x + 81, y + 5, x + 169, y + 15, 0xFF000000);
+		g.text(Look.font(), VaultData.number == 0 ? "All Vaults" : "Vault " + VaultData.number, x + 8, y + 6, c(TEXT), false);
+		if (Look.classic()) {
+			g.fill(x + 80, y + 4, x + 170, y + 16, c(0xFFA0A0A0));
+			g.fill(x + 81, y + 5, x + 169, y + 15, 0xFF000000);
+		} else {
+			Look.box(g, x + 80, y + 4, 90, 12, 0xFF101014, 0xFF4E4E58);
+		}
 		for (int i = 0; i < buttons(); i++) {
 			raised(g, x - 21, y + 2 + i * 20, 18, 18, button(mouseX, mouseY) == i || i == CRAFTING && craftY >= 0 ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
 			icon(g, x - 21, y + 2 + i * 20, i);
 		}
-		raised(g, x + W + 3, y + 2, 18, 18, button(mouseX, mouseY) == THEME ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
-		String[] sky = SKY[Math.min(theme(), 2)];
-		for (int i = 0; i < 81; i++) {
-			if (sky[i / 9].charAt(i % 9) == '#') {
-				g.fill(x + W + 7 + i % 9, y + 6 + i / 9, x + W + 8 + i % 9, y + 7 + i / 9, SKY_COLORS[theme()]);
+		// i toni di grigio valgono solo in stile Classic
+		if (Look.classic()) {
+			raised(g, x + W + 3, y + 2, 18, 18, button(mouseX, mouseY) == THEME ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
+			String[] sky = SKY[Math.min(theme(), 2)];
+			for (int i = 0; i < 81; i++) {
+				if (sky[i / 9].charAt(i % 9) == '#') {
+					g.fill(x + W + 7 + i % 9, y + 6 + i / 9, x + W + 8 + i % 9, y + 7 + i / 9, SKY_COLORS[theme()]);
+				}
 			}
 		}
 		// griglia
@@ -737,7 +780,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 		// inventario e capienza
 		int iy = y + top;
-		g.text(font, "Inventory", x + 8, iy + 4, c(TEXT), false);
+		g.text(Look.font(), "Inventory", x + 8, iy + 4, c(TEXT), false);
 		long items = items();
 		long most = VaultData.size * 64L;
 		String a = "Slots " + VaultData.used + "/" + VaultData.size;
@@ -770,7 +813,7 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		g.nextStratum();
 		if (craftY >= 0 && VaultData.result.getCount() > 1) {
 			String n = "" + VaultData.result.getCount();
-			g.text(font, n, x + OUT + 22 - font.width(n), y + craftY + 28, 0xFFFFFFFF, true);
+			g.text(Look.font(), n, x + OUT + 22 - Look.font().width(n), y + craftY + 28, 0xFFFFFFFF, true);
 		}
 		if (craftY >= 0 && !VaultData.resultLock.isEmpty()) {
 			lock(g, x + OUT + 14, y + craftY + 27);
@@ -778,14 +821,14 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		for (int i = VaultData.sackSlots; i < VaultData.SLOTS; i++) {
 			if (VaultData.SACKS[i] == null || VaultData.SACKS[i].isEmpty()) {
 				String level = "" + (i + 1) * 10;
-				small(g, level, x + BAR + 9.5f - font.width(level) / 4f, iy + 13.5f + i * 18, 0xFFFFFFFF, .5f);
+				small(g, level, x + BAR + 9.5f - Look.font().width(level) / 4f, iy + 13.5f + i * 18, 0xFFFFFFFF, .5f);
 			}
 		}
 		for (int i = 0; i < rows * COLS && scroll * COLS + i < shown.size(); i++) {
 			VaultData.Entry e = shown.get(scroll * COLS + i);
 			if (e.count > 1 && VaultData.ENTRIES.get(e.id) == e) {
 				String n = brief(e.count);
-				small(g, n, x + GX + i % COLS * 18 + 17.5f - font.width(n) / 2f, y + GY + i / COLS * 18 + 12.5f, 0xFFFFFFFF, .5f);
+				small(g, n, x + GX + i % COLS * 18 + 17.5f - Look.font().width(n) / 2f, y + GY + i / COLS * 18 + 12.5f, 0xFFFFFFFF, .5f);
 			}
 		}
 	}

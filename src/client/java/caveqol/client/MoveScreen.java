@@ -97,38 +97,38 @@ public class MoveScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		// il mondo si vede, appena più scuro
-		g.fill(0, 0, width, height, 0x60000000);
+		Look.fill(g, 0, 0, width, height, 0x60000000);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		Look.begin(1);
 		Dock.draw(g, true);
 		if (window == null || Dock.dragging()) {
-			Dock.outline(g, font);
+			Dock.outline(g, Look.font());
 		}
 		if (window != null && window.group() == null) {
 			window = null;
 		}
 		if (window != null) {
-			window.lines(g, font, width, height);
+			window.lines(g, Look.font(), width, height);
 		}
 		if (Dock.dragging()) {
 			// mentre si trascina tutto lo schermo è libero
 			return;
 		}
 		if (window != null) {
-			window.draw(g, font, mouseX, mouseY, width, height);
+			window.draw(g, Look.font(), mouseX, mouseY, width, height);
 		}
 		placeBar();
 		g.nextStratum();
-		g.fill(x, y, x + W, y + H, 0xFF1A1A1E);
-		g.outline(x, y, W, H, 0xFF4E4E58);
-		g.text(font, "Drag: move", x + 7, y + 4, 0xFFA5A5AF, true);
-		g.text(font, "Click: anchor", x + 7, y + 14, 0xFFA5A5AF, true);
+		Look.box(g, x, y, W, H, 0xFF1A1A1E, 0xFF4E4E58);
+		g.text(Look.font(), "Drag: move", x + 7, y + 4, 0xFFA5A5AF, true);
+		g.text(Look.font(), "Click: anchor", x + 7, y + 14, 0xFFA5A5AF, true);
 		boolean ask = System.currentTimeMillis() < sure;
 		for (int i = 0; i < BUTTONS.length; i++) {
 			SettingsScreen.box(g, buttonX(i), y + 5, BW, 16, buttonAt(mouseX, mouseY) == i);
-			g.centeredText(font, i == 0 && ask ? "Sure?" : BUTTONS[i], buttonX(i) + BW / 2, y + 9, i == 0 && ask ? 0xFFFF5555 : 0xFFFFFFFF);
+			g.centeredText(Look.font(), i == 0 && ask ? "Sure?" : BUTTONS[i], buttonX(i) + BW / 2, y + 9, i == 0 && ask ? 0xFFFF5555 : 0xFFFFFFFF);
 		}
 		super.extractRenderState(g, mouseX, mouseY, delta);
 	}

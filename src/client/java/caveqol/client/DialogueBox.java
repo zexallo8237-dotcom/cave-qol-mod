@@ -160,7 +160,8 @@ public final class DialogueBox {
 			area = new int[4];
 			return;
 		}
-		Font font = Minecraft.getInstance().font;
+		Look.begin(1);
+		Font font = Look.font();
 		int width = Math.min(WIDTH, g.guiWidth() - 8);
 		List<FormattedCharSequence> lines = font.split(text, width - PAD * 2);
 		int total = 0;
@@ -214,7 +215,7 @@ public final class DialogueBox {
 				g.text(font, a, ax + 9, ay + 5, on ? TEXT : DIM);
 				if (on) {
 					for (int j = 0; j < 7; j++) {
-						g.fill(ax - 7, ay + 5 + j, ax - 7 + 4 - Math.abs(3 - j), ay + 6 + j, ACCENT);
+						Look.fill(g, ax - 7, ay + 5 + j, ax - 7 + 4 - Math.abs(3 - j), ay + 6 + j, Look.linear() ? 0xFF8A94F0 : Look.ore() ? 0xFFFFFFFF : ACCENT);
 					}
 				}
 			}
@@ -229,52 +230,56 @@ public final class DialogueBox {
 		int k = font.width(key) + 8;
 		int w = k + 4 + font.width(act) + (choose ? 14 + 9 + 4 + font.width("Choose") : 0);
 		int x = middle - w / 2;
-		g.fill(x - 6, y - 2, x + w + 6, y + 14, 0x99000000);
-		g.fill(x, y, x + k, y + 12, EDGE);
-		g.fill(x + 1, y + 1, x + k - 1, y + 10, 0xFF5A5A66);
-		g.fill(x + 1, y + 1, x + k - 1, y + 2, 0xFF8E8E9A);
-		g.fill(x + 1, y + 10, x + k - 1, y + 11, 0xFF33333B);
+		Look.fill(g, x - 6, y - 2, x + w + 6, y + 14, 0x99000000);
+		Look.fill(g, x, y, x + k, y + 12, EDGE);
+		Look.fill(g, x + 1, y + 1, x + k - 1, y + 10, 0xFF5A5A66);
+		Look.fill(g, x + 1, y + 1, x + k - 1, y + 2, 0xFF8E8E9A);
+		Look.fill(g, x + 1, y + 10, x + k - 1, y + 11, 0xFF33333B);
 		g.text(font, key, x + 4, y + 2, 0xFFFFFFFF);
 		x += k + 4;
 		g.text(font, act, x, y + 2, 0xFFFFFFFF);
 		if (choose) {
 			x += font.width(act) + 14;
 			// la rotella del mouse
-			g.fill(x + 1, y, x + 8, y + 12, EDGE);
-			g.fill(x, y + 1, x + 9, y + 11, EDGE);
-			g.fill(x + 1, y + 1, x + 8, y + 11, 0xFFD8D8E0);
-			g.fill(x + 1, y + 5, x + 8, y + 6, 0xFF8A8A94);
-			g.fill(x + 4, y + 1, x + 5, y + 6, EDGE);
-			g.fill(x + 4, y + 2, x + 5, y + 5, 0xFFFFAA00);
+			Look.fill(g, x + 1, y, x + 8, y + 12, EDGE);
+			Look.fill(g, x, y + 1, x + 9, y + 11, EDGE);
+			Look.fill(g, x + 1, y + 1, x + 8, y + 11, 0xFFD8D8E0);
+			Look.fill(g, x + 1, y + 5, x + 8, y + 6, 0xFF8A8A94);
+			Look.fill(g, x + 4, y + 1, x + 5, y + 6, EDGE);
+			Look.fill(g, x + 4, y + 2, x + 5, y + 5, 0xFFFFAA00);
 			g.text(font, "Choose", x + 13, y + 2, 0xFFFFFFFF);
 		}
 	}
 
 	/** Cornice di pietra. hot = colore del bordo di quella scelta, 0 = pietra. */
 	private static void frame(GuiGraphicsExtractor g, int x, int y, int w, int h, int hot) {
+		if (!Look.classic()) {
+			Look.box(g, x, y, w, h, h == 18 ? 0xFF2E2E35 : 0xFF1A1A1E, hot != 0 ? Look.linear() ? 0xFF8A94F0 : 0xFFFFFFFF : 0xFF4E4E58);
+			return;
+		}
 		int r = x + w;
 		int b = y + h;
 		// contorno con gli angoli tagliati
-		g.fill(x + 1, y, r - 1, y + 1, EDGE);
-		g.fill(x + 1, b - 1, r - 1, b, EDGE);
-		g.fill(x, y + 1, x + 1, b - 1, EDGE);
-		g.fill(r - 1, y + 1, r, b - 1, EDGE);
+		Look.fill(g, x + 1, y, r - 1, y + 1, EDGE);
+		Look.fill(g, x + 1, b - 1, r - 1, b, EDGE);
+		Look.fill(g, x, y + 1, x + 1, b - 1, EDGE);
+		Look.fill(g, r - 1, y + 1, r, b - 1, EDGE);
 		// pietra: luce in alto e a sinistra, ombra in basso e a destra
 		int light = hot != 0 ? hot : LIGHT;
 		int dark = hot != 0 ? hot : DARK;
-		g.fill(x + 1, y + 1, r - 1, y + 2, light);
-		g.fill(x + 1, y + 2, x + 2, b - 1, light);
-		g.fill(x + 2, b - 2, r - 1, b - 1, dark);
-		g.fill(r - 2, y + 2, r - 1, b - 2, dark);
-		g.fill(x + 2, y + 2, r - 2, y + 3, STONE);
-		g.fill(x + 2, b - 3, r - 2, b - 2, STONE);
-		g.fill(x + 2, y + 3, x + 3, b - 3, STONE);
-		g.fill(r - 3, y + 3, r - 2, b - 3, STONE);
-		g.fill(x + 3, y + 3, r - 3, y + 4, EDGE);
-		g.fill(x + 3, b - 4, r - 3, b - 3, EDGE);
-		g.fill(x + 3, y + 4, x + 4, b - 4, EDGE);
-		g.fill(r - 4, y + 4, r - 3, b - 4, EDGE);
-		g.fill(x + 4, y + 4, r - 4, b - 4, INSIDE);
+		Look.fill(g, x + 1, y + 1, r - 1, y + 2, light);
+		Look.fill(g, x + 1, y + 2, x + 2, b - 1, light);
+		Look.fill(g, x + 2, b - 2, r - 1, b - 1, dark);
+		Look.fill(g, r - 2, y + 2, r - 1, b - 2, dark);
+		Look.fill(g, x + 2, y + 2, r - 2, y + 3, STONE);
+		Look.fill(g, x + 2, b - 3, r - 2, b - 2, STONE);
+		Look.fill(g, x + 2, y + 3, x + 3, b - 3, STONE);
+		Look.fill(g, r - 3, y + 3, r - 2, b - 3, STONE);
+		Look.fill(g, x + 3, y + 3, r - 3, y + 4, EDGE);
+		Look.fill(g, x + 3, b - 4, r - 3, b - 3, EDGE);
+		Look.fill(g, x + 3, y + 4, x + 4, b - 4, EDGE);
+		Look.fill(g, r - 4, y + 4, r - 3, b - 4, EDGE);
+		Look.fill(g, x + 4, y + 4, r - 4, b - 4, INSIDE);
 	}
 
 	private static int count(FormattedCharSequence line) {

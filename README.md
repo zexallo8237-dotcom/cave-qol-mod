@@ -31,3 +31,5 @@ For 1.21.11, put the JEI and Mod Menu jars for that version in `mc1.21.11/libs`,
 
 ## License
 All rights reserved, see [LICENSE](LICENSE).
+
+The Linear style uses the [Inter](https://github.com/rsms/inter) font, under the SIL Open Font License 1.1 (`src/client/resources/assets/caveqol/font/inter_license.txt`).

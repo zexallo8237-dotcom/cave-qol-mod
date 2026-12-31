@@ -89,6 +89,11 @@ public final class TimersPanel extends Panel {
 	}
 
 	@Override
+	boolean headed() {
+		return grouped || !strip();
+	}
+
+	@Override
 	protected boolean measure(Font font, boolean settings) {
 		rows = received.isEmpty() && settings ? List.of(row("#weather", 'a', 192, "&6Rich Veins"), row("#guild", 'w', 2480, "New guild quests"),
 				row("#paper", 'r', 0, "Commission change"), row("#surge", 'w', 24, "Copper Surge")) : received;
@@ -118,7 +123,7 @@ public final class TimersPanel extends Panel {
 		if (grouped || !strip()) {
 			icon(g, "timers", 4, 3);
 			g.text(font, "Timers", TEXT, 7, WHITE, true);
-			g.fill(4, 21, w - 4, 22, line);
+			Look.fill(g, 4, 21, w - 4, 22, line);
 		}
 		if (strip()) {
 			int top = grouped ? HEAD - 2 : 0;
@@ -127,7 +132,7 @@ public final class TimersPanel extends Panel {
 			int hover = over ? hovered() : -1;
 			for (Row r : rows) {
 				if (hover >= 0 && r == rows.get(hover)) {
-					g.fill(xx, top + 1, xx + cell, h - 1, 0x28FFFFFF);
+					Look.fill(g, xx, top + 1, xx + cell, h - 1, 0x28FFFFFF);
 				}
 				rowIcon(g, r.icon(), xx + cell / 2 - 8, top + 3);
 				String time = r.time();
@@ -140,7 +145,7 @@ public final class TimersPanel extends Panel {
 		int hover = over ? hovered() : -1;
 		for (Row r : rows) {
 			if (hover >= 0 && r == rows.get(hover)) {
-				g.fill(1, yy - 1, w - 1, yy + ROW - 1, 0x28FFFFFF);
+				Look.fill(g, 1, yy - 1, w - 1, yy + ROW - 1, 0x28FFFFFF);
 			}
 			rowIcon(g, r.icon(), 4, yy);
 			g.text(font, r.name(), TEXT, yy + 4, WHITE, true);

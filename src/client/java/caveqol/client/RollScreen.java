@@ -160,11 +160,12 @@ public final class RollScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, 0x96000000);
+		Look.fill(g, 0, 0, width, height, 0x96000000);
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
+		Look.begin(1);
 		x = (width - W) / 2;
 		y = (height - H) / 2;
 		cx = x + W / 2;
@@ -175,8 +176,7 @@ public final class RollScreen extends Screen {
 		if (done) {
 			tell();
 		}
-		g.fill(x, y, x + W, y + H, BG);
-		g.outline(x, y, W, H, done ? alpha(win.color(), 1) : 0xFF5C5C68);
+		Look.box(g, x, y, W, H, BG, done ? alpha(win.color(), 1) : 0xFF5C5C68);
 		g.enableScissor(x + 1, y + 1, x + W - 1, y + H - 1);
 		if (done) {
 			if (style == 2) {
@@ -195,36 +195,42 @@ public final class RollScreen extends Screen {
 		g.nextStratum();
 		if (done) {
 			float a = Math.min(1, 0.05f + u * 3);
-			g.centeredText(font, fresh ? "NEW!" : "Already unlocked", cx, y + 9, alpha(fresh ? win.color() : 0xA0A0A8, a));
+			g.centeredText(Look.font(), fresh ? "NEW!" : "Already unlocked", cx, y + 9, alpha(fresh ? win.color() : 0xA0A0A8, a));
 			big(g, win.name, cx, y + 147, alpha(win.color(), a));
-			g.centeredText(font, Component.literal(RARITIES[win.rarity].toUpperCase()).withStyle(net.minecraft.ChatFormatting.BOLD), cx, y + 162, alpha(win.color(), a));
+			g.centeredText(Look.font(), Component.literal(RARITIES[win.rarity].toUpperCase()).withStyle(net.minecraft.ChatFormatting.BOLD), cx, y + 162, alpha(win.color(), a));
 		} else {
-			g.centeredText(font, "Drawing...", cx, y + 9, 0xFFEBEBF0);
-			g.centeredText(font, "Click to skip", cx, y + 158, 0xFF6E6E78);
+			g.centeredText(Look.font(), "Drawing...", cx, y + 9, 0xFFEBEBF0);
+			g.centeredText(Look.font(), "Click to skip", cx, y + 158, 0xFF6E6E78);
 		}
 		g.disableScissor();
 		g.nextStratum();
-		g.text(font, dust + " Trophy Dust", x + 10, y + H - 17, 0xFFFFD65A, true);
+		g.text(Look.font(), dust + " Trophy Dust", x + 10, y + H - 17, 0xFFFFD65A, true);
 		button(g, "Back", x + W - 58, 50, true, mx, my);
 		button(g, "Draw Again (" + price + ")", x + W - 160, 96, done && why.isEmpty(), mx, my);
 		if (done && !why.isEmpty()) {
-			g.centeredText(font, why, cx, y + 173, 0xFFFF7878);
+			g.centeredText(Look.font(), why, cx, y + 173, 0xFFFF7878);
 		}
 	}
 
 	private void button(GuiGraphicsExtractor g, String text, int bx, int bw, boolean active, int mx, int my) {
 		int by = y + H - 22;
 		boolean over = active && mx >= bx && mx < bx + bw && my >= by && my < by + 16;
-		g.fill(bx, by, bx + bw, by + 16, over ? 0xFF3C3C45 : 0xFF26262C);
-		g.outline(bx, by, bw, 16, over ? 0xFFB4B4BE : 0xFF5C5C68);
-		g.centeredText(font, text, bx + bw / 2, by + 4, active ? 0xFFFFFFFF : 0xFF6E6E78);
+		if (Look.classic()) {
+			g.fill(bx, by, bx + bw, by + 16, over ? 0xFF3C3C45 : 0xFF26262C);
+			g.outline(bx, by, bw, 16, over ? 0xFFB4B4BE : 0xFF5C5C68);
+		} else if (active && !text.equals("Back")) {
+			Look.primary(g, bx, by, bw, 16, over);
+		} else {
+			Look.button(g, bx, by, bw, 16, over);
+		}
+		g.centeredText(Look.font(), text, bx + bw / 2, by + 4, active ? 0xFFFFFFFF : 0xFF6E6E78);
 	}
 
 	private void big(GuiGraphicsExtractor g, String text, int bx, int by, int color) {
 		g.pose().pushMatrix();
 		g.pose().translate(bx, by);
 		g.pose().scale(1.5f, 1.5f);
-		g.centeredText(font, text, 0, 0, color);
+		g.centeredText(Look.font(), text, 0, 0, color);
 		g.pose().popMatrix();
 	}
 
@@ -271,25 +277,25 @@ public final class RollScreen extends Screen {
 			g.pose().translate(cx + dx, cy);
 			int base = 0xFF000000 | mix(0x24262D, p.color(), 0.1f);
 			g.fillGradient(-z, -z, z, z, base, 0xFF000000 | mix(0x24262D, p.color(), 0.45f));
-			g.fill(-z, z - 3, z, z, 0xFF000000 | p.color());
+			Look.fill(g, -z, z - 3, z, z, 0xFF000000 | p.color());
 			g.pose().popMatrix();
 			icon(g, p, cx + dx, cy - 2, mine ? 42 : 34);
 		}
 		g.nextStratum();
 		if (done) {
-			g.fill(x + 1, cy - 26, cx - 29, cy + 26, 0xB4111217);
-			g.fill(cx + 29, cy - 26, x + W - 1, cy + 26, 0xB4111217);
+			Look.fill(g, x + 1, cy - 26, cx - 29, cy + 26, 0xB4111217);
+			Look.fill(g, cx + 29, cy - 26, x + W - 1, cy + 26, 0xB4111217);
 		}
 		for (int i = 0; i < 40; i++) {
 			int fade = alpha(BG, 1 - i / 40f);
-			g.fill(x + 1 + i, cy - 30, x + 2 + i, cy + 30, fade);
-			g.fill(x + W - 2 - i, cy - 30, x + W - 1 - i, cy + 30, fade);
+			Look.fill(g, x + 1 + i, cy - 30, x + 2 + i, cy + 30, fade);
+			Look.fill(g, x + W - 2 - i, cy - 30, x + W - 1 - i, cy + 30, fade);
 		}
 		if (!done) {
-			g.fill(cx - 1, cy - 34, cx + 1, cy + 34, 0xFF000000 | GOLD);
+			Look.fill(g, cx - 1, cy - 34, cx + 1, cy + 34, 0xFF000000 | GOLD);
 			for (int i = 0; i < 5; i++) {
-				g.fill(cx - 5 + i, cy - 38 + i, cx + 5 - i, cy - 37 + i, 0xFF000000 | GOLD);
-				g.fill(cx - 5 + i, cy + 37 - i, cx + 5 - i, cy + 38 - i, 0xFF000000 | GOLD);
+				Look.fill(g, cx - 5 + i, cy - 38 + i, cx + 5 - i, cy - 37 + i, 0xFF000000 | GOLD);
+				Look.fill(g, cx - 5 + i, cy + 37 - i, cx + 5 - i, cy + 38 - i, 0xFF000000 | GOLD);
 			}
 		}
 	}
@@ -297,12 +303,12 @@ public final class RollScreen extends Screen {
 	/** Slot: tre rulli che si fermano uno alla volta. */
 	private void slots(GuiGraphicsExtractor g, float t, float u, boolean done) {
 		boolean lit = done && (u > 1.6f || (int) (u * 8) % 2 == 0);
-		g.fill(cx - 94, cy - 57, cx + 94, cy + 57, 0xFF5C421E);
-		g.fill(cx - 91, cy - 54, cx + 91, cy + 54, lit ? 0xFFFFDC6E : 0xFF967034);
-		g.fill(cx - 87, cy - 50, cx + 87, cy + 50, 0xFF281E12);
+		Look.fill(g, cx - 94, cy - 57, cx + 94, cy + 57, 0xFF5C421E);
+		Look.fill(g, cx - 91, cy - 54, cx + 91, cy + 54, lit ? 0xFFFFDC6E : 0xFF967034);
+		Look.fill(g, cx - 87, cy - 50, cx + 87, cy + 50, 0xFF281E12);
 		for (int q = 0; q < 3; q++) {
 			int left = cx - 85 + q * 58;
-			g.fill(left, cy - 48, left + 54, cy + 48, 0xFF1A1C22);
+			Look.fill(g, left, cy - 48, left + 54, cy + 48, 0xFF1A1C22);
 			float pos = t < STOPS[q] ? WIN * ease(t / STOPS[q], 2.4f) : WIN + 0.16f * (float) Math.sin(Math.min(1, (t - STOPS[q]) / 0.25f) * Math.PI);
 			if (t >= STOPS[q] && heard < q) {
 				heard = q;
@@ -321,11 +327,11 @@ public final class RollScreen extends Screen {
 		int shade = done ? 0xC8 : 0xA0;
 		for (int i = 0; i < 26; i++) {
 			int c = (done ? shade : shade * (26 - i) / 26) << 24 | 0x0A0A0D;
-			g.fill(cx - 85, cy - 48 + i, cx + 85, cy - 47 + i, c);
-			g.fill(cx - 85, cy + 47 - i, cx + 85, cy + 48 - i, c);
+			Look.fill(g, cx - 85, cy - 48 + i, cx + 85, cy - 47 + i, c);
+			Look.fill(g, cx - 85, cy + 47 - i, cx + 85, cy + 48 - i, c);
 		}
 		int line = 0xFF000000 | (done ? win.color() : GOLD);
-		g.outline(cx - 91, cy - 21, 182, 42, line);
+		Look.outline(g, cx - 91, cy - 21, 182, 42, line);
 	}
 
 	/** Geode: trema, si crepa con il colore della rarità e si spacca. */
@@ -365,7 +371,7 @@ public final class RollScreen extends Screen {
 							rock = mix(color, 0xFFFFFF, 0.5f);
 						}
 					}
-					g.fill(c * 8 - 40, r * 8 - 40, c * 8 - 32, r * 8 - 32, 0xFF000000 | rock);
+					Look.fill(g, c * 8 - 40, r * 8 - 40, c * 8 - 32, r * 8 - 32, 0xFF000000 | rock);
 				}
 			}
 			g.pose().popMatrix();
@@ -388,7 +394,7 @@ public final class RollScreen extends Screen {
 		icon(g, win, cx, cy + 2 * (float) Math.sin(u * 2.5f), 16 + 44 * pop);
 		if (u < 0.25f) {
 			g.nextStratum();
-			g.fill(x + 1, y + 1, x + W - 1, y + H - 1, alpha(0xFFFFFF, 0.85f * (1 - u * 4)));
+			Look.fill(g, x + 1, y + 1, x + W - 1, y + H - 1, alpha(0xFFFFFF, 0.85f * (1 - u * 4)));
 		}
 	}
 
@@ -420,7 +426,7 @@ public final class RollScreen extends Screen {
 		g.pose().translate(sx, sy);
 		g.pose().scale(size, size);
 		g.pose().translate(-0.5f, -0.5f);
-		g.fill(0, 0, 1, 1, color);
+		Look.fill(g, 0, 0, 1, 1, color);
 		g.pose().popMatrix();
 	}
 

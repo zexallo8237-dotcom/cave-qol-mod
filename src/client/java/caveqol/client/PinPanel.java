@@ -210,7 +210,7 @@ public final class PinPanel extends Panel {
 			g.item(pin.icon, 4, 3);
 		}
 		g.text(font, pin.title, 24, 7, WHITE, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 		int yy = HEAD - 1;
 		if (pin.note != null) {
 			g.text(font, pin.note, 6, yy + 1, WHITE, true);
@@ -222,29 +222,29 @@ public final class PinPanel extends Panel {
 			int xx = 4 + r.depth() * INDENT;
 			int cy = yy + 8;
 			if (i == hover && r.arrow()) {
-				g.fill(1, yy - 1, w - 1, yy + rh - 1, 0x28FFFFFF);
+				Look.fill(g, 1, yy - 1, w - 1, yy + rh - 1, 0x28FFFFFF);
 			}
 			// linee dalla freccia della ricetta aperta ai suoi materiali
 			for (int l = 1; l <= r.depth(); l++) {
 				int lx = 4 + l * INDENT - 9;
 				boolean more = more(i, l);
 				if (l == r.depth()) {
-					g.fill(lx, yy - 1, lx + 1, more ? yy + rh - 1 : cy + 1, TREE);
-					g.fill(lx + 1, cy, r.arrow() ? xx + 1 : xx + 8, cy + 1, TREE);
+					Look.fill(g, lx, yy - 1, lx + 1, more ? yy + rh - 1 : cy + 1, TREE);
+					Look.fill(g, lx + 1, cy, r.arrow() ? xx + 1 : xx + 8, cy + 1, TREE);
 				} else if (more) {
-					g.fill(lx, yy - 1, lx + 1, yy + rh - 1, TREE);
+					Look.fill(g, lx, yy - 1, lx + 1, yy + rh - 1, TREE);
 				}
 			}
 			if (r.arrow()) {
 				boolean children = i + 1 < rows.size() && rows.get(i + 1).depth() > r.depth();
 				if (r.open() && children) {
-					g.fill(xx + 3, cy + 4, xx + 4, yy + rh - 1, TREE);
+					Look.fill(g, xx + 3, cy + 4, xx + 4, yy + rh - 1, TREE);
 				}
 				for (int k = 0; k < 4; k++) {
 					if (r.open()) {
-						g.fill(xx + k, cy - 1 + k, xx + 7 - k, cy + k, ARROW);
+						Look.fill(g, xx + k, cy - 1 + k, xx + 7 - k, cy + k, ARROW);
 					} else {
-						g.fill(xx + 2 + k, cy - 3 + k, xx + 3 + k, cy + 4 - k, ARROW);
+						Look.fill(g, xx + 2 + k, cy - 3 + k, xx + 3 + k, cy + 4 - k, ARROW);
 					}
 				}
 			}
@@ -264,7 +264,7 @@ public final class PinPanel extends Panel {
 			int top = HEAD;
 			int size = h - top - 3;
 			int bar = top + size * from / rows.size();
-			g.fill(w - 3, bar, w - 1, bar + Math.max(6, size * shown / rows.size()), ARROW);
+			Look.fill(g, w - 3, bar, w - 1, bar + Math.max(6, size * shown / rows.size()), ARROW);
 		}
 	}
 

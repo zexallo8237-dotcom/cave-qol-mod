@@ -136,18 +136,18 @@ public final class BotPanel extends Panel {
 		icon(g, "bot", 4, 3);
 		g.text(font, "CaveBot", TEXT, 7, WHITE, true);
 		g.text(font, shown.now(), right - font.width(shown.now()), 7, BLUE, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 		int y = HEAD - 1;
 		if (!shown.done().equals("-")) {
 			g.item(item(shown.done()), 5, y);
 			text(g, font, name(shown.done()), y + 4, right - 14, GRAY);
 			check(g, right - 8, y + 4);
-			g.fill(12, y + 17, 13, y + ROW - 1, line);
+			Look.fill(g, 12, y + 17, 13, y + ROW - 1, line);
 			y += ROW;
 		}
 		goal(g, font, shown.goal(), y, right);
 		if (!shown.next().isEmpty()) {
-			g.fill(12, y + 17, 13, y + NOW_ROW - 1, line);
+			Look.fill(g, 12, y + 17, 13, y + NOW_ROW - 1, line);
 		}
 		y += NOW_ROW;
 		for (int i = 0; i < shown.next().size(); i++) {
@@ -155,7 +155,7 @@ public final class BotPanel extends Panel {
 			g.item(item(k), 5, y);
 			text(g, font, name(k), y + 4, right, WHITE);
 			if (i < shown.next().size() - 1) {
-				g.fill(12, y + 17, 13, y + ROW - 1, line);
+				Look.fill(g, 12, y + 17, 13, y + ROW - 1, line);
 			}
 			y += ROW;
 		}
@@ -164,7 +164,7 @@ public final class BotPanel extends Panel {
 			return;
 		}
 		y -= 3;
-		g.fill(4, y, w - 4, y + 1, line);
+		Look.fill(g, 4, y, w - 4, y + 1, line);
 		y += 5;
 		g.text(font, "Extra", right - font.width("Extra"), y, GRAY, true);
 		if (x.active()) {
@@ -183,8 +183,7 @@ public final class BotPanel extends Panel {
 		if (o.none()) {
 			return;
 		}
-		g.fill(LEFT, y + 11, right, y + 14, 0xFF3A3A42);
-		g.fill(LEFT, y + 11, LEFT + (right - LEFT) * o.percent() / 100, y + 14, o.waiting() ? ORANGE : BAR);
+		Look.bar(g, LEFT, y + 11, right - LEFT, 3, o.percent() / 100.0, 0xFF3A3A42, o.waiting() ? ORANGE : BAR);
 		text(g, font, needs(o), y + 17, right, o.waiting() ? ORANGE : WHITE);
 	}
 
@@ -195,7 +194,7 @@ public final class BotPanel extends Panel {
 	private static void check(GuiGraphicsExtractor g, int x, int y) {
 		int[] dy = {3, 4, 5, 4, 3, 2, 1};
 		for (int i = 0; i < dy.length; i++) {
-			g.fill(x + i, y + dy[i], x + i + 1, y + dy[i] + 2, GREEN);
+			Look.fill(g, x + i, y + dy[i], x + i + 1, y + dy[i] + 2, GREEN);
 		}
 	}
 }

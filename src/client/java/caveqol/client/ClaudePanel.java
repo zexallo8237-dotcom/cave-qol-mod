@@ -197,7 +197,7 @@ public final class ClaudePanel extends Panel {
 		g.text(font, "Claude", TEXT, 7, WHITE, true);
 		String status = status();
 		g.text(font, status, right - font.width(status), 7, status.equals("Your turn") ? GOLD : status.equals("Done") ? GREEN : GRAY, true);
-		g.fill(4, 21, w - 4, 22, line);
+		Look.fill(g, 4, 21, w - 4, 22, line);
 		int size = shown.steps().size();
 		String count = (shown.state().equals("done") ? size : Math.min(shown.step(), size)) + "/" + size;
 		g.text(font, count, right - font.width(count), HEAD, WHITE, true);
@@ -207,7 +207,7 @@ public final class ClaudePanel extends Panel {
 		for (int i = 0; i < size; i++) {
 			int from = 5 + (bar + 2) * i / size;
 			int to = 5 + (bar + 2) * (i + 1) / size - 2;
-			g.fill(from, HEAD + 11, to, HEAD + 14, i < finished() ? 0xFF46DC78 : i == finished() && working() ? 0xFF5C9BFF : 0xFF3A3A42);
+			Look.fill(g, from, HEAD + 11, to, HEAD + 14, i < finished() ? 0xFF46DC78 : i == finished() && working() ? 0xFF5C9BFF : 0xFF3A3A42);
 		}
 		int yy = HEAD + 18;
 		if (working()) {
@@ -232,7 +232,7 @@ public final class ClaudePanel extends Panel {
 			}
 		}
 		if (!shown.next().isEmpty()) {
-			g.fill(4, yy + 1, w - 4, yy + 2, line);
+			Look.fill(g, 4, yy + 1, w - 4, yy + 2, line);
 			g.text(font, "Up next", 5, yy + 6, GRAY, true);
 			yy += 17;
 			for (String s : shown.next()) {
@@ -258,12 +258,12 @@ public final class ClaudePanel extends Panel {
 			return y;
 		}
 		int end = y + agents.size() * 11;
-		g.fill(8, before ? y - 3 : y + 3, 9, after ? end : end - 8, 0xFF5C9BFF);
+		Look.fill(g, 8, before ? y - 3 : y + 3, 9, after ? end : end - 8, 0xFF5C9BFF);
 		int text = agentText(font);
 		int mark = w - 13;
 		for (Agent a : agents) {
 			int color = AGENT_COLORS[a.color()][0];
-			g.fill(8, y + 3, 15, y + 4, color);
+			Look.fill(g, 8, y + 3, 15, y + 4, color);
 			robot(g, 16, y, a);
 			g.text(font, font.plainSubstrByWidth(a.name(), AGENT_NAME), 28, y, color, true);
 			g.text(font, font.plainSubstrByWidth(a.text(), mark - 1 - text), text, y, a.state() == 'd' ? GRAY : a.state() == 'a' ? GOLD : WHITE, true);
@@ -276,22 +276,22 @@ public final class ClaudePanel extends Panel {
 	/** Robottino 9×7: occhi azzurri = lavora, gialli socchiusi = aspetta, verdi contenti = finito. */
 	private static void robot(GuiGraphicsExtractor g, int x, int y, Agent a) {
 		int light = AGENT_COLORS[a.color()][0];
-		g.fill(x + 4, y, x + 5, y + 1, light);
-		g.fill(x + 1, y + 1, x + 8, y + 2, light);
-		g.fill(x, y + 2, x + 1, y + 6, light);
-		g.fill(x + 8, y + 2, x + 9, y + 6, light);
-		g.fill(x + 1, y + 2, x + 8, y + 6, 0xFF1A1A1F);
-		g.fill(x + 1, y + 6, x + 8, y + 7, AGENT_COLORS[a.color()][1]);
+		Look.fill(g, x + 4, y, x + 5, y + 1, light);
+		Look.fill(g, x + 1, y + 1, x + 8, y + 2, light);
+		Look.fill(g, x, y + 2, x + 1, y + 6, light);
+		Look.fill(g, x + 8, y + 2, x + 9, y + 6, light);
+		Look.fill(g, x + 1, y + 2, x + 8, y + 6, 0xFF1A1A1F);
+		Look.fill(g, x + 1, y + 6, x + 8, y + 7, AGENT_COLORS[a.color()][1]);
 		for (int eye = x + 2; eye <= x + 5; eye += 3) {
 			if (a.state() == 'd') {
 				boolean left = eye == x + 2;
-				g.fill(left ? eye + 1 : eye, y + 3, left ? eye + 2 : eye + 1, y + 4, GREEN);
-				g.fill(left ? eye : eye + 1, y + 4, left ? eye + 1 : eye + 2, y + 5, GREEN);
+				Look.fill(g, left ? eye + 1 : eye, y + 3, left ? eye + 2 : eye + 1, y + 4, GREEN);
+				Look.fill(g, left ? eye : eye + 1, y + 4, left ? eye + 1 : eye + 2, y + 5, GREEN);
 			} else if (a.state() == 'a') {
-				g.fill(eye, y + 4, eye + 2, y + 5, GOLD);
+				Look.fill(g, eye, y + 4, eye + 2, y + 5, GOLD);
 			} else {
-				g.fill(eye, y + 3, eye + 2, y + 4, BLUE);
-				g.fill(eye, y + 4, eye + 2, y + 5, 0xFF3893AA);
+				Look.fill(g, eye, y + 3, eye + 2, y + 4, BLUE);
+				Look.fill(g, eye, y + 4, eye + 2, y + 5, 0xFF3893AA);
 			}
 		}
 	}
@@ -301,17 +301,17 @@ public final class ClaudePanel extends Panel {
 		if (state < 0) {
 			int[] dy = {3, 4, 5, 4, 3, 2, 1};
 			for (int i = 0; i < dy.length; i++) {
-				g.fill(x + i, y + dy[i], x + i + 1, y + dy[i] + 2, GREEN);
+				Look.fill(g, x + i, y + dy[i], x + i + 1, y + dy[i] + 2, GREEN);
 			}
 		} else if (state == 0) {
 			for (int i = 0; i < 4; i++) {
-				g.fill(x + 1 + i, y + i, x + 2 + i, y + 7 - i, BLUE);
+				Look.fill(g, x + 1 + i, y + i, x + 2 + i, y + 7 - i, BLUE);
 			}
 		} else if (state == 2) {
-			g.fill(x + 1, y + 1, x + 3, y + 6, GOLD);
-			g.fill(x + 4, y + 1, x + 6, y + 6, GOLD);
+			Look.fill(g, x + 1, y + 1, x + 3, y + 6, GOLD);
+			Look.fill(g, x + 4, y + 1, x + 6, y + 6, GOLD);
 		} else {
-			g.outline(x + 1, y + 1, 5, 5, 0xFF5C5C68);
+			Look.outline(g, x + 1, y + 1, 5, 5, 0xFF5C5C68);
 		}
 	}
 }

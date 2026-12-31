@@ -1,0 +1,19 @@
+{
+ "providers": [
+  {
+   "type": "ttf",
+   "file": "caveqol:inter.otf",
+   "size": 9.0,
+   "oversample": 1.0,
+   "shift": [
+    0.0,
+    0.0
+   ],
+   "skip": "\u258f\u258e"
+  },
+  {
+   "type": "reference",
+   "id": "minecraft:default"
+  }
+ ]
+}
