@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -122,6 +123,17 @@ public class Config {
 	/** MergeAnim.NAMES */
 	public int mergeAnimation = 0;
 	/** Posizione di un riquadro (Panel): x e y da 0 a 1, dimensione in %. */
+	/** Posto di un'icona: lato dello schermo e altezza, da 0 (in alto) a 1. */
+	public static class Icon {
+		public boolean right;
+		public float y;
+
+		Icon(boolean right, float y) {
+			this.right = right;
+			this.y = y;
+		}
+	}
+
 	public static class Spot {
 		public boolean show = true;
 		public float x;
@@ -223,6 +235,8 @@ public class Config {
 	public int hideInMenus = 0;
 	/** Con un menu aperto, da quella parte: Dock.IN_MENUS. */
 	public int inMenus = 0;
+	/** Icone dei riquadri nei menu spostate dal giocatore (Dock.tabs), per nome del riquadro. */
+	public Map<String, Icon> icons = new HashMap<>();
 	/** La ricetta fissata resta aperta anche nei menu. */
 	public boolean pinInMenus = true;
 	/** Striscia colorata a sinistra, un colore per riquadro (Panel.accent). */
@@ -277,6 +291,7 @@ public class Config {
 			now.get(i).gap = false;
 		}
 		attachBoard(false);
+		icons.clear();
 	}
 
 	/** Aspetto e unione di tutti i riquadri; i gruppi restano. */
@@ -498,6 +513,11 @@ public class Config {
 		goals = fix(goals, d.goals);
 		goalStyle = Math.clamp(goalStyle, 0, GoalsPanel.STYLES.length - 1);
 		compass = Math.clamp(compass, 0, Compass.MODES.length - 1);
+		if (icons == null) {
+			icons = new HashMap<>();
+		}
+		icons.values().removeIf(i -> i == null);
+		icons.values().forEach(i -> i.y = Float.isFinite(i.y) ? Math.clamp(i.y, 0f, 1f) : 0);
 		if (lockedItems == null) {
 			lockedItems = new ArrayList<>();
 		}

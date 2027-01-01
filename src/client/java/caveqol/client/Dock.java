@@ -1,7 +1,10 @@
 package caveqol.client;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import com.mojang.blaze3d.platform.Window;
@@ -194,7 +197,7 @@ public final class Dock {
 
 	private static List<Group> groups = List.of();
 	/** Con un menu aperto i riquadri dalla parte di JEI sono icone sul bordo dello schermo. */
-	private record Tab(Panel panel, boolean right, int x, int y) {
+	private record Tab(Panel panel, boolean right, int slot, int x, int y) {
 		boolean covers(double mx, double my) {
 			return mx >= x && my >= y && mx < x + TAB_W && my < y + TAB_H;
 		}
@@ -211,6 +214,18 @@ public final class Dock {
 	private static Group flying;
 	private static long flySeen;
 	private static boolean flyKept;
+	/** Icona presa con il mouse (il clic si decide quando si lascia), dove, e se si è già mossa. */
+	private static Panel icon;
+	private static double iconX;
+	private static double iconY;
+	private static boolean iconMoved;
+	/** Le icone che si spostano insieme (con Shift tutta la fila) e il posto da cui sono partite. */
+	private static final Map<Panel, Tab> iconFrom = new LinkedHashMap<>();
+	/** Dove si vede ogni icona mentre scivola verso il suo posto, e quando è stata disegnata l'ultima volta. */
+	private record Shown(double x, double y, long time) {
+	}
+
+	private static final Map<Panel, Shown> iconAt = new HashMap<>();
 	private static List<net.minecraft.client.renderer.Rect2i> areas = List.of();
 	private static Drag drag = Drag.NONE;
 	private static Panel held;
@@ -618,8 +633,7 @@ public final class Dock {
 			}
 		}
 		List<Tab> all = new ArrayList<>();
-		tabs(right, true, all);
-		tabs(left, false, all);
+		tabs(right, left, list, all);
 		tabs = all;
 		for (Group pin : open) {
 			beside(pin);
@@ -637,13 +651,122 @@ public final class Dock {
 		groups = list;
 	}
 
-	/** Le icone una sotto l'altra sul bordo; se non ci stanno, un'altra fila verso l'interno. */
-	private static void tabs(List<Panel> panels, boolean right, List<Tab> out) {
-		int rows = Math.max(1, (screenH() - JEI_TOP - JEI_BOTTOM) / TAB_H);
-		for (int i = 0; i < panels.size(); i++) {
-			int row = i / rows;
-			out.add(new Tab(panels.get(i), right, right ? screenW() - TAB_W * (row + 1) : TAB_W * row, JEI_TOP + i % rows * TAB_H));
+	/** Quante icone stanno in una fila. */
+	private static int rows() {
+		return Math.max(1, (screenH() - JEI_TOP - JEI_BOTTOM) / TAB_H);
+	}
+
+	private static Tab at(Panel p, boolean right, int slot) {
+		int row = slot / rows();
+		return new Tab(p, right, slot, right ? screenW() - TAB_W * (row + 1) : TAB_W * row, JEI_TOP + slot % rows() * TAB_H);
+	}
+
+	/**
+	 * Le icone una sotto l'altra sul bordo; se non ci stanno, un'altra fila verso l'interno. Prima quelle che si stanno
+	 * trascinando, poi quelle spostate dal giocatore (Config.icons), poi le altre nei primi posti liberi.
+	 */
+	private static void tabs(List<Panel> right, List<Panel> left, List<Group> open, List<Tab> out) {
+		int last = rows() - 1;
+		List<Panel> all = new ArrayList<>(right);
+		all.addAll(left);
+		if (iconMoved && all.contains(icon)) {
+			boolean side = mouseX() > screenW() / 2f;
+			int by = slot(mouseY()) - iconFrom.get(icon).slot;
+			int min = iconFrom.values().stream().mapToInt(Tab::slot).min().orElse(0);
+			int max = iconFrom.values().stream().mapToInt(Tab::slot).max().orElse(0);
+			by = max > last && iconFrom.size() > 1 ? 0 : Math.clamp(by, -min, Math.max(-min, last - max));
+			for (Tab from : iconFrom.values()) {
+				if (all.remove(from.panel)) {
+					put(from.panel, side, iconFrom.size() == 1 ? slot(mouseY()) : from.slot + by, open, out);
+				}
+			}
 		}
+		for (Panel p : List.copyOf(all)) {
+			Config.Icon saved = Config.get().icons.get(p.id);
+			if (saved == null) {
+				continue;
+			}
+			all.remove(p);
+			int slot = Math.round(saved.y * last);
+			boolean side = saved.right;
+			Tab from = iconMoved ? iconFrom.get(icon) : null;
+			if (from != null && iconFrom.size() == 1 && taken(side, slot, out)) {
+				// prende il posto di quella che le è stata messa sopra
+				side = from.right;
+				slot = from.slot;
+			}
+			put(p, side, slot, open, out);
+		}
+		for (Panel p : all) {
+			int slot = 0;
+			while (!free(p, right.contains(p), slot, open, out)) {
+				slot++;
+			}
+			out.add(at(p, right.contains(p), slot));
+		}
+	}
+
+	private static int slot(double y) {
+		return Math.clamp((int) Math.floor((y - JEI_TOP) / TAB_H), 0, rows() - 1);
+	}
+
+	private static boolean taken(boolean right, int slot, List<Tab> out) {
+		return out.stream().anyMatch(t -> t.right == right && t.slot == slot);
+	}
+
+	/** Libero da altre icone e dai riquadri aperti; oltre tre file ci si sovrappone. */
+	private static boolean free(Panel p, boolean right, int slot, List<Group> open, List<Tab> out) {
+		if (taken(right, slot, out)) {
+			return false;
+		}
+		Tab t = at(p, right, slot);
+		return slot >= rows() * 3 || open.stream().noneMatch(group -> group.touches(t.x, t.y, TAB_W, TAB_H));
+	}
+
+	/** Nel posto voluto, o in quello libero più vicino. */
+	private static void put(Panel p, boolean right, int slot, List<Group> open, List<Tab> out) {
+		for (int d = 0; d < rows(); d++) {
+			for (int s : new int[] {slot + d, slot - d}) {
+				if (s >= 0 && s < rows() && free(p, right, s, open, out)) {
+					out.add(at(p, right, s));
+					return;
+				}
+			}
+		}
+		int s = taken(right, slot, out) ? rows() : slot;
+		while (taken(right, s, out)) {
+			s++;
+		}
+		out.add(at(p, right, s));
+	}
+
+	/** Lasciata un'icona: un clic apre o chiude il suo riquadro, altrimenti resta dov'è adesso. */
+	private static void dropIcon() {
+		if (iconMoved) {
+			int last = Math.max(1, rows() - 1);
+			for (Tab t : tabs) {
+				if (iconFrom.containsKey(t.panel) || Config.get().icons.containsKey(t.panel.id)) {
+					Config.get().icons.put(t.panel.id, new Config.Icon(t.right, Math.min(1, t.slot / (float) last)));
+				}
+			}
+			Config.save();
+		} else {
+			keep(icon);
+		}
+		leaveIcon();
+	}
+
+	private static void leaveIcon() {
+		icon = null;
+		iconMoved = false;
+		iconFrom.clear();
+	}
+
+	/** Un clic tiene aperto il riquadro, un altro lo chiude. */
+	private static void keep(Panel panel) {
+		flyKept = !(flyKept && fly == panel);
+		fly = panel;
+		flySeen = System.currentTimeMillis();
 	}
 
 	/** La ricetta fissata lascia libere le icone e le righe di JEI in alto e in basso. */
@@ -673,7 +796,7 @@ public final class Dock {
 
 	/** Apre il riquadro dell'icona sotto il mouse; si chiude poco dopo che il mouse se ne va. */
 	private static void hover(boolean mouse) {
-		if (!mouse || tabs.isEmpty()) {
+		if (!mouse || tabs.isEmpty() || iconMoved) {
 			fly = null;
 			flyKept = false;
 			return;
@@ -695,24 +818,51 @@ public final class Dock {
 	}
 
 	private static void tabs(GuiGraphicsExtractor g) {
-		Tab over = drag == Drag.NONE ? tab() : null;
+		Tab over = drag == Drag.NONE && icon == null ? tab() : null;
+		long now = System.currentTimeMillis();
 		for (Tab t : tabs) {
-			boolean on = t == over || t.panel == fly;
-			g.nextStratum();
-			Look.fill(g, t.x, t.y, t.x + TAB_W, t.y + TAB_H, on ? 0xF03C3C45 : 0xE0121216);
-			int line = line(0);
-			// una linea sola tra un'icona e l'altra
-			boolean last = tabs.stream().noneMatch(o -> o.x == t.x && o.y == t.y + TAB_H);
-			Look.fill(g, t.x, t.y, t.x + TAB_W, t.y + 1, line);
-			if (last) {
-				Look.fill(g, t.x, t.y + TAB_H, t.x + TAB_W, t.y + TAB_H + 1, line);
+			if (iconMoved && iconFrom.containsKey(t.panel)) {
+				// il posto in cui andrà
+				g.nextStratum();
+				Look.fill(g, t.x, t.y, t.x + TAB_W, t.y + TAB_H, 0x8055DDFF);
+				continue;
 			}
-			Look.fill(g, t.right ? t.x : t.x + TAB_W - 1, t.y, t.right ? t.x + 1 : t.x + TAB_W, t.y + TAB_H, line);
-			if (t.panel.accent() != 0) {
-				Look.fill(g, t.right ? t.x : t.x + TAB_W - 2, t.y + 1, t.right ? t.x + 2 : t.x + TAB_W, t.y + TAB_H, t.panel.accent());
+			Shown at = iconAt.get(t.panel);
+			if (at == null || now - at.time > 200 || !Config.get().animations) {
+				at = new Shown(t.x, t.y, now);
+			} else {
+				double keep = Math.exp((at.time - now) / 50.0);
+				at = new Shown(t.x + (at.x - t.x) * keep, t.y + (at.y - t.y) * keep, now);
 			}
-			SettingsScreen.icon(g, t.panel, t.right ? t.x + 4 : t.x + 1, t.y + 2);
+			iconAt.put(t.panel, at);
+			tab(g, t, (int) Math.round(at.x), (int) Math.round(at.y), t == over || t.panel == fly || t.panel == icon);
 		}
+		if (iconMoved) {
+			for (Tab from : iconFrom.values()) {
+				boolean right = mouseX() > screenW() / 2f;
+				int x = (int) Math.round(mouseX() - iconX + from.x);
+				int y = (int) Math.round(mouseY() - iconY + from.y);
+				tab(g, new Tab(from.panel, right, -1, x, y), x, y, true);
+				iconAt.put(from.panel, new Shown(x, y, now));
+			}
+		}
+	}
+
+	private static void tab(GuiGraphicsExtractor g, Tab t, int x, int y, boolean on) {
+		g.nextStratum();
+		Look.fill(g, x, y, x + TAB_W, y + TAB_H, on ? 0xF03C3C45 : 0xE0121216);
+		int line = line(0);
+		// una linea sola tra un'icona e l'altra
+		boolean last = y != t.y || t.slot < 0 || tabs.stream().noneMatch(o -> o.x == t.x && o.y == t.y + TAB_H);
+		Look.fill(g, x, y, x + TAB_W, y + 1, line);
+		if (last) {
+			Look.fill(g, x, y + TAB_H, x + TAB_W, y + TAB_H + 1, line);
+		}
+		Look.fill(g, t.right ? x : x + TAB_W - 1, y, t.right ? x + 1 : x + TAB_W, y + TAB_H, line);
+		if (t.panel.accent() != 0) {
+			Look.fill(g, t.right ? x : x + TAB_W - 2, y + 1, t.right ? x + 2 : x + TAB_W, y + TAB_H, t.panel.accent());
+		}
+		SettingsScreen.icon(g, t.panel, t.right ? x + 4 : x + 1, y + 2);
 	}
 
 	/** Mai più grande dello schermo. */
@@ -776,7 +926,7 @@ public final class Dock {
 	/** Spazio coperto dai riquadri: JEI sposta i suoi oggetti (JeiLink). */
 	static List<net.minecraft.client.renderer.Rect2i> areas() {
 		// mentre se ne trascina uno la lista di JEI non deve saltare di continuo
-		if (drag == Drag.NONE || areas.isEmpty()) {
+		if (drag == Drag.NONE && !iconMoved || areas.isEmpty()) {
 			List<net.minecraft.client.renderer.Rect2i> list = new ArrayList<>();
 			for (Tab t : tabs) {
 				list.add(new net.minecraft.client.renderer.Rect2i(t.x, t.y, TAB_W, TAB_H));
@@ -796,7 +946,7 @@ public final class Dock {
 
 	/** Il mouse è su un riquadro: il menu sotto non lo vede. */
 	public static boolean hovered() {
-		return drag != Drag.NONE || under(mouseX(), mouseY()) != null || tab() != null;
+		return drag != Drag.NONE || icon != null || under(mouseX(), mouseY()) != null || tab() != null;
 	}
 
 	/** Sposta in su o in giù y finché un avviso di w × h non copre più un riquadro visibile. */
@@ -820,8 +970,15 @@ public final class Dock {
 		if (!mouse) {
 			drag = Drag.NONE;
 			merge = null;
+			leaveIcon();
+		}
+		if (icon != null && !iconMoved) {
+			iconMoved = Math.abs(mouseX() - iconX) + Math.abs(mouseY() - iconY) > 4;
 		}
 		layout();
+		if (icon != null && tabs.stream().noneMatch(t -> t.panel == icon)) {
+			leaveIcon();
+		}
 		hover(mouse && onScreen(screen()));
 		if (drag != Drag.NONE && group(held) == null) {
 			drag = Drag.NONE;
@@ -1285,6 +1442,12 @@ public final class Dock {
 	/** @return true se il clic era su un riquadro: il menu sotto non lo riceve */
 	public static boolean button(int button, boolean pressed) {
 		if (!pressed) {
+			if (icon != null) {
+				if (button == 0) {
+					dropIcon();
+				}
+				return true;
+			}
 			if (drag == Drag.NONE) {
 				return false;
 			}
@@ -1298,15 +1461,23 @@ public final class Dock {
 		if (mc.player != null && !mc.player.containerMenu.getCarried().isEmpty()) {
 			return false;
 		}
-		if (drag != Drag.NONE) {
+		if (drag != Drag.NONE || icon != null) {
 			return true;
 		}
 		Tab tab = tab();
 		if (tab != null) {
-			// un clic lo tiene aperto, un altro lo chiude
-			flyKept = !(flyKept && fly == tab.panel);
-			fly = tab.panel;
-			flySeen = System.currentTimeMillis();
+			if (button != 0) {
+				keep(tab.panel);
+				return true;
+			}
+			icon = tab.panel;
+			iconX = mouseX();
+			iconY = mouseY();
+			for (Tab t : tabs) {
+				if (t == tab || mc.hasShiftDown() && t.right == tab.right) {
+					iconFrom.put(t.panel, t);
+				}
+			}
 			return true;
 		}
 		Group group = under(mouseX(), mouseY());
