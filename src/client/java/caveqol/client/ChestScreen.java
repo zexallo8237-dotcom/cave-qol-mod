@@ -262,9 +262,13 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int end = TOP + rows * CELL;
 		if (vanilla) {
 			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, 0, 0, 0, W, end, 256, 256, WHITE);
-			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 126, W, 96, 256, 256, WHITE);
 			g.text(Minecraft.getInstance().font, name, 8, 6, 0xFF404040, false);
-			g.text(Minecraft.getInstance().font, Component.translatable("container.inventory"), 8, end + 3, 0xFF404040, false);
+			if (inventory) {
+				g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 126, W, 96, 256, 256, WHITE);
+				g.text(Minecraft.getInstance().font, Component.translatable("container.inventory"), 8, end + 3, 0xFF404040, false);
+			} else {
+				g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 215, W, 7, 256, 256, WHITE);
+			}
 		} else {
 			paint(g, name, rows, items, inventory, apart, -1);
 		}
@@ -273,7 +277,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 				g.item(items.get(i), PAD + 1 + i % 9 * CELL, TOP + 1 + i / 9 * CELL);
 			}
 		}
-		if (!inventory && !vanilla) {
+		if (!inventory) {
 			return;
 		}
 		Inventory mine = Minecraft.getInstance().player.getInventory();

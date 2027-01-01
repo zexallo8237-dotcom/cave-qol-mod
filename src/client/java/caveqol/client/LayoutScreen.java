@@ -181,7 +181,7 @@ public final class LayoutScreen extends Screen {
 		g.textWithWordWrap(Look.font(), Component.literal(MENU_HELP[shown]), x + LIST, y + 46 + 4 * (ROW + 4) + 2, W - LIST - 10, SUB);
 		g.pose().pushMatrix();
 		g.pose().translate(x + 8, y + 25);
-		ChestScreen.sample(g, "Menu", example(), shown == 0, shown > 1, shown == 2);
+		ChestScreen.sample(g, "Menu", example(), shown == 0, shown != 1, shown == 2);
 		g.pose().popMatrix();
 	}
 

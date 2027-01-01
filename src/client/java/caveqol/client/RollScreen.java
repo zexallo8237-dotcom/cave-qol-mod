@@ -26,6 +26,9 @@ public final class RollScreen extends Screen {
 	static final String[] STYLES = {"Case", "Slots", "Geode", "Off"};
 	private static final int W = 330;
 	private static final int H = 206;
+	/** L'esempio (LayoutScreen, SettingsScreen) non ha la riga dei pulsanti. */
+	static final int SAMPLE_W = W;
+	static final int SAMPLE_H = 180;
 	private static final int BG = 0xF0111217;
 	private static final int GOLD = 0xFFD65A;
 	private static final String[] RARITIES = {"common", "uncommon", "rare", "epic", "legendary"};
@@ -34,8 +37,11 @@ public final class RollScreen extends Screen {
 	private static final int[] OFTEN = {9, 6, 3, 2, 1};
 	private static final int WIN = 44;
 	private static final float CARD = 54;
-	private static final float[] STOPS = {1.8f, 2.6f, 3.5f};
+	/** Slot: quando si fermano i tre rulli; l'ultimo, che decide, si fa aspettare. */
+	private static final float[] STOPS = {1.4f, 2.4f, 4.4f};
 	private static final String[] ROCK = {"...kkkk...", "..kaabbk..", ".kaabbbck.", "kaabbbbbck", "kabbbbbcck", "kabbbbbcck", "kbbbbbccdk", ".kbbbccdk.", "..kcccdk..", "...kkkk..."};
+	/** Altezza di una riga della slot. */
+	private static final int LINE = 32;
 	private static final int[][] CRACKS = {{4, 0}, {5, 1}, {4, 2}, {5, 3}, {4, 4}, {3, 4}, {5, 5}, {6, 5}, {4, 6}, {5, 7}, {2, 3}, {7, 4}, {3, 7}, {6, 8}, {4, 8}, {1, 4}, {8, 5}, {4, 9}};
 
 	private record Prize(String key, ItemStack stack, int rarity, String name) {
@@ -60,6 +66,9 @@ public final class RollScreen extends Screen {
 	private boolean told;
 	private boolean leaving;
 	private int heard = -1;
+	/** Esempio: niente suoni, niente comandi al server. */
+	private boolean demo;
+	private int h = H;
 	private int x;
 	private int y;
 	private int cx;
@@ -92,17 +101,80 @@ public final class RollScreen extends Screen {
 		s.dust = Integer.parseInt(head[2]);
 		s.price = Integer.parseInt(head[3]);
 		s.why = head[4].equals("ok") ? "" : head[4].replace('_', ' ');
-		for (Prize[] row : s.rows) {
-			for (int i = 0; i < row.length; i++) {
-				row[i] = s.any();
-			}
-			row[WIN] = s.win;
-		}
+		s.fill();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.gui.screen() instanceof RollScreen old) {
 			old.leaving = true;
 		}
 		mc.gui.setScreen(s);
+	}
+
+	private void fill() {
+		for (Prize[] row : rows) {
+			for (int i = 0; i < row.length; i++) {
+				row[i] = any();
+			}
+			row[WIN] = win;
+		}
+		if (style == 1) {
+			slotStops();
+		}
+	}
+
+	// ----------------------------------------------------------------- esempio
+
+	/** Gli aspetti dell'esempio: oggetto vanilla, chiave, rarità, nome (addCosmetic in cosmetics.sk). */
+	private static final String[][] DEMO = {{"slime_ball", "pop", "0", "Pop"}, {"gunpowder", "dust", "0", "Dust Steps"}, {"heart_of_the_sea", "bubbles", "0", "Bubbles"}, {"blaze_powder", "embers", "1", "Embers"},
+			{"gold_nugget", "gold", "1", "Gold Flakes"}, {"phantom_membrane", "ascend", "2", "Ascend"}, {"writable_book", "runes", "2", "Runes"}, {"firework_rocket", "fireworks", "3", "Fireworks"},
+			{"amethyst_shard", "crystal", "3", "Crystal Path"}, {"lightning_rod", "smite", "4", "Smite"}, {"purple_dye", "aurora", "4", "Aurora"}};
+	private static final RollScreen[] samples = new RollScreen[STYLES.length];
+	private static int turn;
+
+	/** L'animazione di uno stile che si ripete, con premi sempre diversi; larga SAMPLE_W × s. */
+	static void sample(GuiGraphicsExtractor g, int style, float sx, float sy, float s) {
+		RollScreen r = samples[style];
+		if (r == null || r.seconds() > r.end() + 2.2f || Util.getNanos() - r.seen > 500_000_000L) {
+			r = new RollScreen(style);
+			r.demo = true;
+			r.h = SAMPLE_H;
+			for (String[] d : DEMO) {
+				r.prizes.add(new Prize(d[1], PinData.model(PinData.vanilla(d[0]), "cos_" + d[1]), Integer.parseInt(d[2]), d[3]));
+			}
+			// prima quelli rari: l'effetto si vede meglio
+			r.win = r.prizes.get(new int[] {9, 6, 4, 8, 10, 5, 7}[turn++ % 7]);
+			r.fresh = true;
+			r.fill();
+			samples[style] = r;
+		}
+		r.seen = Util.getNanos();
+		g.pose().pushMatrix();
+		g.pose().translate(sx, sy);
+		g.pose().scale(s, s);
+		if (style == 3) {
+			r.chest(g);
+		} else {
+			r.scene(g);
+		}
+		g.pose().popMatrix();
+	}
+
+	private long seen;
+
+	/** Senza animazione della mod: la cassa del server con la fila che scorre (cosmeticReel in cosmetics.sk). */
+	private void chest(GuiGraphicsExtractor g) {
+		int tick = (int) (seconds() * 20);
+		int n = Math.min(18, tick < 20 ? 1 + tick / 2 : tick < 40 ? 11 + (tick - 20) / 4 : 16 + (tick - 40) / 7);
+		ItemStack[] all = new ItemStack[45];
+		for (int i = 0; i < 45; i++) {
+			all[i] = PinData.model(PinData.vanilla("black_stained_glass_pane"), i < 9 ? "menu_band_top" : i >= 36 ? "menu_band_bottom" : "menu_filler");
+		}
+		all[13] = all[31] = PinData.model(PinData.vanilla("yellow_stained_glass_pane"), "pane_yellow");
+		for (int c = 1; c <= 7; c++) {
+			all[18 + c] = rows[0][WIN - 21 + n + c - 1].stack;
+		}
+		Look.box(g, 0, 0, W, SAMPLE_H, BG, 0xFF5C5C68);
+		g.pose().translate((W - 176) / 2f, (SAMPLE_H - 114) / 2f);
+		ChestScreen.sample(g, "Drawing...", List.of(all), !Config.get().polishedMenus, false, false);
 	}
 
 	private Prize any() {
@@ -115,6 +187,44 @@ public final class RollScreen extends Screen {
 			}
 		}
 		return win;
+	}
+
+	/** Slot a tre righe: quella che vince (0 in alto). */
+	private int line = 1;
+	/** La riga che resta in gioco fino all'ultimo rullo insieme a quella giusta. */
+	private int rival;
+
+	/** Un aspetto diverso da questi. */
+	private Prize other(Prize... not) {
+		for (int i = 0; i < 200; i++) {
+			Prize p = any();
+			if (!List.of(not).contains(p)) {
+				return p;
+			}
+		}
+		return prizes.getFirst();
+	}
+
+	/** Dove si fermano i rulli della slot: il premio non si deve capire prima dell'ultimo. */
+	private void slotStops() {
+		line = random.nextInt(3);
+		rival = (line + 1 + random.nextInt(2)) % 3;
+		int last = 3 - line - rival;
+		Prize b = other(win);
+		Prize c = other(win, b);
+		Prize d = other(win, b, c);
+		Prize[][] grid = new Prize[3][3];
+		grid[0][line] = grid[1][line] = grid[2][line] = win;
+		grid[0][rival] = grid[1][rival] = b;
+		grid[2][rival] = other(win, b);
+		grid[0][last] = c;
+		grid[1][last] = d;
+		grid[2][last] = other(win, d);
+		for (int q = 0; q < 3; q++) {
+			for (int k = 0; k < 3; k++) {
+				rows[q][WIN + 1 - k] = grid[q][k];
+			}
+		}
 	}
 
 	private float seconds() {
@@ -139,6 +249,9 @@ public final class RollScreen extends Screen {
 	}
 
 	private void sound(SoundEvent sound, float pitch, float volume) {
+		if (demo) {
+			return;
+		}
 		minecraft.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
 	}
 
@@ -168,21 +281,33 @@ public final class RollScreen extends Screen {
 		Look.begin(1);
 		x = (width - W) / 2;
 		y = (height - H) / 2;
+		boolean done = seconds() >= end();
+		if (done) {
+			tell();
+		}
+		scene(g);
+		g.text(Look.font(), dust + " Trophy Dust", x + 10, y + H - 17, 0xFFFFD65A, true);
+		button(g, "Back", x + W - 58, 50, true, mx, my);
+		button(g, "Draw Again (" + price + ")", x + W - 160, 96, done && why.isEmpty(), mx, my);
+		if (done && !why.isEmpty()) {
+			g.centeredText(Look.font(), why, cx, y + 173, 0xFFFF7878);
+		}
+	}
+
+	/** La finestra con l'animazione, senza i pulsanti. */
+	private void scene(GuiGraphicsExtractor g) {
 		cx = x + W / 2;
 		cy = y + (style == 1 ? 82 : 88);
 		float t = seconds();
 		float u = t - end();
 		boolean done = u >= 0;
-		if (done) {
-			tell();
-		}
-		Look.box(g, x, y, W, H, BG, done ? alpha(win.color(), 1) : 0xFF5C5C68);
-		g.enableScissor(x + 1, y + 1, x + W - 1, y + H - 1);
+		Look.box(g, x, y, W, h, BG, done ? alpha(win.color(), 1) : 0xFF5C5C68);
+		g.enableScissor(x + 1, y + 1, x + W - 1, y + h - 1);
 		if (done) {
 			if (style == 2) {
 				rays(g, u);
 			}
-			texture(g, "glow", cx, cy, 115, alpha(win.color(), 0.6f * Math.min(1, u * 4)));
+			texture(g, "glow", cx, cy + focus(), 115, alpha(win.color(), 0.6f * Math.min(1, u * 4)));
 		}
 		switch (style) {
 			case 0 -> strip(g, t, done);
@@ -199,17 +324,14 @@ public final class RollScreen extends Screen {
 			big(g, win.name, cx, y + 147, alpha(win.color(), a));
 			g.centeredText(Look.font(), Component.literal(RARITIES[win.rarity].toUpperCase()).withStyle(net.minecraft.ChatFormatting.BOLD), cx, y + 162, alpha(win.color(), a));
 		} else {
-			g.centeredText(Look.font(), "Drawing...", cx, y + 9, 0xFFEBEBF0);
-			g.centeredText(Look.font(), "Click to skip", cx, y + 158, 0xFF6E6E78);
+			boolean two = style == 1 && t >= STOPS[1];
+			g.centeredText(Look.font(), two ? "Two lines left..." : "Drawing...", cx, y + 9, two ? 0xFF000000 | GOLD : 0xFFEBEBF0);
+			if (!demo) {
+				g.centeredText(Look.font(), "Click to skip", cx, y + 158, 0xFF6E6E78);
+			}
 		}
 		g.disableScissor();
 		g.nextStratum();
-		g.text(Look.font(), dust + " Trophy Dust", x + 10, y + H - 17, 0xFFFFD65A, true);
-		button(g, "Back", x + W - 58, 50, true, mx, my);
-		button(g, "Draw Again (" + price + ")", x + W - 160, 96, done && why.isEmpty(), mx, my);
-		if (done && !why.isEmpty()) {
-			g.centeredText(Look.font(), why, cx, y + 173, 0xFFFF7878);
-		}
 	}
 
 	private void button(GuiGraphicsExtractor g, String text, int bx, int bw, boolean active, int mx, int my) {
@@ -300,7 +422,12 @@ public final class RollScreen extends Screen {
 		}
 	}
 
-	/** Slot: tre rulli che si fermano uno alla volta. */
+	/** Altezza della riga che vince rispetto al centro. */
+	private int focus() {
+		return style == 1 ? (line - 1) * LINE : 0;
+	}
+
+	/** Slot: i rulli si fermano uno alla volta, ma solo l'ultimo dice che cosa si è vinto. */
 	private void slots(GuiGraphicsExtractor g, float t, float u, boolean done) {
 		boolean lit = done && (u > 1.6f || (int) (u * 8) % 2 == 0);
 		Look.fill(g, cx - 94, cy - 57, cx + 94, cy + 57, 0xFF5C421E);
@@ -309,29 +436,49 @@ public final class RollScreen extends Screen {
 		for (int q = 0; q < 3; q++) {
 			int left = cx - 85 + q * 58;
 			Look.fill(g, left, cy - 48, left + 54, cy + 48, 0xFF1A1C22);
-			float pos = t < STOPS[q] ? WIN * ease(t / STOPS[q], 2.4f) : WIN + 0.16f * (float) Math.sin(Math.min(1, (t - STOPS[q]) / 0.25f) * Math.PI);
+			float pos = t < STOPS[q] ? WIN * ease(t / STOPS[q], q == 2 ? 3f : 2.4f) : WIN + 0.16f * (float) Math.sin(Math.min(1, (t - STOPS[q]) / 0.25f) * Math.PI);
 			if (t >= STOPS[q] && heard < q) {
 				heard = q;
 				sound(SoundEvents.IRON_DOOR_CLOSE, 1.3f + q * 0.15f, 0.35f);
 			}
 			g.enableScissor(left, cy - 48, left + 54, cy + 48);
 			for (int i = 0; i < 60; i++) {
-				float dy = (pos - i) * 42;
+				float dy = (pos - i) * LINE;
 				if (Math.abs(dy) < 72) {
-					icon(g, rows[q][i], left + 27, cy + dy, 34);
+					icon(g, rows[q][i], left + 27, cy + dy, 26);
 				}
 			}
 			g.disableScissor();
 		}
 		g.nextStratum();
-		int shade = done ? 0xC8 : 0xA0;
-		for (int i = 0; i < 26; i++) {
-			int c = (done ? shade : shade * (26 - i) / 26) << 24 | 0x0A0A0D;
-			Look.fill(g, cx - 85, cy - 48 + i, cx + 85, cy - 47 + i, c);
-			Look.fill(g, cx - 85, cy + 47 - i, cx + 85, cy + 48 - i, c);
+		lines(g, t, done);
+	}
+
+	/** Tre righe: a ogni rullo che si ferma restano accese solo quelle che possono ancora fare tris. */
+	private void lines(GuiGraphicsExtractor g, float t, boolean done) {
+		int stopped = t < STOPS[0] ? 0 : t < STOPS[1] ? 1 : done ? 3 : 2;
+		for (int k = 0; k < 3; k++) {
+			int top = cy - 48 + k * LINE;
+			boolean alive = stopped < 2 || k == line || stopped == 2 && k == rival;
+			if (!alive) {
+				Look.fill(g, cx - 85, top, cx + 31 + (done ? 54 : -4), top + LINE, 0xB40A0A0D);
+				continue;
+			}
+			if (stopped == 0) {
+				continue;
+			}
+			int color = rows[0][WIN + 1 - k].color();
+			float pulse = stopped == 2 ? 0.55f + 0.45f * (float) Math.sin(t * 9 + k * 2) : stopped == 1 ? 0.5f : 1;
+			int wide = stopped == 1 ? 54 : stopped == 2 ? 112 : 170;
+			Look.outline(g, cx - 85, top + 1, wide, 30, alpha(color, pulse));
+			if (stopped == 2) {
+				// il tratto che manca
+				Look.outline(g, cx + 31, top + 1, 54, 30, alpha(color, pulse * 0.4f));
+			}
+			if (done) {
+				Look.outline(g, cx - 86, top, 172, LINE, alpha(color, 1));
+			}
 		}
-		int line = 0xFF000000 | (done ? win.color() : GOLD);
-		Look.outline(g, cx - 91, cy - 21, 182, 42, line);
 	}
 
 	/** Geode: trema, si crepa con il colore della rarità e si spacca. */
@@ -394,7 +541,7 @@ public final class RollScreen extends Screen {
 		icon(g, win, cx, cy + 2 * (float) Math.sin(u * 2.5f), 16 + 44 * pop);
 		if (u < 0.25f) {
 			g.nextStratum();
-			Look.fill(g, x + 1, y + 1, x + W - 1, y + H - 1, alpha(0xFFFFFF, 0.85f * (1 - u * 4)));
+			Look.fill(g, x + 1, y + 1, x + W - 1, y + h - 1, alpha(0xFFFFFF, 0.85f * (1 - u * 4)));
 		}
 	}
 
@@ -417,7 +564,7 @@ public final class RollScreen extends Screen {
 			double a = r.nextDouble() * Math.PI * 2;
 			float d = 135 * (0.3f + 0.7f * r.nextFloat()) * ease(v, 2);
 			float size = 3.4f * (1 - v) * (0.5f + r.nextFloat());
-			square(g, cx + (float) Math.cos(a) * d, cy + (float) Math.sin(a) * d * 0.7f + 55 * v * v, size, 0xFF000000 | (i % 3 == 0 ? 0xFFFFFF : win.color()));
+			square(g, cx + (float) Math.cos(a) * d, cy + focus() + (float) Math.sin(a) * d * 0.7f + 55 * v * v, size, 0xFF000000 | (i % 3 == 0 ? 0xFFFFFF : win.color()));
 		}
 	}
 

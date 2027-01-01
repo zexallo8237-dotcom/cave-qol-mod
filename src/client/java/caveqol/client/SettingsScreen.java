@@ -1048,7 +1048,27 @@ public class SettingsScreen extends Screen {
 		if (!style) {
 			poke(mouseX, mouseY);
 		}
-		if (side()) {
+		Row hot = open != null ? openRow() : rowAt(mouseX, mouseY);
+		Integer draw = hot != null && hot.option() != null && hot.option().name().equals("Cosmetic Draw") ? rowY(hot) : null;
+		if (draw != null) {
+			// passando sulla riga o scegliendo dal menu a tendina
+			int room = Math.round(Math.min(230, width - x - w - 12) * k);
+			if (room >= 120) {
+				int px = x + w + GAP + 1;
+				float s = (room - 12) / (float) RollScreen.SAMPLE_W;
+				int tall = Math.round((RollScreen.SAMPLE_H * s + 37) / k);
+				int py = Math.clamp(draw - 20, y, y + h - tall);
+				Look.box(g, px, py, Math.round(room / k), tall, BACK, EDGE);
+				Look.head(g, px, py, Math.round(room / k), 25);
+				g.text(Look.font(), Component.literal("Preview").withStyle(Look::title), px + 10, py + 10, WHITE, true);
+				g.pose().pushMatrix();
+				g.pose().scale(1 / k, 1 / k);
+				Look.begin(1);
+				RollScreen.sample(g, Config.get().roll, (px + 6) * k, (py + 31) * k, s);
+				g.pose().popMatrix();
+				Look.begin(k);
+			}
+		} else if (side()) {
 			beside(g);
 		} else {
 			example(g);
