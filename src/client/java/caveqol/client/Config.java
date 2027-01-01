@@ -540,6 +540,7 @@ public class Config {
 		timers = fix(timers, d.timers);
 		invButtons = new ArrayList<>(invButtons == null ? d.invButtons : invButtons);
 		invButtons.removeIf(t -> t == null || t.command == null || t.name == null || t.slot < 0 || t.slot > 13);
+		invButtons.forEach(InventoryTabs::renew);
 		bonuses = fix(bonuses, d.bonuses);
 		bonusStyle = Math.clamp(bonusStyle, 0, BonusPanel.STYLES.length - 1);
 		miniMap = fix(miniMap, d.miniMap);

@@ -60,7 +60,7 @@ public final class BossBars {
 			"Twin Current", new Weather("nautilus_shell", "weather_twin_current", "+25 Fortune"),
 			"Monster Tide", new Weather("rotten_flesh", "weather_monster_tide", "\u00d73 monsters"));
 	private static final Map<String, ItemStack> ICONS = new HashMap<>();
-	private static final ItemStack BONE = new ItemStack(Items.BONE);
+	private static final ItemStack WEAKENED = PinData.model(Items.BONE, "menu_weakened");
 	private static int bottom;
 	private static long drawn;
 
@@ -319,7 +319,7 @@ public final class BossBars {
 		Matcher title = row.title;
 		Weather weather = WEATHERS.get(title.group(1));
 		int color = color(row.event.getName(), 0);
-		g.item(weather == null ? BONE : ICONS.computeIfAbsent(weather.icon(), k -> PinData.model(PinData.vanilla(weather.item()), k)), x == TEXT ? 5 : 6, y + 3);
+		g.item(weather == null ? WEAKENED : ICONS.computeIfAbsent(weather.icon(), k -> PinData.model(PinData.vanilla(weather.item()), k)), x == TEXT ? 5 : 6, y + 3);
 		String time = title.group(title.groupCount());
 		g.text(font, time, width - 6 - font.width(time), y + 5, 0xFFFFFFFF, true);
 		gauge(g, x, y + 15, width - x - 6, 3, row.event.getProgress(), color);

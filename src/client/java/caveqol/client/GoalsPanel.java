@@ -57,7 +57,7 @@ public final class GoalsPanel extends Panel {
 		return switch (key) {
 			case "#pearl" -> PinData.model(Items.PLAYER_HEAD, "abyssal_pearl");
 			case "#gear" -> PinData.model(Items.PLAYER_HEAD, "rusted_gear");
-			case "#fang" -> PinData.model(Items.PRISMARINE_SHARD, "zombie_fang");
+			case "#fang" -> PinData.model(Items.GHAST_TEAR, "zombie_fang");
 			default -> PinData.item(key);
 		};
 	}

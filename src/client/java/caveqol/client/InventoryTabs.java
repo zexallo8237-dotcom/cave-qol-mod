@@ -98,10 +98,25 @@ public final class InventoryTabs {
 		return ((ItemLock.Hovered) screen).caveqol$box();
 	}
 
+	/** Comandi che hanno avuto un'icona loro dopo la 1.65.0: comando, icona di prima, oggetto e icona di adesso. */
+	private static final String[][] RENEWED = {{"travel", "", "filled_map", "menu_travel"}, {"spawn", "", "beacon", "menu_spawn"}, {"party", "", "cake", "menu_party"},
+			{"caveqol", "", "comparator", "menu_caveqol"}, {"resonance", "guide_gems", "amethyst_shard", "menu_resonance"}, {"guildsack", "menu_sack", "ender_chest", "menu_guildsack"},
+			{"titles", "format_numbers", "name_tag", "menu_titles"}, {"stash", "guide_row_ready", "chest", "menu_stash"}, {"trash", "menu_close", "barrier", "menu_trash"},
+			{"monsters", "guide_mobs", "rotten_flesh", "menu_monsters"}, {"rankstyle", "cos_tab_name", "paper", "rank_name"}};
+
+	static void renew(Tab tab) {
+		for (String[] r : RENEWED) {
+			if (r[0].equals(tab.command) && r[1].equals(tab.key == null ? "" : tab.key)) {
+				tab.item = r[2];
+				tab.key = r[3];
+			}
+		}
+	}
+
 	static List<Tab> defaults() {
 		return new ArrayList<>(List.of(new Tab(0, "menu", "Menu", "compass", "guide_menu"), new Tab(1, "pets", "Pets", "bone", "menu_pets"),
 				new Tab(2, "wardrobe", "Wardrobe", "armor_stand", "menu_wardrobe"), new Tab(3, "pv", "Player Vault", "ender_chest", "menu_vault"),
-				new Tab(4, "travel", "Fast Travel", "filled_map", ""), new Tab(5, "guide", "Guide", "book", "menu_guide"),
+				new Tab(4, "travel", "Fast Travel", "filled_map", "menu_travel"), new Tab(5, "guide", "Guide", "book", "menu_guide"),
 				new Tab(6, "hotc", "Heart of the Cave", "heart_of_the_sea", "menu_hotc"), new Tab(7, "guild", "Guild", "purple_banner", "menu_guild")));
 	}
 

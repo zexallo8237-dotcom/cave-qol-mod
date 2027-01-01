@@ -271,7 +271,7 @@ abstract class BoardPanel extends Panel {
 
 			@Override
 			protected void content(GuiGraphicsExtractor g, Font font, int line) {
-				title(g, font, new ItemStack(Items.PLAYER_HEAD), Component.literal("Party"), shown.size() + "/5", line);
+				title(g, font, PinData.model(Items.CAKE, "menu_party"), Component.literal("Party"), shown.size() + "/5", line);
 				int yy = HEAD;
 				for (Member m : shown) {
 					g.text(font, m.leader() ? "★" : "-", 5, yy, m.leader() ? GOLD : GRAY, true);
