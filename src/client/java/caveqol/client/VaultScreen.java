@@ -548,6 +548,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			int x = leftPos + tabX(i);
 			int w = tabW(i);
 			int y = topPos - (open ? TAB : TAB - 2);
+			// scritta e lucchetto al centro: fuori da Classic la parte che si vede è più bassa di due pixel
+			int ty = y + (open ? 4 : 3) - (Look.classic() ? 0 : 1);
+			float ly = y + (Look.classic() ? 2 / 3f : -1 / 3f);
 			int fill = open ? c(0xFFC6C6C6) : locked ? c(0xFF7E7E7E) : over == i ? c(0xFFB8B8D0) : c(0xFFA2A2A2);
 			if (!Look.classic()) {
 				if (Look.linear()) {
@@ -559,9 +562,9 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 				}
 				g.nextStratum();
 				String text = i == 0 ? "All" : "" + i;
-				g.text(Look.font(), text, locked ? x + 4 : x + (w - Look.font().width(text) + 1) / 2, y + (locked ? 3 : 4), locked ? c(0xFF3A3A3A) : 0xFFFFFFFF, false);
+				g.text(Look.font(), text, locked ? x + 5 : x + (w - Look.font().width(text) + 1) / 2, ty, locked ? c(0xFF3A3A3A) : 0xFFFFFFFF, false);
 				if (locked) {
-					lock(g, x + 10, y);
+					lock(g, x + 11, ly);
 				}
 				continue;
 			}
@@ -576,16 +579,16 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			}
 			String name = i == 0 ? "All" : "" + i;
 			if (locked) {
-				g.text(Look.font(), name, x + 4, y + 3, c(0xFF3A3A3A), false);
-				lock(g, x + 10, y);
+				g.text(Look.font(), name, x + 5, ty, c(0xFF3A3A3A), false);
+				lock(g, x + 11, ly);
 			} else {
-				g.text(Look.font(), name, x + (w - Look.font().width(name) + 1) / 2, y + 4, c(TEXT), false);
+				g.text(Look.font(), name, x + (w - Look.font().width(name) + 1) / 2, ty, c(TEXT), false);
 			}
 		}
 	}
 
 	/** Il lucchetto, 12x12. */
-	private static void lock(GuiGraphicsExtractor g, int x, int y) {
+	private static void lock(GuiGraphicsExtractor g, int x, float y) {
 		g.pose().pushMatrix();
 		g.pose().translate(x, y);
 		g.pose().scale(.75f, .75f);
