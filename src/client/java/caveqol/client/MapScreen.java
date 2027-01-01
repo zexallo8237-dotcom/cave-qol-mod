@@ -216,7 +216,7 @@ public final class MapScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		Look.fill(g, 0, 0, width, height, BACK);
+		Look.fill(g, 0, 0, width, height, Anim.dim(this, BACK));
 	}
 
 	@Override

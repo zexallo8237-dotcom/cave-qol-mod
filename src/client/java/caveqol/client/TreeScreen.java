@@ -236,7 +236,7 @@ public class TreeScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		Look.fill(g, 0, 0, width, height, 0x7D000000);
+		Look.fill(g, 0, 0, width, height, Anim.dim(this, 0x7D000000));
 	}
 
 	@Override
@@ -249,7 +249,8 @@ public class TreeScreen extends Screen {
 		int my = (int) (mouseY / scale);
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
-		Look.begin(g);
+		Anim.open(g, this, width / scale / 2, height / scale / 2);
+		Look.begin(scale);
 		Look.box(g, x, y, w, h, BACK, EDGE);
 		Look.head(g, x, y, w, 21);
 		g.text(Look.font(), getTitle().copy().withStyle(Look::title), x + 12, y + 12, WHITE, true);

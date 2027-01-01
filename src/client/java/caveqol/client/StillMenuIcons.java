@@ -29,7 +29,8 @@ public final class StillMenuIcons {
 		if (input == ContainerInput.QUICK_CRAFT || !menu.getCarried().isEmpty()) {
 			return false;
 		}
-		if (!(currentScreen() instanceof ContainerScreen screen) || !CaveQol.onCaveServer()) {
+		Screen screen = currentScreen();
+		if (!(screen instanceof ContainerScreen || screen instanceof ChestScreen) || !CaveQol.onCaveServer()) {
 			return false;
 		}
 		// casse, barili, ender chest: il titolo vanilla è una traduzione

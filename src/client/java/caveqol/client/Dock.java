@@ -259,7 +259,7 @@ public final class Dock {
 
 	/** Schermate in cui i riquadri si possono usare con il mouse. */
 	static boolean onScreen(Screen s) {
-		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen
+		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || s instanceof LayoutScreen
 				|| s != null && s.getClass().getName().startsWith("mezz.jei.");
 	}
 
@@ -484,6 +484,17 @@ public final class Dock {
 		}
 	}
 
+	/** Altezza di un riquadro con il suo esempio dentro, senza la scala (Layouts). */
+	static int tall(Panel p, int size) {
+		int was = p.spot().size;
+		p.spot().size = size;
+		p.grouped = true;
+		p.room = Integer.MAX_VALUE;
+		int h = p.measure(fontOf(p), true) ? p.h : 0;
+		p.spot().size = was;
+		return h;
+	}
+
 	static int height(List<Panel> panels) {
 		int sum = 0;
 		for (Panel p : panels) {
@@ -530,7 +541,7 @@ public final class Dock {
 		List<Panel> right = new ArrayList<>();
 		List<Panel> left = new ArrayList<>();
 		List<Group> open = new ArrayList<>();
-		boolean settings = s instanceof SettingsScreen;
+		boolean settings = s instanceof SettingsScreen || s instanceof LayoutScreen;
 		Font font = Look.font();
 		List<Group> list = new ArrayList<>();
 		List<Panel> seen = new ArrayList<>();
@@ -712,7 +723,7 @@ public final class Dock {
 	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI: diventano icone o spariscono. */
 	private static boolean hidden(Group group) {
 		Screen s = screen();
-		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || drag != Drag.NONE && group.panels.contains(held)) {
+		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || s instanceof LayoutScreen || drag != Drag.NONE && group.panels.contains(held)) {
 			return false;
 		}
 		boolean right = group.x + group.w * group.s / 2 > screenW() / 2f;
@@ -744,7 +755,8 @@ public final class Dock {
 
 	private static Group under(double mx, double my) {
 		Screen s = screen();
-		if (!onScreen(s) || s instanceof SettingsScreen settings && settings.covers(mx, my)
+		// mentre si sceglie una disposizione i riquadri si guardano soltanto
+		if (!onScreen(s) || s instanceof LayoutScreen || s instanceof SettingsScreen settings && settings.covers(mx, my)
 				|| s instanceof MoveScreen move && move.covers(mx, my)) {
 			return null;
 		}
@@ -1079,7 +1091,9 @@ public final class Dock {
 		int own = p.w;
 		p.w = w;
 		Look.begin(g);
+		String was = Anim.owner(p.id);
 		p.content(g, Look.font(), line);
+		Anim.owner(was);
 		p.w = own;
 	}
 
@@ -1181,7 +1195,7 @@ public final class Dock {
 		int blur = Config.get().blur;
 		if (blur > 0) {
 			PanelBlur.draw(g, blur, x0, y0, x1, y1);
-			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen || moving())) {
+			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen || screen() instanceof LayoutScreen || moving())) {
 				// i menu scuriscono il mondo: lo stesso per la parte sfocata
 				g.fillGradient(x0, y0, x1, y1, 0xC0101010, 0xD0101010);
 			}

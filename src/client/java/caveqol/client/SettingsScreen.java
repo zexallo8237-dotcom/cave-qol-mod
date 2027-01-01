@@ -225,6 +225,10 @@ public class SettingsScreen extends Screen {
 	private record Steps(String name, String help, Icon icon, Supplier<List<Integer>> steps, IntSupplier get, IntConsumer set) implements Option {
 	}
 
+	/** Un pulsante che apre un'altra schermata. */
+	private record Action(String name, String help, Icon icon, String label, Consumer<Screen> run) implements Option {
+	}
+
 	private record Button(String name, int x, Runnable action) {
 	}
 
@@ -251,6 +255,9 @@ public class SettingsScreen extends Screen {
 	private int total;
 	private long drawn;
 
+	/** Com'era la scelta dei PV aprendo le impostazioni. */
+	private boolean vaults = Config.get().fullVaults;
+
 	public SettingsScreen(Screen parent) {
 		super(Component.literal("Cave QoL"));
 		this.parent = parent;
@@ -261,6 +268,13 @@ public class SettingsScreen extends Screen {
 
 	private static Toggle toggle(String name, String help, Icon icon, BooleanSupplier get, Consumer<Boolean> set) {
 		return new Toggle(name, help, icon, get, set);
+	}
+
+	private static final String[] LOOKS = {"Full Screen", "Chest"};
+
+	/** Un menu che ha anche una schermata della mod. */
+	private static Choice screen(String name, String help, Icon icon, BooleanSupplier full, Consumer<Boolean> set) {
+		return new Choice(name, help, icon, LOOKS, () -> full.getAsBoolean() ? 0 : 1, v -> set.accept(v == 0));
 	}
 
 	private static Toggle show(String help, Panel panel) {
@@ -276,9 +290,11 @@ public class SettingsScreen extends Screen {
 		Config c = Config.get();
 		return switch (page) {
 			case 0 -> List.of(
+					new Action("Panel Layouts", "Three ready-made layouts, the look of the menus and a code to share yours.", icon(Items.PAINTING, "menu_collections"), "Choose", from -> Minecraft.getInstance().gui.setScreen(new LayoutScreen(from, false))),
 					new Choice("Style", "How the whole mod looks: panels, settings and screens.", icon(Items.PAINTING, "opt_style"), Look.NAMES, () -> c.style, v -> c.style = v),
 					new Steps("Display Size", "Smaller: more options fit in the page.", icon(PinData.vanilla("map"), "opt_bar"), SettingsScreen::steps, SettingsScreen::display, v -> c.display = v),
 					toggle("Compact Rows", "Point at an option to read about it.", icon(Items.PAPER, "opt_format"), () -> c.compactRows, v -> c.compactRows = v),
+					toggle("Animations", "Windows open smoothly and bars fill up.", icon(Items.BLAZE_POWDER, "opt_particles"), () -> c.animations, v -> c.animations = v),
 					toggle("Search in Menus", "The JEI search darkens the other items.", icon(Items.BOOK, "craft_search"), () -> c.menuSearch, v -> c.menuSearch = v),
 					toggle("Lock Items", "Press L on an item to keep it safe.", icon(Items.BARRIER, "craft_locked"), () -> c.itemLock, v -> c.itemLock = v),
 					toggle("Fishing Bar", "Shows when to reel in.", icon(Items.FISHING_ROD, "stat_cat_fishing"), () -> c.fishBar, v -> c.fishBar = v),
@@ -286,17 +302,18 @@ public class SettingsScreen extends Screen {
 					toggle("Still Menu Icons", "Icons stay still when you click.", icon(Items.ENCHANTED_BOOK, "opt_compact"), () -> c.stillMenuIcons, v -> c.stillMenuIcons = v),
 					toggle("Update Messages", "Tells you when a new version is out.", icon(Items.BOOK, "menu_info"), () -> c.updateMessages, v -> c.updateMessages = v));
 			case SCREENS -> List.of(
-					toggle("Custom Heart of the Cave", "The whole tree on one screen. Also for the Tide.", icon(Items.HEART_OF_THE_SEA, "menu_hotc"), () -> c.fullHotc, v -> c.fullHotc = v),
-					toggle("Custom Guild Tree", "The whole tree on one screen.", icon(PinData.vanilla("purple_banner"), "menu_guild"), () -> c.fullGuildTree, v -> c.fullGuildTree = v),
-					toggle("Custom Enchant Library", "All the trees on one screen.", icon(PinData.vanilla("chiseled_bookshelf"), "ench_library"), () -> c.fullLibrary, v -> c.fullLibrary = v),
-					toggle("Custom Enchanting", "Pick any item from your inventory.", icon(Items.ENCHANTING_TABLE, "ench_table"), () -> c.fullEnchants, v -> c.fullEnchants = v),
-					toggle("Custom Stats", "All your stats and where they come from.", icon(Items.PLAYER_HEAD, "menu_stats"), () -> c.fullStats, v -> c.fullStats = v),
-					toggle("Custom Vaults", "All your vaults together, with search and sorting.", icon(PinData.vanilla("ender_chest"), "menu_vault"), () -> c.fullVaults, v -> {
-						c.fullVaults = v;
-						VaultData.settings();
-					}),
-					toggle("Custom Aquarium", "Your trophy fish swim in one big tank.", icon(PinData.vanilla("tropical_fish_bucket"), "menu_aquarium"), () -> c.fullAquarium, v -> c.fullAquarium = v),
-					toggle("Custom Travel Map", "Fast Travel on a map of the cave.", new Icon(null, "map"), () -> c.travelMap, v -> c.travelMap = v),
+					new Choice("Chest Menus", "How the menus of the server look when they stay a chest.", icon(Items.PAINTING, "menu_collections"), new String[] {"Vanilla", "Polished"}, () -> c.polishedMenus ? 1 : 0, v -> c.polishedMenus = v == 1),
+					new Choice("Inventory Below", "Your inventory under the polished chest menus.", icon(Items.CHEST, "insert_inventory"), new String[] {"When Needed", "Always"}, () -> c.menuInventory ? 1 : 0, v -> c.menuInventory = v == 1),
+					new Choice("Inventory Look", "Separate: a window of its own. Attached: one piece with the menu.", icon(Items.CHEST, "insert_inventory"), new String[] {"Separate", "Attached"}, () -> c.inventoryAttached ? 1 : 0, v -> c.inventoryAttached = v == 1),
+					screen("Menu", "Full Screen: also your levels and stats.", icon(Items.REDSTONE_TORCH, "menu_settings"), () -> c.fullMenu, v -> c.fullMenu = v),
+					screen("Hearts", "Heart of the Cave and of the Tide. Full Screen: the whole tree at once.", icon(Items.HEART_OF_THE_SEA, "menu_hotc"), () -> c.fullHotc, v -> c.fullHotc = v),
+					screen("Guild Tree", "Full Screen: the whole tree at once.", icon(PinData.vanilla("purple_banner"), "menu_guild"), () -> c.fullGuildTree, v -> c.fullGuildTree = v),
+					screen("Enchant Library", "Full Screen: all the trees together.", icon(PinData.vanilla("chiseled_bookshelf"), "ench_library"), () -> c.fullLibrary, v -> c.fullLibrary = v),
+					screen("Enchanting", "Full Screen: pick any item from your inventory.", icon(Items.ENCHANTING_TABLE, "ench_table"), () -> c.fullEnchants, v -> c.fullEnchants = v),
+					screen("Stats", "Full Screen: all of them, and where they come from.", icon(Items.PLAYER_HEAD, "menu_stats"), () -> c.fullStats, v -> c.fullStats = v),
+					screen("Vaults", "Full Screen: all your vaults together, with search.", icon(PinData.vanilla("ender_chest"), "menu_vault"), () -> c.fullVaults, v -> c.fullVaults = v),
+					screen("Aquarium", "Full Screen: your trophy fish swim in one big tank.", icon(PinData.vanilla("tropical_fish_bucket"), "menu_aquarium"), () -> c.fullAquarium, v -> c.fullAquarium = v),
+					screen("Fast Travel", "Full Screen: a map of the cave.", new Icon(null, "map"), () -> c.travelMap, v -> c.travelMap = v),
 					toggle("NPC Dialogues", "NPCs talk in a window. Off: in chat.", icon(Items.BOOK, "menu_guide"), () -> c.dialogues, v -> c.dialogues = v),
 					new Choice("Cosmetic Draw", "The animation when you draw with Trophy Dust.", icon(Items.GLOWSTONE_DUST, "menu_trophy_dust"), RollScreen.STYLES, () -> c.roll, v -> c.roll = v));
 			case PANELS -> List.of(
@@ -894,7 +911,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		// niente sfocatura del gioco: qui si deve vedere bene l'aspetto dei riquadri
-		Look.fill(g, 0, 0, g.guiWidth(), g.guiHeight(), 0x60000000);
+		Look.fill(g, 0, 0, g.guiWidth(), g.guiHeight(), Anim.dim(this, 0x60000000));
 	}
 
 	/** Scelta sotto il mouse nel menu a tendina aperto: gli esempi la mostrano come se fosse già presa. */
@@ -935,9 +952,12 @@ public class SettingsScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		// ogni pagina ha i suoi interruttori
+		String was = Anim.owner("settings " + tab + query);
 		try {
 			window(g, mouseX, mouseY, delta);
 		} finally {
+			Anim.owner(was);
 			unpoke();
 		}
 	}
@@ -962,6 +982,7 @@ public class SettingsScreen extends Screen {
 		g.nextStratum();
 		g.pose().pushMatrix();
 		g.pose().scale(k, k);
+		Anim.open(g, this, x + w / 2f, y + h / 2f);
 		Look.begin(k);
 		if (tab == HEALTH) {
 			// le righe dipendono da quello che si sceglie nella prima
@@ -1053,6 +1074,8 @@ public class SettingsScreen extends Screen {
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		if (open != null) {
 			dropdown(g, mouseX, mouseY);
+		} else if (undo != null) {
+			tip(g, undo, "Changed. Click to go back to " + original(undo) + ".");
 		} else if (compact()) {
 			hint(g, mouseX, mouseY);
 		}
@@ -1074,7 +1097,12 @@ public class SettingsScreen extends Screen {
 		if (now.isEmpty() || row.option().help().isEmpty() || time - pointedAt < 250) {
 			return;
 		}
-		List<FormattedCharSequence> lines = Look.font().split(Component.literal(row.option().help()), 190);
+		tip(g, row, row.option().help());
+	}
+
+	/** Una scritta sotto a una riga. */
+	private void tip(GuiGraphicsExtractor g, Row row, String text) {
+		List<FormattedCharSequence> lines = Look.font().split(Component.literal(text), 190);
 		int wide = 0;
 		for (FormattedCharSequence line : lines) {
 			wide = Math.max(wide, Look.font().width(line));
@@ -1109,6 +1137,8 @@ public class SettingsScreen extends Screen {
 	}
 
 	private void cards(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		undo = null;
+		lastY = mouseY;
 		int top = viewY();
 		int bottom = top + viewH();
 		int from = x0();
@@ -1145,6 +1175,89 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
+	// --------------------------------------------- opzioni cambiate
+
+	/** Riga con il pallino sotto il mouse. */
+	private Row undo;
+	private int lastY;
+
+	private int mouseY() {
+		return lastY;
+	}
+
+	/** Valore di partenza di ogni opzione, per pagina e nome. Accesi e dimensione dei riquadri no: li decide la disposizione scelta. */
+	private static final java.util.Map<String, Integer> ORIGINAL = new java.util.HashMap<>();
+
+	private static Integer value(Option o) {
+		return switch (o) {
+			case Toggle t -> t.name().equals("Show Panel") || t.name().equals("Scoreboard as Panels") ? null : t.get().getAsBoolean() ? 1 : 0;
+			case Slider s -> s.name().equals("Size") ? null : (Integer) s.get().getAsInt();
+			case Choice c -> c.get().getAsInt();
+			case Steps s -> s.get().getAsInt();
+			case Color c -> Config.get().borderRgb();
+			case Action a -> null;
+		};
+	}
+
+	private static Integer originalOf(int page, Option o) {
+		if (ORIGINAL.isEmpty()) {
+			Config d = Config.fresh();
+			Config.with(d, () -> {
+				for (int p : pages()) {
+					options(p).forEach(one -> ORIGINAL.put(p + " " + one.name(), value(one)));
+				}
+				// le righe della vita cambiano con la prima
+				for (int mode = 0; mode < HealthHud.MODES.length; mode++) {
+					d.healthMode = mode;
+					options(HEALTH).forEach(one -> ORIGINAL.putIfAbsent(HEALTH + " " + one.name(), value(one)));
+				}
+				return null;
+			});
+		}
+		return ORIGINAL.get(page + " " + o.name());
+	}
+
+	private boolean changed(Row row) {
+		// mentre si guarda una scelta di un menu a tendina conta quella vera
+		if (row.option() == null || tried != null && tried.name().equals(row.option().name())) {
+			return false;
+		}
+		Integer first = originalOf(row.page(), row.option());
+		return first != null && !first.equals(value(row.option()));
+	}
+
+	/** Il valore di partenza, scritto. */
+	private static String original(Row row) {
+		int v = originalOf(row.page(), row.option());
+		return switch (row.option()) {
+			case Toggle t -> v == 1 ? "On" : "Off";
+			case Choice c -> c.values()[v];
+			case Color c -> COLORS[0][0];
+			default -> v + "%";
+		};
+	}
+
+	private void reset(Row row) {
+		int v = originalOf(row.page(), row.option());
+		switch (row.option()) {
+			case Toggle t -> t.set().accept(v == 1);
+			case Slider s -> s.set().accept(v);
+			case Choice c -> c.set().accept(v);
+			case Steps s -> s.set().accept(v);
+			case Color c -> {
+				Config.get().borderColor = Config.GRAY;
+				custom = false;
+			}
+			case Action a -> {
+			}
+		}
+	}
+
+	/** Il pallino, subito dopo il nome. */
+	private int resetX(Row row) {
+		return textX(row.option()) + Look.font().width(row.option().name()) + 6;
+	}
+
 	private void card(GuiGraphicsExtractor g, Row row, int ry, boolean over, int mouseX) {
 		Option option = row.option();
 		int from = x0();
@@ -1158,6 +1271,14 @@ public class SettingsScreen extends Screen {
 			icon(g, option.icon(), from + 6, ry + (row.h() - 16) / 2);
 		}
 		g.text(Look.font(), mark(option.name()), tx, ry + (compact() ? 5 : row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
+		if (changed(row)) {
+			// cambiata: il pallino la rimette com'era
+			int rx = resetX(row);
+			int ny = ry + (compact() ? 5 : row.help().isEmpty() || narrow() ? 6 : 5);
+			boolean on = over && in(mouseX, mouseY(), rx - 3, ry, 11, 17);
+			Look.round(g, rx, ny + 1, 5, 5, 2.5f, on ? WHITE : 0xFFFFC83C, 0);
+			undo = on ? row : undo;
+		}
 		for (int i = 0; i < row.help().size(); i++) {
 			g.text(Look.font(), row.help().get(i), tx, ry + (narrow() ? 18 : 16) + i * 10, HELP, true);
 		}
@@ -1172,7 +1293,7 @@ public class SettingsScreen extends Screen {
 					g.fill(sx, mid - 1, at, mid + 1, SUB);
 					g.fill(at - 2, mid - 4, at + 2, mid + 4, WHITE);
 				} else {
-					Look.bar(g, sx, mid - 1, sliderW(), 2, (at - sx) / (double) sliderW(), EDGE, Look.linear() ? 0xFF5E6AD2 : ON);
+					Look.line(g, sx, mid - 1, sliderW(), 2, (at - sx) / (double) sliderW(), EDGE, Look.linear() ? 0xFF5E6AD2 : ON);
 					g.nextStratum();
 					Look.knob(g, at, mid);
 				}
@@ -1187,7 +1308,7 @@ public class SettingsScreen extends Screen {
 				int wide = sliderW() - 4;
 				int now = steps.indexOf(near(steps, value));
 				int color = Look.linear() ? 0xFF5E6AD2 : ON;
-				Look.bar(g, sx, mid - 1, wide, 2, last == 0 ? 1 : now / (double) last, EDGE, color);
+				Look.line(g, sx, mid - 1, wide, 2, last == 0 ? 1 : now / (double) last, EDGE, color);
 				g.nextStratum();
 				for (int i = 0; i <= last && last < 9; i++) {
 					int at = sx + Math.round(wide * i / (float) Math.max(1, last));
@@ -1202,6 +1323,10 @@ public class SettingsScreen extends Screen {
 				box(g, dropX(), mid - 7, control(), 14, over && mouseX >= dropX());
 				g.text(Look.font(), c.values()[value(c)], dropX() + 6, mid - 4, WHITE, true);
 				arrow(g, mid);
+			}
+			case Action a -> {
+				box(g, dropX(), mid - 7, control(), 14, over);
+				g.centeredText(Look.font(), a.label(), dropX() + control() / 2, mid - 4, WHITE);
 			}
 			case Color c -> {
 				int dx = dropX();
@@ -1497,7 +1622,17 @@ public class SettingsScreen extends Screen {
 			go(row.page());
 			return true;
 		}
+		if (changed(row) && in(mx, my, resetX(row) - 3, rowY(row), 11, 17)) {
+			reset(row);
+			click();
+			rebuildWidgets();
+			return true;
+		}
 		switch (row.option()) {
+			case Action a -> {
+				click();
+				a.run().accept(this);
+			}
 			case Toggle t -> {
 				t.set().accept(!t.get().getAsBoolean());
 				click();
@@ -1589,6 +1724,11 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void removed() {
 		Config.save();
+		if (vaults != Config.get().fullVaults) {
+			// lo sa solo il plugin dei PV: glielo si dice una volta, uscendo
+			vaults = Config.get().fullVaults;
+			VaultData.settings();
+		}
 	}
 
 	@Override

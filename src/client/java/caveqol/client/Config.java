@@ -62,6 +62,18 @@ public class Config {
 	public int display = 100;
 	/** Righe delle impostazioni senza spiegazioni: si leggono passandoci sopra. */
 	public boolean compactRows = false;
+	/** Finestre che si aprono, barre e interruttori che si muovono (Anim). */
+	public boolean animations = true;
+	/** La scelta del primo avvio (LayoutScreen) è già stata fatta. */
+	public boolean welcomed;
+	/** /menu come schermata della mod (MenuScreen). Gli altri menu: fullHotc, fullGuildTree... */
+	public boolean fullMenu = false;
+	/** Menu a cassa del server nello stile della mod (ChestScreen). */
+	public boolean polishedMenus = false;
+	/** Con quei menu l'inventario si vede sempre, non solo dove serve. */
+	public boolean menuInventory = false;
+	/** Inventario unito al menu, al posto della finestra a parte. */
+	public boolean inventoryAttached = false;
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
 	public boolean trails = true;
@@ -463,7 +475,7 @@ public class Config {
 		return spot;
 	}
 
-	private void fix() {
+	void fix() {
 		if (commissions == null) {
 			commissions = defaultCommissions();
 			commissions.show = showCommissions == null || showCommissions;
@@ -586,11 +598,41 @@ public class Config {
 		return instance;
 	}
 
+	/** Com'è tutto all'inizio. */
+	static Config fresh() {
+		Config c = new Config();
+		c.fix();
+		return c;
+	}
+
+	/** Fa leggere a chi chiede Config.get() un'altra configurazione, solo per questa domanda. */
+	static <T> T with(Config other, java.util.function.Supplier<T> question) {
+		Config was = instance;
+		instance = other;
+		try {
+			return question.get();
+		} finally {
+			instance = was;
+		}
+	}
+
+	static String snapshot() {
+		return GSON.toJson(instance);
+	}
+
+	static void restore(String snapshot) {
+		instance = GSON.fromJson(snapshot, Config.class);
+		instance.fix();
+	}
+
 	public static void load() {
 		if (Files.exists(FILE)) {
 			try {
-				Config read = GSON.fromJson(Files.readString(FILE), Config.class);
+				String text = Files.readString(FILE);
+				Config read = GSON.fromJson(text, Config.class);
 				if (read != null) {
+					// chi aveva già la mod ha già i riquadri al loro posto
+					read.welcomed |= !text.contains("\"welcomed\"");
 					instance = read;
 				}
 			} catch (IOException | JsonParseException e) {

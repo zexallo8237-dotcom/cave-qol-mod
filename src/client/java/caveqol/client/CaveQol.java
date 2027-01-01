@@ -50,6 +50,9 @@ public class CaveQol implements ClientModInitializer {
 				})).then(ClientCommands.literal("removeold").executes(context -> {
 					OldMod.remove();
 					return Command.SINGLE_SUCCESS;
+				})).then(ClientCommands.literal("layouts").executes(context -> {
+					openLayouts = true;
+					return Command.SINGLE_SUCCESS;
 				})).then(ClientCommands.literal("move").executes(context -> {
 					openMove = true;
 					return Command.SINGLE_SUCCESS;
@@ -71,7 +74,7 @@ public class CaveQol implements ClientModInitializer {
 			}
 		});
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
-		KeyMapping settings = key("open_settings", InputConstants.KEY_O, category);
+		settings = key("open_settings", InputConstants.KEY_O, category);
 		move = key("move_panels", InputConstants.KEY_M, category);
 		KeyMapping toggle = key("toggle_panel", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping commissions = key("toggle_commissions", InputConstants.UNKNOWN.getValue(), category);
@@ -115,6 +118,17 @@ public class CaveQol implements ClientModInitializer {
 			command(library, "library");
 			command(enchants, "enchanting");
 			command(map, "travel");
+			if (mc.player == null || Config.get().welcomed || mc.gui.screen() != null || !onCaveServer()) {
+				calm = 0;
+			} else if (++calm > 60) {
+				// prima volta nel server: quanti riquadri vedere e in che stile
+				calm = 0;
+				mc.gui.setScreen(new LayoutScreen(null, true));
+			}
+			if (openLayouts) {
+				openLayouts = false;
+				mc.gui.setScreen(new LayoutScreen(null, false));
+			}
 			if (openMove) {
 				openMove = false;
 				mc.gui.setScreen(new MoveScreen(null));
@@ -128,6 +142,15 @@ public class CaveQol implements ClientModInitializer {
 
 	/** Apre lo schermo per spostare i riquadri; lo stesso tasto lo chiude (MoveScreen). */
 	static KeyMapping move;
+	private static KeyMapping settings;
+	private static boolean openLayouts;
+	/** Tick senza schermate aperte prima della scelta del primo avvio. */
+	private static int calm;
+
+	/** Il tasto che apre le impostazioni, com'è scritto nei comandi di Minecraft. */
+	static String settingsKey() {
+		return settings.isUnbound() ? "/caveqol" : settings.getTranslatedKeyMessage().getString().toUpperCase(java.util.Locale.ROOT);
+	}
 
 	/** Tasto nei comandi di Minecraft, categoria Cave QoL. */
 	static KeyMapping key(String name, int code, KeyMapping.Category category) {

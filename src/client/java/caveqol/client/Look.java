@@ -400,8 +400,14 @@ public final class Look {
 		}
 	}
 
-	/** Barra di avanzamento. part da 0 a 1. */
+	/** Barra di avanzamento, che si riempie piano. part da 0 a 1. */
 	static void bar(GuiGraphicsExtractor g, int x, int y, int w, int h, double part, int back, int color) {
+		part = Math.clamp(part, 0, 1);
+		line(g, x, y, w, h, Anim.value(x, y, w, part, Anim.fromZero() ? 0 : part, 90), back, color);
+	}
+
+	/** La stessa barra, ferma: cursori che seguono il mouse. */
+	static void line(GuiGraphicsExtractor g, int x, int y, int w, int h, double part, int back, int color) {
 		int filled = (int) Math.round(w * Math.clamp(part, 0, 1));
 		switch (style()) {
 			case LINEAR -> {
@@ -437,11 +443,20 @@ public final class Look {
 
 	/** Interruttore con il lato destro in right e il centro in mid; senza font non c'è la scritta. */
 	static void toggle(GuiGraphicsExtractor g, Font font, int right, int mid, boolean on) {
+		toggle(g, font, right, mid, on, slid(right, mid, on));
+	}
+
+	/** Dove si trova la levetta, da 0 = spento a 1 = acceso. */
+	private static float slid(int right, int mid, boolean on) {
+		return (float) Anim.value(right, mid, -1, on ? 1 : 0, on ? 1 : 0, 45);
+	}
+
+	private static void toggle(GuiGraphicsExtractor g, Font font, int right, int mid, boolean on, float t) {
 		switch (style()) {
 			case LINEAR -> {
-				round(g, right - 18, mid - 5, 18, 10, 5, on ? VIOLET : 0xFF2C2E33, 0);
+				round(g, right - 18, mid - 5, 18, 10, 5, mix(0xFF2C2E33, VIOLET, t), 0);
 				g.nextStratum();
-				round(g, on ? right - 8.7f : right - 16.7f, mid - 3.7f, 7.4f, 7.4f, 3.7f, on ? WHITE : 0xFFA0A4AC, 0);
+				round(g, right - 16.7f + 8 * t, mid - 3.7f, 7.4f, 7.4f, 3.7f, mix(0xFFA0A4AC, WHITE, t), 0);
 			}
 			case ORE -> {
 				int x = right - 28;
@@ -454,7 +469,7 @@ public final class Look {
 					g.fill(right - 10, mid - 3, right - 4, mid + 3, WHITE);
 					g.fill(right - 9, mid - 2, right - 5, mid + 2, 0xFF8C8D90);
 				}
-				face(g, on ? right - 14 : x, mid - 7, 14, 14, 0xFFD0D1D4, BLACK, 2);
+				face(g, x + Math.round(14 * t), mid - 7, 14, 14, 0xFFD0D1D4, BLACK, 2);
 			}
 			default -> {
 				if (font != null) {
@@ -463,7 +478,8 @@ public final class Look {
 				}
 				g.fill(right - 18, mid - 5, right, mid + 5, 0xFF2E2E35);
 				g.outline(right - 18, mid - 5, 18, 10, 0xFF4E4E58);
-				g.fill(on ? right - 9 : right - 17, mid - 4, on ? right - 1 : right - 9, mid + 4, on ? 0xFF55FF55 : 0xFF787882);
+				int at = right - 17 + Math.round(8 * t);
+				g.fill(at, mid - 4, at + 8, mid + 4, on ? 0xFF55FF55 : 0xFF787882);
 			}
 		}
 	}
@@ -492,7 +508,7 @@ public final class Look {
 			g.pose().pushMatrix();
 			g.pose().translate(right, ry + row / 2f);
 			g.pose().scale(s, s);
-			toggle(g, null, 0, 0, on);
+			toggle(g, null, 0, 0, on, slid(right, ry, on));
 			g.pose().popMatrix();
 		} else {
 			toggle(g, null, right, mid, on);

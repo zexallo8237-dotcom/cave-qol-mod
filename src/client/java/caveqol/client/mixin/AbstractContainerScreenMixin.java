@@ -52,6 +52,14 @@ public class AbstractContainerScreenMixin implements ItemLock.Hovered {
 		}
 	}
 
+	/** Nei menu curati si accende la casella intera, non il quadrato vanilla. */
+	@Inject(method = {"extractSlotHighlightBack", "extractSlotHighlightFront"}, at = @At("HEAD"), cancellable = true)
+	private void caveqol$highlight(GuiGraphicsExtractor g, CallbackInfo ci) {
+		if ((Object) this instanceof caveqol.client.ChestScreen) {
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "extractSlots", at = @At("TAIL"))
 	private void caveqol$search(GuiGraphicsExtractor g, int mouseX, int mouseY, CallbackInfo ci) {
 		ItemLock.draw(g, menu);

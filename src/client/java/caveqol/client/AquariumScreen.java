@@ -157,7 +157,7 @@ public class AquariumScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		Look.fill(g, 0, 0, width, height, 0x7D000000);
+		Look.fill(g, 0, 0, width, height, Anim.dim(this, 0x7D000000));
 	}
 
 	@Override
@@ -170,7 +170,8 @@ public class AquariumScreen extends Screen {
 		int my = (int) (mouseY / scale);
 		g.pose().pushMatrix();
 		g.pose().scale(scale, scale);
-		Look.begin(g);
+		Anim.open(g, this, width / scale / 2, height / scale / 2);
+		Look.begin(scale);
 		Look.box(g, x, y, W, H, BACK, EDGE);
 		Look.fill(g, x + 1, y + 17, x + W - 1, y + 18, EDGE);
 		long placed = data.fish.stream().filter(f -> f.best() > 0).count();

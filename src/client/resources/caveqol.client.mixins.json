@@ -6,6 +6,7 @@
     "JeiButtonsMixin",
 		"AbstractContainerScreenMixin",
 		"BossHealthOverlayAccessor",
+		"ContainerSizeAccessor",
 		"EntityRendererMixin",
 		"FontAccessor",
 		"GameRendererAccessor",

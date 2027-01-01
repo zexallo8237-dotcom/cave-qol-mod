@@ -22,6 +22,9 @@ ALL = [
     (r'\bextractBackground\(', 'renderBackground('),
     (r'\bextractRenderState\((?=GuiGraphics |g, )', 'render('),
     (r'\bextractSlots\b', 'renderSlots'),
+    (r'\bextractSlotHighlight(Back|Front)\b', r'renderSlotHighlight\1'),
+    (r'\bextractSlot\(', 'renderSlot('),
+    (r'\bextractEntityInInventoryFollowsMouse\b', 'renderEntityInInventoryFollowsMouse'),
     (r'\.gui\.setScreen\(', '.setScreen('), (r'\.gui\.screen\(\)', '.screen'), (r'\.gui\.hud\b', '.gui'),
     (r'\bgameRenderer\.mainRenderTarget\(\)', 'getMainRenderTarget()'),
     (r'\baddClientSystemMessage\(', 'addMessage('),
@@ -70,6 +73,15 @@ FILES = {
 	}
 
 	/** Per JEI: pulsanti e slot delle sack. */'''),
+    ],
+    'ChestScreen.java': [
+        ('extractLabels(', 'renderLabels('),
+        ('''	/** Il titolo è già nella fascia in alto. */''', '''	@Override
+	protected void renderBg(GuiGraphics g, float delta, int mouseX, int mouseY) {
+	}
+
+	/** Il titolo è già nella fascia in alto. */'''),
+        ('		super.render(g, mouseX, mouseY, delta);\n', '		super.render(g, mouseX, mouseY, delta);\n		renderTooltip(g, mouseX, mouseY);\n'),
     ],
     'Dock.java': [('net.minecraft.client.gui.components.ChatComponent.DisplayMode.FOREGROUND', 'true')],
     'MobBars.java': [
