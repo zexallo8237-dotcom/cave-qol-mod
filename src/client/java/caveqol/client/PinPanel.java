@@ -74,7 +74,7 @@ public final class PinPanel extends Panel {
 			DropAlert.draw(g);
 			FishBar.draw(g);
 			// con un menu aperto finirebbe sotto
-			if (!(Dock.screen() instanceof AbstractContainerScreen<?>) && !(Dock.screen() instanceof SettingsScreen) && !(Dock.screen() instanceof LayoutScreen)) {
+			if (!(Dock.screen() instanceof AbstractContainerScreen<?>) && !(Dock.screen() instanceof SettingsScreen) && !Dock.showing(Dock.screen())) {
 				Compass.draw(g, false);
 			}
 			g.nextStratum();
@@ -101,7 +101,7 @@ public final class PinPanel extends Panel {
 
 	/** In un menu del gioco o di JEI (ScreenMixin). */
 	public static void drawInMenu(net.minecraft.client.gui.screens.Screen screen, GuiGraphicsExtractor g) {
-		if (Dock.onScreen(screen) && !(screen instanceof ChatScreen) && !(screen instanceof SettingsScreen) && !(screen instanceof LayoutScreen) && !(screen instanceof MoveScreen)) {
+		if (Dock.onScreen(screen) && !(screen instanceof ChatScreen) && !(screen instanceof SettingsScreen) && !Dock.showing(screen) && !(screen instanceof MoveScreen)) {
 			g.nextStratum();
 			Dock.draw(g, true);
 		}

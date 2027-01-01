@@ -257,9 +257,14 @@ public final class Dock {
 		return Minecraft.getInstance().gui.screen();
 	}
 
+	/** Schermate in cui i riquadri si guardano soltanto, con l'esempio in quelli vuoti. */
+	static boolean showing(Screen s) {
+		return s instanceof LayoutScreen || s instanceof TutorialScreen;
+	}
+
 	/** Schermate in cui i riquadri si possono usare con il mouse. */
 	static boolean onScreen(Screen s) {
-		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || s instanceof LayoutScreen
+		return s instanceof AbstractContainerScreen<?> || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || showing(s)
 				|| s != null && s.getClass().getName().startsWith("mezz.jei.");
 	}
 
@@ -541,7 +546,7 @@ public final class Dock {
 		List<Panel> right = new ArrayList<>();
 		List<Panel> left = new ArrayList<>();
 		List<Group> open = new ArrayList<>();
-		boolean settings = s instanceof SettingsScreen || s instanceof LayoutScreen;
+		boolean settings = s instanceof SettingsScreen || showing(s);
 		Font font = Look.font();
 		List<Group> list = new ArrayList<>();
 		List<Panel> seen = new ArrayList<>();
@@ -723,7 +728,7 @@ public final class Dock {
 	/** Con un menu aperto (non la chat né le impostazioni) i riquadri di quel lato lasciano libero JEI: diventano icone o spariscono. */
 	private static boolean hidden(Group group) {
 		Screen s = screen();
-		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || s instanceof LayoutScreen || drag != Drag.NONE && group.panels.contains(held)) {
+		if (!onScreen(s) || s instanceof ChatScreen || s instanceof SettingsScreen || s instanceof MoveScreen || showing(s) || drag != Drag.NONE && group.panels.contains(held)) {
 			return false;
 		}
 		boolean right = group.x + group.w * group.s / 2 > screenW() / 2f;
@@ -756,7 +761,7 @@ public final class Dock {
 	private static Group under(double mx, double my) {
 		Screen s = screen();
 		// mentre si sceglie una disposizione i riquadri si guardano soltanto
-		if (!onScreen(s) || s instanceof LayoutScreen || s instanceof SettingsScreen settings && settings.covers(mx, my)
+		if (!onScreen(s) || showing(s) || s instanceof SettingsScreen settings && settings.covers(mx, my)
 				|| s instanceof MoveScreen move && move.covers(mx, my)) {
 			return null;
 		}
@@ -1195,7 +1200,7 @@ public final class Dock {
 		int blur = Config.get().blur;
 		if (blur > 0) {
 			PanelBlur.draw(g, blur, x0, y0, x1, y1);
-			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen || screen() instanceof LayoutScreen || moving())) {
+			if (mouse && !(screen() instanceof ChatScreen || screen() instanceof SettingsScreen || showing(screen()) || moving())) {
 				// i menu scuriscono il mondo: lo stesso per la parte sfocata
 				g.fillGradient(x0, y0, x1, y1, 0xC0101010, 0xD0101010);
 			}

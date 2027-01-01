@@ -42,6 +42,10 @@ public final class ItemLock {
 	private ItemLock() {
 	}
 
+	static KeyMapping key() {
+		return key;
+	}
+
 	static void register(KeyMapping.Category category) {
 		key = CaveQol.key("lock_item", InputConstants.KEY_L, category);
 		ItemTooltipCallback.EVENT.register((stack, context, flag, lines) -> {

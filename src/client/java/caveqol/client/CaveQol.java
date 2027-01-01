@@ -53,6 +53,9 @@ public class CaveQol implements ClientModInitializer {
 				})).then(ClientCommands.literal("layouts").executes(context -> {
 					openLayouts = true;
 					return Command.SINGLE_SUCCESS;
+				})).then(ClientCommands.literal("tutorial").executes(context -> {
+					openTutorial = true;
+					return Command.SINGLE_SUCCESS;
 				})).then(ClientCommands.literal("move").executes(context -> {
 					openMove = true;
 					return Command.SINGLE_SUCCESS;
@@ -129,6 +132,10 @@ public class CaveQol implements ClientModInitializer {
 				openLayouts = false;
 				mc.gui.setScreen(new LayoutScreen(null, false));
 			}
+			if (openTutorial) {
+				openTutorial = false;
+				mc.gui.setScreen(new TutorialScreen(null));
+			}
 			if (openMove) {
 				openMove = false;
 				mc.gui.setScreen(new MoveScreen(null));
@@ -144,8 +151,13 @@ public class CaveQol implements ClientModInitializer {
 	static KeyMapping move;
 	private static KeyMapping settings;
 	private static boolean openLayouts;
+	private static boolean openTutorial;
 	/** Tick senza schermate aperte prima della scelta del primo avvio. */
 	private static int calm;
+
+	static KeyMapping moveKey() {
+		return move;
+	}
 
 	/** Il tasto che apre le impostazioni, com'è scritto nei comandi di Minecraft. */
 	static String settingsKey() {

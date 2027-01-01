@@ -140,7 +140,7 @@ public abstract class Panel {
 
 	/** Comando mandato al server da un clic, non dalle impostazioni. */
 	static void command(String command) {
-		if (!(Dock.screen() instanceof SettingsScreen || Dock.screen() instanceof LayoutScreen)) {
+		if (!(Dock.screen() instanceof SettingsScreen || Dock.showing(Dock.screen()))) {
 			Minecraft.getInstance().getConnection().sendCommand(command);
 		}
 	}

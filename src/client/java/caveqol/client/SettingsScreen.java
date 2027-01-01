@@ -291,6 +291,7 @@ public class SettingsScreen extends Screen {
 		return switch (page) {
 			case 0 -> List.of(
 					new Action("Panel Layouts", "Three ready-made layouts, the look of the menus and a code to share yours.", icon(Items.PAINTING, "menu_collections"), "Choose", from -> Minecraft.getInstance().gui.setScreen(new LayoutScreen(from, false))),
+					new Action("Mod Tutorial", "The basics of the mod, one panel at a time.", icon(Items.COMPASS, "guide_menu"), "Start", from -> Minecraft.getInstance().gui.setScreen(new TutorialScreen(from))),
 					new Choice("Style", "How the whole mod looks: panels, settings and screens.", icon(Items.PAINTING, "opt_style"), Look.NAMES, () -> c.style, v -> c.style = v),
 					new Steps("Display Size", "Smaller: more options fit in the page.", icon(PinData.vanilla("map"), "opt_bar"), SettingsScreen::steps, SettingsScreen::display, v -> c.display = v),
 					toggle("Compact Rows", "Point at an option to read about it.", icon(Items.PAPER, "opt_format"), () -> c.compactRows, v -> c.compactRows = v),

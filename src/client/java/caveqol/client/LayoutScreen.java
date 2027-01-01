@@ -354,7 +354,7 @@ public final class LayoutScreen extends Screen {
 	private void close() {
 		Config.get().welcomed = true;
 		Config.save();
-		minecraft.gui.setScreen(parent);
+		minecraft.gui.setScreen(first ? new TutorialScreen(parent) : parent);
 	}
 
 	private static void click() {
