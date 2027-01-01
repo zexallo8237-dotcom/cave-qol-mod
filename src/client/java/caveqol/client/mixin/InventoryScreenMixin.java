@@ -23,6 +23,7 @@ public class InventoryScreenMixin {
 		} else {
 			original.call(g, pipeline, texture, x, y, u, v, w, h, tw, th);
 		}
+		caveqol.client.InventoryTabs.back((InventoryScreen) (Object) this, g);
 	}
 
 	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "extractLabels", at = @At(value = "CONSTANT", args = "intValue=-12566464"))

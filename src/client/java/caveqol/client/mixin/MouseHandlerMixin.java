@@ -15,7 +15,7 @@ import caveqol.client.Dock;
 public class MouseHandlerMixin {
 	@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
 	private void caveqol$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-		if (caveqol.client.ThemeButtons.button(info.button(), action != 0) || Dock.button(info.button(), action != 0) || caveqol.client.Preview.button(info.button(), action != 0)) {
+		if (caveqol.client.InventoryTabs.button(info.button(), action != 0) || caveqol.client.ThemeButtons.button(info.button(), action != 0) || Dock.button(info.button(), action != 0) || caveqol.client.Preview.button(info.button(), action != 0)) {
 			ci.cancel();
 		} else if (info.button() == 1 && action != 0) {
 			caveqol.client.FishBar.press();
@@ -24,7 +24,7 @@ public class MouseHandlerMixin {
 
 	@Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
 	private void caveqol$scroll(long window, double horizontal, double vertical, CallbackInfo ci) {
-		if (Dock.scroll(vertical) || caveqol.client.DialogueBox.scroll(vertical)) {
+		if (caveqol.client.InventoryTabs.scroll(vertical) || Dock.scroll(vertical) || caveqol.client.DialogueBox.scroll(vertical)) {
 			ci.cancel();
 		}
 	}

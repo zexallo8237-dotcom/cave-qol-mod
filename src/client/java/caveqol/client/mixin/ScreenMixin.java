@@ -27,7 +27,7 @@ public class ScreenMixin {
 	private static boolean caveqol$away() {
 		Minecraft mc = Minecraft.getInstance();
 		// l'oggetto sul cursore deve continuare a seguirlo
-		return (mc.player == null || mc.player.containerMenu.getCarried().isEmpty()) && Dock.hovered();
+		return (mc.player == null || mc.player.containerMenu.getCarried().isEmpty()) && (Dock.hovered() || caveqol.client.InventoryTabs.hovered());
 	}
 
 	/** I riquadri vanno sopra al menu ma sotto alle descrizioni degli oggetti, che il gioco disegna qui in fondo. */
@@ -38,5 +38,6 @@ public class ScreenMixin {
 		caveqol.client.ThemeButtons.draw((Screen) (Object) this, g);
 		caveqol.client.Preview.draw((Screen) (Object) this, g);
 		caveqol.client.PinPanel.drawInMenu((Screen) (Object) this, g);
+		caveqol.client.InventoryTabs.front((Screen) (Object) this, g);
 	}
 }

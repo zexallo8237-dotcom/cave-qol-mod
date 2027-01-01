@@ -51,6 +51,9 @@ public class Config {
 	public int vaultDark = 1;
 	/** I pulsanti di stile e colori accanto a quelli di JEI. */
 	public boolean themeButtons = true;
+	/** Pulsanti attaccati all'inventario (InventoryTabs). */
+	public boolean inventoryButtons = true;
+	public List<InventoryTabs.Tab> invButtons = InventoryTabs.defaults();
 	/** Barra del weather in alto (BossBars.MODES): riquadro, riquadro con l'effetto, vanilla. */
 	public int weatherBar = 1;
 	/** Barre di boss e giganti come riquadri. */
@@ -535,6 +538,8 @@ public class Config {
 		claude = fix(claude, d.claude);
 		bot = fix(bot, d.bot);
 		timers = fix(timers, d.timers);
+		invButtons = new ArrayList<>(invButtons == null ? d.invButtons : invButtons);
+		invButtons.removeIf(t -> t == null || t.command == null || t.name == null || t.slot < 0 || t.slot > 13);
 		bonuses = fix(bonuses, d.bonuses);
 		bonusStyle = Math.clamp(bonusStyle, 0, BonusPanel.STYLES.length - 1);
 		miniMap = fix(miniMap, d.miniMap);

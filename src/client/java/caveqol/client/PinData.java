@@ -103,6 +103,7 @@ public final class PinData {
 		DropAlert.reset();
 		FishBar.reset();
 		DialogueBox.reset();
+		TabPicker.reset();
 		Compass.reset();
 		CaveMap.reset();
 		MobBars.reset();
@@ -225,6 +226,7 @@ public final class PinData {
 			case "hit" -> DamageNumbers.handle(rest);
 			case "fish" -> FishBar.handle(rest);
 			case "dlg" -> DialogueBox.handle(rest);
+			case "btn" -> TabPicker.handle(rest);
 			case "none" -> {
 				pin = null;
 				incoming = null;

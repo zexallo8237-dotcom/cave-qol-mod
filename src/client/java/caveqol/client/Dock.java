@@ -1106,6 +1106,7 @@ public final class Dock {
 		}
 		List<net.minecraft.client.renderer.Rect2i> all = new java.util.ArrayList<>(areas);
 		all.addAll(Preview.area());
+		all.addAll(InventoryTabs.areas());
 		return all;
 	}
 
