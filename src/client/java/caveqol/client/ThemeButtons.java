@@ -100,7 +100,7 @@ public final class ThemeButtons {
 		if (!Look.classic()) {
 			return List.of(PinData.legacy("&7Colors"), PinData.legacy("&7Only with the &fClassic &7style."));
 		}
-		return List.of(PinData.legacy("&fColors: &e" + MenuTheme.TONES[MenuTheme.tone()]), PinData.legacy("&7Inventory, chests and vaults."), PinData.legacy("&7Click: darker, right-click: lighter."));
+		return List.of(PinData.legacy("&fColors: &e" + MenuTheme.TONES[MenuTheme.tone()]), PinData.legacy("&7Inventory, chests, vaults and JEI."), PinData.legacy("&7Click: darker, right-click: lighter."));
 	}
 
 	/** Come i simboli di JEI: contorno nero, dentro grigio chiaro. */

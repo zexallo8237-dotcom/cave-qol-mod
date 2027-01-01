@@ -5,6 +5,9 @@
 	"client": [
     "JeiButtonsMixin",
     "JeiRowsMixin",
+    "JeiAreaMixin",
+    "JeiColorsMixin",
+    "JeiSpriteMixin",
 		"AbstractContainerScreenMixin",
 		"BossHealthOverlayAccessor",
 		"BossHealthOverlayMixin",

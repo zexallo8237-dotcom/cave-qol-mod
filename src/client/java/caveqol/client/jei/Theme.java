@@ -3,14 +3,16 @@ package caveqol.client.jei;
 import com.mojang.blaze3d.platform.NativeImage;
 import java.io.InputStream;
 import java.util.Optional;
+import caveqol.client.JeiTheme;
+import caveqol.client.MenuTheme;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 
 /**
- * Colori delle scritte nelle schede: guarda lo sfondo delle ricette di JEI
- * (cambiato dai resource pack "dark mode") e schiarisce i colori scuri.
+ * Colori delle scritte nelle schede: sul nostro server dipendono dallo stile scelto
+ * (JeiTheme), altrove dallo sfondo di JEI (resource pack "dark mode").
  */
 public final class Theme {
 	private static Boolean dark;
@@ -23,6 +25,9 @@ public final class Theme {
 	}
 
 	public static boolean dark() {
+		if (MenuTheme.on()) {
+			return JeiTheme.dark();
+		}
 		if (dark == null) {
 			dark = detect();
 		}
@@ -76,18 +81,26 @@ public final class Theme {
 		};
 	}
 
-	/** Codici § in un testo: quelli scuri diventano chiari sullo sfondo scuro. */
+	/** Codici § in un testo: quelli scuri diventano chiari sullo sfondo scuro, e al contrario. */
 	public static String codes(String s) {
-		if (!dark()) {
-			return s;
-		}
+		boolean dark = dark();
 		StringBuilder out = new StringBuilder(s.length());
 		for (int i = 0; i < s.length(); i++) {
 			char ch = s.charAt(i);
 			out.append(ch);
 			if (ch == '§' && i + 1 < s.length()) {
 				char k = Character.toLowerCase(s.charAt(++i));
-				out.append(switch (k) {
+				out.append(!dark ? switch (k) {
+					case 'f' -> '0';
+					case '7' -> '8';
+					case '9' -> '1';
+					case 'a' -> '2';
+					case 'b' -> '3';
+					case 'c' -> '4';
+					case 'd' -> '5';
+					case 'e' -> '6';
+					default -> k;
+				} : switch (k) {
 					case '0' -> 'f';
 					case '8' -> '7';
 					case '1' -> '9';
