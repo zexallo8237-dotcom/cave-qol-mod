@@ -205,6 +205,8 @@ public final class Dock {
 
 	private static final int TAB_W = 21;
 	private static final int TAB_H = 20;
+	/** Spazio tra le icone e il riquadro aperto da una di loro. */
+	private static final int FLY_GAP = 4;
 	/** Sotto ai pulsanti delle pagine di JEI e sopra alla sua ricerca: se li tocca, JEI stringe tutto il suo pannello invece di spostare solo le icone coperte. */
 	private static final int JEI_TOP = 30;
 	private static final int JEI_BOTTOM = 30;
@@ -789,7 +791,7 @@ public final class Dock {
 		group.s = p.spot().size / 100f;
 		fit(group);
 		int edge = tab.right ? tabs.stream().filter(Tab::right).mapToInt(Tab::x).min().orElse(tab.x) : tabs.stream().filter(t -> !t.right).mapToInt(t -> t.x + TAB_W).max().orElse(tab.x);
-		group.x = tab.right ? edge - group.w * group.s + 1 : edge - 1;
+		group.x = tab.right ? edge - group.w * group.s - FLY_GAP : edge + FLY_GAP;
 		group.y = Math.clamp(tab.y, 2, Math.max(2, screenH() - 2 - group.h * group.s));
 		return group;
 	}
