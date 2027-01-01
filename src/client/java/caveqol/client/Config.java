@@ -51,6 +51,10 @@ public class Config {
 	public int vaultDark = 1;
 	/** I pulsanti di stile e colori accanto a quelli di JEI. */
 	public boolean themeButtons = true;
+	/** Barra del weather in alto (BossBars.MODES): riquadro, riquadro con l'effetto, vanilla. */
+	public int weatherBar = 1;
+	/** Barre di boss e giganti come riquadri. */
+	public boolean bossPanels = true;
 	public boolean fullAquarium = true;
 	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
 	public boolean travelMap = true;

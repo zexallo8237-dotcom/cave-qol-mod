@@ -102,6 +102,7 @@ FILES = {
         ('caveqol$bobView(CameraRenderState camera, PoseStack pose);', 'caveqol$bobView(PoseStack pose, float partial);\n\n	@Invoker("getFov")\n	float caveqol$fov(net.minecraft.client.Camera camera, float partial, boolean useSetting);'),
         ('import net.minecraft.client.renderer.state.CameraRenderState;\n', ''),
     ],
+    'mixin/BossHealthOverlayMixin.java': [('extractBar', 'drawBar'), ('method = "extractRenderState"', 'method = "render"')],
     'mixin/HudMixin.java': [
         ('import net.minecraft.client.gui.Hud;', 'import net.minecraft.client.gui.Gui;'), ('@Mixin(Hud.class)', '@Mixin(Gui.class)'),
         ('method = "extractRenderState"', 'method = "render"'),

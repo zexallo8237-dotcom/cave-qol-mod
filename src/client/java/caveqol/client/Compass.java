@@ -73,7 +73,7 @@ public final class Compass {
 		Font font = mc.font;
 		int cx = g.guiWidth() / 2;
 		int bars = ((BossHealthOverlayAccessor) mc.gui.hud.getBossOverlay()).caveqol$events().size();
-		int y = bars == 0 ? 4 : Math.min(2 + 19 * bars, g.guiHeight() / 3 + 8);
+		int y = BossBars.bottom(g, bars);
 		int left = cx - HALF - 1;
 		seenX = left;
 		seenY = y;

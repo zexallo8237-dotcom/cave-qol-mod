@@ -298,6 +298,8 @@ public class SettingsScreen extends Screen {
 					toggle("Animations", "Windows open smoothly and bars fill up.", icon(Items.BLAZE_POWDER, "opt_particles"), () -> c.animations, v -> c.animations = v),
 					toggle("Search in Menus", "The JEI search darkens the other items.", icon(Items.BOOK, "craft_search"), () -> c.menuSearch, v -> c.menuSearch = v),
 					toggle("Lock Items", "Press L on an item to keep it safe.", icon(Items.BARRIER, "craft_locked"), () -> c.itemLock, v -> c.itemLock = v),
+					new Choice("Weather Bar", "The bar at the top while a weather is active.", icon(Items.RAW_GOLD, "weather_rich_veins"), BossBars.MODES, () -> c.weatherBar, v -> c.weatherBar = v),
+					toggle("Boss Bars", "Bosses and giants have a panel too, with the health they just lost.", icon(Items.NETHER_STAR, "stat_magic_find"), () -> c.bossPanels, v -> c.bossPanels = v),
 					toggle("Fishing Bar", "Shows when to reel in.", icon(Items.FISHING_ROD, "stat_cat_fishing"), () -> c.fishBar, v -> c.fishBar = v),
 					toggle("Trails", "Draws the trails from /cosmetics.", icon(Items.FEATHER, "opt_trails"), () -> c.trails, v -> c.trails = v),
 					toggle("Still Menu Icons", "Icons stay still when you click.", icon(Items.ENCHANTED_BOOK, "opt_compact"), () -> c.stillMenuIcons, v -> c.stillMenuIcons = v),

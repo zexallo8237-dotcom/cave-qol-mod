@@ -112,6 +112,12 @@ public final class MobBars {
 		}
 	}
 
+	/** Icona di un mob dei minerali dal suo nome, o null (BossBars, per i giganti). */
+	static net.minecraft.world.item.ItemStack icon(String name) {
+		String ore = ICONS.get(name);
+		return ore == null ? null : PinData.model(Items.LEATHER_CHESTPLATE, "mob_" + ore);
+	}
+
 	/** Mob del server, con la vita scritta nel nome. */
 	private static boolean ours(Entity e) {
 		return e instanceof Mob && e.getCustomName() != null && NAME.matcher(e.getCustomName().getString()).matches();
