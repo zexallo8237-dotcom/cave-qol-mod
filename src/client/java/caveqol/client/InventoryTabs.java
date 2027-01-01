@@ -102,7 +102,9 @@ public final class InventoryTabs {
 	private static final String[][] RENEWED = {{"travel", "", "filled_map", "menu_travel"}, {"spawn", "", "beacon", "menu_spawn"}, {"party", "", "cake", "menu_party"},
 			{"caveqol", "", "comparator", "menu_caveqol"}, {"resonance", "guide_gems", "amethyst_shard", "menu_resonance"}, {"guildsack", "menu_sack", "ender_chest", "menu_guildsack"},
 			{"titles", "format_numbers", "name_tag", "menu_titles"}, {"stash", "guide_row_ready", "chest", "menu_stash"}, {"trash", "menu_close", "barrier", "menu_trash"},
-			{"monsters", "guide_mobs", "rotten_flesh", "menu_monsters"}, {"rankstyle", "cos_tab_name", "paper", "rank_name"}};
+			{"monsters", "guide_mobs", "rotten_flesh", "menu_monsters"}, {"rankstyle", "cos_tab_name", "paper", "rank_name"},
+			{"drill", "guide_gems", "amethyst_shard", "menu_drill"}, {"ability", "stat_mining_speed", "golden_pickaxe", "menu_ability"}, {"top", "guide_level_3", "experience_bottle", "menu_top"},
+			{"textures", "", "painting", "menu_textures"}};
 
 	static void renew(Tab tab) {
 		for (String[] r : RENEWED) {

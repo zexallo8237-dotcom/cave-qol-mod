@@ -78,6 +78,10 @@ public final class PinData {
 	static ItemStack model(Item vanilla, String key) {
 		ItemStack stack = new ItemStack(vanilla);
 		stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(key), List.of()));
+		// luccicano sempre: le nostre icone d'oro diventavano rosa
+		if (stack.is(Items.EXPERIENCE_BOTTLE) || stack.is(Items.NETHER_STAR)) {
+			stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, false);
+		}
 		return stack;
 	}
 
