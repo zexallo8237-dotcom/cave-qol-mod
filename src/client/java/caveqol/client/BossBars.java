@@ -1,8 +1,10 @@
 package caveqol.client;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -39,13 +41,8 @@ public final class BossBars {
 	private static final Map<String, Identifier> BOSSES = Map.of(
 			"CHIMERA", Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/icon/boss_chimera.png"),
 			"KRAKEN", Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "textures/icon/boss_kraken.png"));
-	private static final int WIDTH = 182;
 	private static final int BOSS_W = 220;
-	private static final int BOSS_H = 34;
-	private static final int PART_W = 140;
-	private static final int PART_H = 16;
 	private static final int LOST = 0xFFFFF0D0;
-	private static final int HEIGHT = 22;
 	private static final int TEXT = 25;
 
 	/** Oggetto vanilla e icona del pack (MENU_ICONS in make_skill_pack.py), effetto come in weather.sk e fishing_weather.sk. */
@@ -84,6 +81,14 @@ public final class BossBars {
 	private BossBars() {
 	}
 
+	/** Una riga del riquadro; kind è una delle tre forme di titolo. */
+	private record Row(LerpingBossEvent event, Matcher title, Pattern kind) {
+		/** Senza il bordo di sotto, che è la linea che la divide dalla prossima. */
+		int height() {
+			return kind == BOSS ? 33 : kind == PART ? 15 : 21;
+		}
+	}
+
 	private static Matcher weather(String title) {
 		if (Config.get().weatherBar == 2) {
 			return null;
@@ -101,13 +106,13 @@ public final class BossBars {
 		return Config.get().bossPanels && m.matches() ? m : null;
 	}
 
-	/** Ordine dall'alto: boss, la sua seconda barra, giganti, altre, weather, penalità. */
+	/** Ordine dall'alto: boss, la sua seconda barra, giganti, weather, penalità e in fondo quelle che restano vanilla. */
 	private static int place(LerpingBossEvent event) {
 		String title = event.getName().getString();
 		if (BOSS.matcher(title).matches()) {
 			return title.startsWith("Giant ") ? 2 : 0;
 		}
-		return PART.matcher(title).matches() ? 1 : WEAK.matcher(title).matches() ? 5 : TITLE.matcher(title).matches() ? 4 : 3;
+		return PART.matcher(title).matches() ? 1 : WEAK.matcher(title).matches() ? 4 : TITLE.matcher(title).matches() ? 3 : 5;
 	}
 
 	/** @return true se le barre le ha disegnate la mod */
@@ -120,32 +125,75 @@ public final class BossBars {
 			return false;
 		}
 		LOSSES.keySet().removeIf(id -> events.stream().noneMatch(e -> e.getId().equals(id)));
-		g.nextStratum();
-		Font font = Minecraft.getInstance().font;
-		int cx = g.guiWidth() / 2;
-		int top = 3;
+		List<Row> rows = new ArrayList<>();
+		List<LerpingBossEvent> others = new ArrayList<>();
 		for (LerpingBossEvent event : events.stream().sorted(Comparator.comparingInt(BossBars::place)).toList()) {
 			String title = event.getName().getString();
 			Matcher weather = weather(title);
 			Matcher big = boss(title);
 			Matcher part = boss ? PART.matcher(title) : null;
-			if (weather != null) {
-				panel(g, cx, top, event, weather);
-				top += HEIGHT + 3;
-			} else if (big != null) {
-				boss(g, cx, top, event, big);
-				top += BOSS_H + 3;
+			if (big != null) {
+				rows.add(new Row(event, big, BOSS));
+			} else if (weather != null) {
+				rows.add(new Row(event, weather, TITLE));
 			} else if (part != null && part.matches()) {
-				part(g, cx, top - 1, event, part);
-				top += PART_H + 2;
+				rows.add(new Row(event, part, PART));
 			} else {
-				vanilla.draw(g, cx - WIDTH / 2, top + 9, event);
-				g.text(font, event.getName(), cx - font.width(event.getName()) / 2, top, 0xFFFFFFFF);
-				top += 19;
+				others.add(event);
 			}
-			if (top + 9 >= g.guiHeight() / 3) {
+		}
+		g.nextStratum();
+		Look.begin(1);
+		Font font = Look.font();
+		int limit = g.guiHeight() / 3;
+		int cx = g.guiWidth() / 2;
+		int top = 3;
+		// quelle che non ci stanno in un terzo dello schermo restano fuori, come nel gioco
+		int h = 1;
+		int shown = 0;
+		for (Row row : rows) {
+			if (shown > 0 && top + h + 9 >= limit) {
 				break;
 			}
+			h += row.height();
+			shown++;
+		}
+		rows = rows.subList(0, shown);
+		// una barra sola ha la sua misura; due o più sono un riquadro unico, con le scritte in colonna
+		int w = rows.size() > 1 ? BOSS_W : 0;
+		int x = rows.size() > 1 || rows.getFirst().kind == BOSS ? 28 : TEXT;
+		for (Row row : rows) {
+			w = Math.max(w, row.kind == TITLE ? timerWidth(font, row, x) : BOSS_W);
+		}
+		w += w & 1;
+		g.pose().pushMatrix();
+		g.pose().translate(cx - w / 2, top);
+		int line = Dock.frame(g, w, h, false, 0, 0);
+		int y = 0;
+		for (Row row : rows) {
+			if (y > 0) {
+				Look.fill(g, 1, y, w - 1, y + 1, line);
+			}
+			Look.accent(g, y, y + row.height() + 1, color(row.event.getName(), 0));
+			if (row.kind == BOSS) {
+				boss(g, font, x, y, w, row);
+			} else if (row.kind == PART) {
+				part(g, font, x, y, w, row);
+			} else {
+				timer(g, font, x, y, w, row);
+			}
+			y += row.height();
+		}
+		g.pose().popMatrix();
+		top += h + 2;
+		Font plain = Minecraft.getInstance().font;
+		for (LerpingBossEvent event : others) {
+			if (top + 9 >= limit) {
+				break;
+			}
+			vanilla.draw(g, cx - 91, top + 9, event);
+			g.text(plain, event.getName(), cx - plain.width(event.getName()) / 2, top, 0xFFFFFFFF);
+			top += 19;
 		}
 		bottom = top;
 		drawn = System.currentTimeMillis();
@@ -198,107 +246,92 @@ public final class BossBars {
 		return lost.shown;
 	}
 
-	private static void boss(GuiGraphicsExtractor g, int cx, int y, LerpingBossEvent event, Matcher title) {
-		Look.begin(1);
-		Font font = Look.font();
+	private static void boss(GuiGraphicsExtractor g, Font font, int x, int y, int width, Row row) {
+		LerpingBossEvent event = row.event;
+		Matcher title = row.title;
 		String name = title.group(1);
 		int color = color(event.getName(), 0);
 		int phase = color(event.getName(), title.start(2));
-		g.pose().pushMatrix();
-		g.pose().translate(cx - BOSS_W / 2, y);
-		Dock.frame(g, BOSS_W, BOSS_H, false, 0, 0);
-		Look.accent(g, 0, BOSS_H, color);
 		Identifier face = BOSSES.get(name.toUpperCase(Locale.ROOT));
 		if (face != null) {
-			g.blit(RenderPipelines.GUI_TEXTURED, face, 6, 9, 0, 0, 16, 16, 16, 16);
+			g.blit(RenderPipelines.GUI_TEXTURED, face, 6, y + 9, 0, 0, 16, 16, 16, 16);
 		} else {
 			ItemStack icon = MobBars.icon(name.replaceFirst("^Giant ", ""));
 			if (icon != null) {
-				g.item(icon, 6, 9);
+				g.item(icon, 6, y + 9);
 			}
 		}
-		int x = 28;
 		name = face != null ? name.toUpperCase(Locale.ROOT) : name;
-		g.text(font, name, x, 5, color, true);
+		g.text(font, name, x, y + 5, color, true);
 		// la vita massima solo se ci sta
-		int right = BOSS_W - 6 - font.width("❤");
-		g.text(font, "❤", right, 5, 0xFFFF5555, true);
+		int right = width - 6 - font.width("❤");
+		g.text(font, "❤", right, y + 5, 0xFFFF5555, true);
 		String max = "/" + title.group(4);
 		right -= 2;
 		if (right - font.width(title.group(3) + max) > x + font.width(name) + 6) {
 			right -= font.width(max);
-			g.text(font, max, right, 5, 0xFF8A8A92, true);
+			g.text(font, max, right, y + 5, 0xFF8A8A92, true);
 		}
-		g.text(font, title.group(3), right - font.width(title.group(3)), 5, 0xFFFFFFFF, true);
-		int w = BOSS_W - x - 6;
+		g.text(font, title.group(3), right - font.width(title.group(3)), y + 5, 0xFFFFFFFF, true);
+		int w = width - x - 6;
 		float life = event.getProgress();
-		gauge(g, x, 15, w, 5, life, phase);
+		gauge(g, x, y + 15, w, 5, life, phase);
 		int from = x + Math.round(w * life);
 		int to = x + Math.round(w * lost(event));
 		if (to > from) {
-			g.fill(from, Look.linear() ? 17 : 15, to, Look.linear() ? 19 : 20, LOST);
+			g.fill(from, y + (Look.linear() ? 17 : 15), to, y + (Look.linear() ? 19 : 20), LOST);
 		}
 		// tacche: quattro fasi per i boss, metà vita per i giganti
 		int pieces = event.getOverlay() == BossEvent.BossBarOverlay.NOTCHED_12 ? 4 : event.getOverlay() == BossEvent.BossBarOverlay.NOTCHED_10 ? 2 : 1;
 		for (int i = 1; i < pieces; i++) {
 			int at = x + w * i / pieces;
-			g.fill(at, 15, at + 1, 20, at < from ? 0xFF000000 : 0xFFE8E8F0);
+			g.fill(at, y + 15, at + 1, y + 20, at < from ? 0xFF000000 : 0xFFE8E8F0);
 		}
-		g.text(font, title.group(2), x, 23, phase, true);
-		g.pose().popMatrix();
+		g.text(font, title.group(2), x, y + 23, phase, true);
 	}
 
-	/** La seconda barra dei boss, piccola sotto a quella grande. */
-	private static void part(GuiGraphicsExtractor g, int cx, int y, LerpingBossEvent event, Matcher title) {
-		Look.begin(1);
-		Font font = Look.font();
-		int color = color(event.getName(), 0);
-		g.pose().pushMatrix();
-		g.pose().translate(cx - PART_W / 2, y);
-		Dock.frame(g, PART_W, PART_H, false, 0, 0);
-		Look.accent(g, 0, PART_H, color);
-		g.text(font, title.group(1), 7, 3, color, true);
-		g.text(font, title.group(2), PART_W - 6 - font.width(title.group(2)), 3, 0xFFFFFFFF, true);
-		gauge(g, 7, 12, PART_W - 13, 2, event.getProgress(), color);
-		g.pose().popMatrix();
+	/** La seconda barra dei boss, sotto alla sua. */
+	private static void part(GuiGraphicsExtractor g, Font font, int x, int y, int width, Row row) {
+		int color = color(row.event.getName(), 0);
+		g.text(font, row.title.group(1), x, y + 3, color, true);
+		g.text(font, row.title.group(2), width - 6 - font.width(row.title.group(2)), y + 3, 0xFFFFFFFF, true);
+		gauge(g, x, y + 12, width - x - 6, 2, row.event.getProgress(), color);
 	}
 
-	private static void panel(GuiGraphicsExtractor g, int cx, int y, LerpingBossEvent event, Matcher title) {
-		Look.begin(1);
-		Font font = Look.font();
+	private static String effect(Matcher title) {
 		Weather weather = WEATHERS.get(title.group(1));
-		int color = color(event.getName(), 0);
-		String time = title.group(title.groupCount());
-		int w = TEXT + font.width(title.group(1)) + 12 + font.width(time) + 6;
-		String from = title.group(2);
-		if (from != null) {
-			w += font.width(from) + 4;
-		}
 		// la penalità dice sempre quanto toglie
-		String effect = weather == null ? title.group(3) : Config.get().weatherBar == 1 ? weather.effect() : null;
-		if (effect != null) {
-			w += font.width(effect) + 4;
-		}
-		// larga sempre uguale, a meno che le scritte non ci stiano
-		w = Math.max(w, effect == null ? WIDTH : 206);
-		w += w & 1;
-		g.pose().pushMatrix();
-		g.pose().translate(cx - w / 2, y);
-		Dock.frame(g, w, HEIGHT, false, 0, 0);
-		Look.accent(g, 0, HEIGHT, color);
-		g.item(weather == null ? BONE : ICONS.computeIfAbsent(weather.icon(), k -> PinData.model(PinData.vanilla(weather.item()), k)), 5, 3);
-		int x = TEXT;
-		g.text(font, title.group(1), x, 5, color, true);
+		return weather == null ? title.group(3) : Config.get().weatherBar == 1 ? weather.effect() : null;
+	}
+
+	/** Larga sempre uguale, a meno che le scritte non ci stiano. */
+	private static int timerWidth(Font font, Row row, int x) {
+		Matcher title = row.title;
+		String effect = effect(title);
+		int w = x + font.width(title.group(1)) + 12 + font.width(title.group(title.groupCount())) + 6;
+		w += title.group(2) == null ? 0 : font.width(title.group(2)) + 4;
+		w += effect == null ? 0 : font.width(effect) + 4;
+		return Math.max(w, effect == null ? 182 : 206);
+	}
+
+	/** Weather e penalità. */
+	private static void timer(GuiGraphicsExtractor g, Font font, int x, int y, int width, Row row) {
+		Matcher title = row.title;
+		Weather weather = WEATHERS.get(title.group(1));
+		int color = color(row.event.getName(), 0);
+		g.item(weather == null ? BONE : ICONS.computeIfAbsent(weather.icon(), k -> PinData.model(PinData.vanilla(weather.item()), k)), x == TEXT ? 5 : 6, y + 3);
+		String time = title.group(title.groupCount());
+		g.text(font, time, width - 6 - font.width(time), y + 5, 0xFFFFFFFF, true);
+		gauge(g, x, y + 15, width - x - 6, 3, row.event.getProgress(), color);
+		g.text(font, title.group(1), x, y + 5, color, true);
 		x += font.width(title.group(1)) + 4;
-		if (from != null) {
-			g.text(font, from, x, 5, 0xFF55FF55, true);
-			x += font.width(from) + 4;
+		if (title.group(2) != null) {
+			g.text(font, title.group(2), x, y + 5, 0xFF55FF55, true);
+			x += font.width(title.group(2)) + 4;
 		}
+		String effect = effect(title);
 		if (effect != null) {
-			g.text(font, effect, x, 5, 0xFFA5A5AF, true);
+			g.text(font, effect, x, y + 5, 0xFFA5A5AF, true);
 		}
-		g.text(font, time, w - 6 - font.width(time), 5, 0xFFFFFFFF, true);
-		gauge(g, TEXT, 15, w - TEXT - 6, 3, event.getProgress(), color);
-		g.pose().popMatrix();
 	}
 }
