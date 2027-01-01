@@ -57,8 +57,6 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private final String name;
 	private final boolean inventory;
 	private final int rows;
-	/** Ci sono nodi di un albero o quadretti dei livelli. */
-	private boolean joined;
 	private final Map<Integer, Slot> places = new HashMap<>();
 
 	private ChestScreen(ChestMenu menu, Inventory inventory, Component title) {
@@ -138,7 +136,7 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 			int n = slot.index - rows * 9;
 			if (n >= 0) {
 				at.caveqol$x(inventory ? PAD + 1 + n % 9 * CELL : -9000 - n * 20);
-				at.caveqol$y(inventory ? low() + 14 + n / 9 * CELL + (n >= 27 ? 4 : 0) : -9000);
+				at.caveqol$y(inventory ? belowY(low(), n) : -9000);
 			}
 			places.put(slot.x << 16 | slot.y & 0xFFFF, slot);
 		}
@@ -168,10 +166,6 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		joined = false;
-		for (int i = 0; i < rows * 9; i++) {
-			joined |= JOINED.contains(model(menu.slots.get(i).getItem()));
-		}
 		// i pulsanti di ClientSort vicino al menu riordinerebbero le icone; quelli dell'inventario restano
 		for (var child : List.copyOf(children())) {
 			if (child.getClass().getName().contains("clientsort") && (!inventory || child.getRectangle().top() < topPos + TOP + rows * CELL)) {
@@ -183,21 +177,38 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		grow(g);
 		g.pose().translate(leftPos, topPos);
 		Look.begin(1);
-		int w = W;
-		Look.box(g, 0, 0, w, inventory && !apart() ? fullHeight() : menuHeight(), 0xF01A1A1E, EDGE);
-		Look.head(g, 0, 0, w, TOP - 1);
-		Component title = Component.literal(name).withStyle(Look::title);
-		if (Look.font().width(title) > w - 12) {
-			title = Component.literal(Look.font().plainSubstrByWidth(name, w - 30) + "...").withStyle(Look::title);
+		int over = -1;
+		for (Slot slot : menu.slots) {
+			if (over(slot, mouseX, mouseY)) {
+				over = slot.index;
+			}
 		}
-		g.centeredText(Look.font(), title, w / 2, 4, WHITE);
+		paint(g, name, rows, menu.slots.subList(0, rows * 9).stream().map(Slot::getItem).toList(), inventory, apart(), over);
+		if (settings()) {
+			boolean hot = overSettings(mouseX, mouseY);
+			Look.box(g, PAD + 8 * CELL , TOP + (rows - 1) * CELL, CELL, CELL, hot ? 0xFF383C4A : 0xFF25252B, hot ? 0xFFA5A5AF : 0xFF3A3A44);
+			g.item(MenuScreen.modIcon(), PAD + 8 * CELL + 1, TOP + (rows - 1) * CELL + 1);
+			if (hot) {
+				g.setTooltipForNextFrame(font, Component.literal("Mod Settings").withStyle(ChatFormatting.AQUA), mouseX, mouseY);
+			}
+		}
+		g.pose().popMatrix();
+	}
+
+	/** La finestra senza oggetti, da (0, 0); over = casella sotto il mouse, contando anche l'inventario. */
+	static void paint(GuiGraphicsExtractor g, String name, int rows, List<ItemStack> items, boolean inventory, boolean apart, int over) {
+		int end = TOP + rows * CELL;
+		Look.box(g, 0, 0, W, inventory && !apart ? end + 97 : end + PAD, 0xF01A1A1E, EDGE);
+		Look.head(g, 0, 0, W, TOP - 1);
+		Component title = Component.literal(name).withStyle(Look::title);
+		if (Look.font().width(title) > W - 12) {
+			title = Component.literal(Look.font().plainSubstrByWidth(name, W - 30) + "...").withStyle(Look::title);
+		}
+		g.centeredText(Look.font(), title, W / 2, 4, WHITE);
+		boolean joined = items.stream().anyMatch(i -> JOINED.contains(model(i)));
 		for (int r = 0; r < rows; r++) {
 			int y = TOP + r * CELL;
-			boolean band = false;
-			for (int i = 0; i < 9; i++) {
-				band |= band(menu.slots.get(r * 9 + i).getItem());
-			}
-			if (band) {
+			if (items.subList(r * 9, r * 9 + 9).stream().anyMatch(ChestScreen::band)) {
 				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, 0xFF2E2E35);
 			} else if (joined) {
 				g.fill(PAD, y, PAD + 9 * CELL, y + CELL, FILLER);
@@ -205,65 +216,77 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, 0xFF101014);
 			}
 		}
+		for (int i = 0; i < rows * 9; i++) {
+			ItemStack stack = items.get(i);
+			if (!filler(stack) && !JOINED.contains(model(stack))) {
+				Look.box(g, PAD + i % 9 * CELL, TOP + i / 9 * CELL, CELL, CELL, stack.isEmpty() ? 0xFF101014 : i == over ? 0xFF383C4A : 0xFF25252B, i == over ? 0xFFA5A5AF : 0xFF3A3A44);
+			}
+		}
 		if (inventory) {
-			inventory(g, mouseX, mouseY);
+			inventory(g, apart ? end + PAD + 7 : end, apart, over - rows * 9);
 		}
-		for (Slot slot : menu.slots) {
-			if (top(slot)) {
-				cell(g, slot, mouseX, mouseY);
-			}
-		}
-		if (settings()) {
-			boolean over = overSettings(mouseX, mouseY);
-			Look.box(g, PAD + 8 * CELL , TOP + (rows - 1) * CELL, CELL, CELL, over ? 0xFF383C4A : 0xFF25252B, over ? 0xFFA5A5AF : 0xFF3A3A44);
-			g.item(MenuScreen.modIcon(), PAD + 8 * CELL + 1, TOP + (rows - 1) * CELL + 1);
-			if (over) {
-				g.setTooltipForNextFrame(font, Component.literal("Mod Settings").withStyle(ChatFormatting.AQUA), mouseX, mouseY);
-			}
-		}
-		g.pose().popMatrix();
 	}
 
 	/** L'inventario vero del giocatore, con le stesse caselle e la stessa disposizione: cambia solo la texture. */
-	private void inventory(GuiGraphicsExtractor g, int mouseX, int mouseY) {
-		int y = low();
-		if (apart()) {
+	private static void inventory(GuiGraphicsExtractor g, int y, boolean apart, int over) {
+		if (apart) {
 			int tint = Look.ore() ? 0xFF5E5E60 : Look.linear() ? 0xFF2E2F36 : 0xFF46464F;
 			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, y - 4, 0, 0, W, 4, 256, 256, tint);
 			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, y, 0, 126, W, 96, 256, 256, tint);
 		}
-		g.text(Look.font(), playerInventoryTitle.copy().withStyle(Look::title), PAD + 1, y + 3, 0xFFC8C8D0, false);
-		for (Slot slot : menu.slots) {
-			if (top(slot)) {
-				continue;
-			}
-			int a = slot.x - 1;
-			int b = slot.y - 1;
-			if (!apart()) {
+		g.text(Look.font(), Component.translatable("container.inventory").withStyle(Look::title), PAD + 1, y + 3, 0xFFC8C8D0, false);
+		for (int n = 0; n < 36; n++) {
+			int a = PAD + n % 9 * CELL;
+			int b = belowY(y, n) - 1;
+			if (!apart) {
 				Look.fill(g, a, b, a + 18, b + 18, 0xFF2E2E35);
 				g.fill(a, b, a + 17, b + 1, 0xFF0A0A0C);
 				g.fill(a, b, a + 1, b + 17, 0xFF0A0A0C);
 				g.fill(a + 1, b + 17, a + 18, b + 18, 0xFF5C5C68);
 				g.fill(a + 17, b + 1, a + 18, b + 18, 0xFF5C5C68);
 			}
-			if (over(slot, mouseX, mouseY)) {
-				g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x40FFFFFF);
+			if (n == over) {
+				g.fill(a + 1, b + 1, a + 17, b + 17, 0x40FFFFFF);
 			}
+		}
+	}
+
+	/** Altezza dell'oggetto n dell'inventario che comincia a y: prima le tre righe, poi la hotbar. */
+	private static int belowY(int y, int n) {
+		return y + 14 + n / 9 * CELL + (n >= 27 ? 4 : 0);
+	}
+
+	/** Un menu d'esempio grande come quello vero, con gli oggetti del giocatore (LayoutScreen). */
+	static void sample(GuiGraphicsExtractor g, String name, List<ItemStack> items, boolean vanilla, boolean inventory, boolean apart) {
+		int rows = items.size() / 9;
+		int end = TOP + rows * CELL;
+		if (vanilla) {
+			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, 0, 0, 0, W, end, 256, 256, WHITE);
+			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 126, W, 96, 256, 256, WHITE);
+			g.text(Minecraft.getInstance().font, name, 8, 6, 0xFF404040, false);
+			g.text(Minecraft.getInstance().font, Component.translatable("container.inventory"), 8, end + 3, 0xFF404040, false);
+		} else {
+			paint(g, name, rows, items, inventory, apart, -1);
+		}
+		for (int i = 0; i < items.size(); i++) {
+			if (vanilla || !filler(items.get(i))) {
+				g.item(items.get(i), PAD + 1 + i % 9 * CELL, TOP + 1 + i / 9 * CELL);
+			}
+		}
+		if (!inventory && !vanilla) {
+			return;
+		}
+		Inventory mine = Minecraft.getInstance().player.getInventory();
+		for (int n = 0; n < 36; n++) {
+			ItemStack stack = mine.getItem(n < 27 ? n + 9 : n - 27);
+			int y = belowY(!vanilla && apart ? end + PAD + 7 : end, n);
+			g.item(stack, PAD + 1 + n % 9 * CELL, y);
+			g.itemDecorations(Minecraft.getInstance().font, stack, PAD + 1 + n % 9 * CELL, y);
 		}
 	}
 
 	private boolean over(Slot slot, int mouseX, int mouseY) {
 		return isHovering(slot.x, slot.y, 16, 16, mouseX, mouseY) && !Dock.hovered();
-	}
-
-	/** La casella sotto a un'icona. */
-	private void cell(GuiGraphicsExtractor g, Slot slot, int mouseX, int mouseY) {
-		ItemStack stack = slot.getItem();
-		if (top(slot) && filler(stack) || JOINED.contains(model(stack))) {
-			return;
-		}
-		boolean over = over(slot, mouseX, mouseY);
-		Look.box(g, slot.x - 1, slot.y - 1, CELL, CELL, stack.isEmpty() ? 0xFF101014 : over ? 0xFF383C4A : 0xFF25252B, over ? 0xFFA5A5AF : 0xFF3A3A44);
 	}
 
 	@Override

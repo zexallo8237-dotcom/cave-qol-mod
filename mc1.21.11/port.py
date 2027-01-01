@@ -24,6 +24,7 @@ ALL = [
     (r'\bextractSlots\b', 'renderSlots'),
     (r'\bextractSlotHighlight(Back|Front)\b', r'renderSlotHighlight\1'),
     (r'\bextractSlot\(', 'renderSlot('),
+    (r'\bg\.textWithWordWrap\(', 'g.drawWordWrap('),
     (r'\bextractEntityInInventoryFollowsMouse\b', 'renderEntityInInventoryFollowsMouse'),
     (r'\.gui\.setScreen\(', '.setScreen('), (r'\.gui\.screen\(\)', '.screen'), (r'\.gui\.hud\b', '.gui'),
     (r'\bgameRenderer\.mainRenderTarget\(\)', 'getMainRenderTarget()'),

@@ -1,5 +1,7 @@
 package caveqol.client;
 
+import java.util.List;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -7,24 +9,27 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
- * Quanti riquadri vedere, in che stile e con quali menu: si apre da sola la prima volta che si entra nel server, poi da
- * Settings ➜ General. Ogni clic si vede subito, con gli esempi dei riquadri intorno alla finestra.
+ * Prima pagina: quanti riquadri vedere e in che stile, con gli esempi dei riquadri intorno alla finestra. Seconda:
+ * come si vedono i menu del server, con un menu d'esempio a grandezza vera. Si apre da sola la prima volta che si
+ * entra nel server, poi da Settings ➜ General.
  */
 public final class LayoutScreen extends Screen {
 	private static final int W = 346;
-	private static final int H = 264;
+	/** Altezza delle due pagine: nella seconda ci sta un menu intero con l'inventario sotto. */
+	private static final int[] HEIGHTS = {212, 264};
 	private static final int CARD = 106;
-	private static final int CARD_H = 84;
-	private static final int STYLE_Y = 146;
-	/** Riga dell'aspetto dei menu a cassa del server. */
-	private static final int MENU_Y = 182;
-	private static final int MENU_W = 78;
-	private static final int MENU_H = 28;
-	private static final String[] MENUS = {"Vanilla", "Polished", "Separate", "Attached"};
-	private static final String[] MENU_HELP = {"The chests of Minecraft, as always.", "Same size, in the style of the mod. Your inventory shows only when needed.",
-			"Polished, with your inventory in a window below.", "Polished, with your inventory as part of the menu."};
+	private static final int CARD_H = 92;
+	private static final int STYLE_Y = 154;
+	/** Elenco dei menu, a destra dell'esempio largo 176. */
+	private static final int LIST = 192;
+	private static final int ROW = 34;
+	private static final String[] MENUS = {"Vanilla", "Polished", "Separate Inventory", "Attached Inventory"};
+	private static final String[] MENU_HELP = {"The chests of Minecraft, as they always were.", "In the style of the mod. Your inventory shows only where it is needed.",
+			"Polished, always with your inventory in a window below.", "Polished, always with your inventory as part of the menu."};
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int SUB = 0xFFA5A5AF;
 	private static final int EDGE = 0xFF4E4E58;
@@ -38,6 +43,8 @@ public final class LayoutScreen extends Screen {
 	private final boolean first;
 	/** Com'era tutto prima di aprirla: Cancel lo rimette. */
 	private final String before = Config.snapshot();
+	private int page;
+	private int h = HEIGHTS[0];
 	private int chosen = -1;
 	private String note = "";
 	private int noteColor = SUB;
@@ -58,14 +65,15 @@ public final class LayoutScreen extends Screen {
 			chosen = Layouts.BALANCED;
 			Layouts.apply(chosen);
 		}
-		s = Math.min(1f, Math.min((width - 6f) / W, (height - 6f) / H));
+		h = HEIGHTS[page];
+		s = Math.min(1f, Math.min((width - 6f) / W, (height - 6f) / h));
 		x = Math.round((width / s - W) / 2);
-		y = Math.round((height / s - H) / 2);
+		y = Math.round((height / s - h) / 2);
 	}
 
 	/** La finestra copre questo punto dello schermo. */
 	boolean covers(double mx, double my) {
-		return in(mx / s, my / s, x, y, W, H);
+		return in(mx / s, my / s, x, y, W, h);
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
@@ -78,8 +86,11 @@ public final class LayoutScreen extends Screen {
 
 	private Button[] buttons() {
 		int by = x + W - 10;
-		return first ? new Button[] {new Button("Paste Code", x + 10, 70), new Button("Done", by - 62, 62)}
-				: new Button[] {new Button("Copy My Code", x + 10, 80), new Button("Paste Code", x + 94, 70), new Button("Cancel", by - 112, 50), new Button("Done", by - 58, 58)};
+		if (page == 1) {
+			return new Button[] {new Button("Back", x + LIST, 50), new Button("Done", by - 62, 62)};
+		}
+		return first ? new Button[] {new Button("Paste Code", x + 10, 70), new Button("Next", by - 62, 62)}
+				: new Button[] {new Button("Copy My Code", x + 10, 80), new Button("Paste Code", x + 94, 70), new Button("Cancel", by - 112, 50), new Button("Next", by - 58, 58)};
 	}
 
 	@Override
@@ -96,11 +107,34 @@ public final class LayoutScreen extends Screen {
 		double my = screenY / s;
 		g.pose().pushMatrix();
 		g.pose().scale(s, s);
-		Anim.open(g, this, x + W / 2f, y + H / 2f);
+		Anim.open(g, this, x + W / 2f, y + h / 2f);
 		Look.begin(s);
-		Look.box(g, x, y, W, H, 0xFF1A1A1E, EDGE);
+		Look.box(g, x, y, W, h, 0xFF1A1A1E, EDGE);
 		Look.head(g, x, y, W, 23);
-		g.centeredText(Look.font(), getTitle().copy().withStyle(Look::title), x + W / 2, y + 9, WHITE);
+		g.centeredText(Look.font(), (page == 0 ? getTitle().copy() : Component.literal("Menus of the Server")).withStyle(Look::title), x + W / 2, y + 9, WHITE);
+		g.text(Look.font(), (page + 1) + "/2", x + W - 10 - Look.font().width("2/2"), y + 9, SUB, false);
+		if (page == 0) {
+			panels(g, mx, my);
+		} else {
+			menus(g, mx, my);
+		}
+		for (Button b : buttons()) {
+			boolean over = in(mx, my, b.x(), y + h - 32, b.w(), 16);
+			if (b.name().equals("Done") || b.name().equals("Next")) {
+				Look.primary(g, b.x(), y + h - 32, b.w(), 16, over);
+			} else {
+				Look.button(g, b.x(), y + h - 32, b.w(), 16, over);
+			}
+			g.centeredText(Look.font(), b.name(), b.x() + b.w() / 2, y + h - 28, WHITE);
+		}
+		if (first && page == 0) {
+			g.centeredText(Look.font(), "You can change all of this later: press " + CaveQol.settingsKey() + ".", x + W / 2, y + h - 12, 0xFF787882);
+		}
+		g.pose().popMatrix();
+		super.extractRenderState(g, screenX, screenY, delta);
+	}
+
+	private void panels(GuiGraphicsExtractor g, double mx, double my) {
 		g.centeredText(Look.font(), "How much do you want to see while you play?", x + W / 2, y + 30, SUB);
 		for (int i = 0; i < Layouts.NAMES.length; i++) {
 			int cx = cardX(i);
@@ -108,15 +142,15 @@ public final class LayoutScreen extends Screen {
 			boolean over = in(mx, my, cx, cy, CARD, CARD_H);
 			Look.box(g, cx, cy, CARD, CARD_H, over ? 0xFF3C3C45 : 0xFF25252B, over ? SUB : 0xFF3A3A44);
 			mini(g, i, cx + 5, cy + 5);
-			g.centeredText(Look.font(), Component.literal(Layouts.NAMES[i]).withStyle(Look::title), cx + CARD / 2, cy + 61, WHITE);
+			g.centeredText(Look.font(), Component.literal(Layouts.NAMES[i]).withStyle(Look::title), cx + CARD / 2, cy + 64, WHITE);
 			String count = count(i) + " panels";
-			g.centeredText(Look.font(), count, cx + CARD / 2, cy + 72, SUB);
+			g.centeredText(Look.font(), count, cx + CARD / 2, cy + 77, SUB);
 			if (i == chosen) {
 				g.nextStratum();
 				Look.outline(g, cx, cy, CARD, CARD_H, Look.chosen(GREEN));
 			}
 		}
-		g.centeredText(Look.font(), note.isEmpty() && chosen >= 0 ? Layouts.HELP[chosen] : note, x + W / 2, y + 132, note.isEmpty() ? SUB : noteColor);
+		g.centeredText(Look.font(), note.isEmpty() && chosen >= 0 ? Layouts.HELP[chosen] : note, x + W / 2, y + 140, note.isEmpty() ? SUB : noteColor);
 		for (int i = 0; i < Look.NAMES.length; i++) {
 			int cx = cardX(i);
 			Look.button(g, cx, y + STYLE_Y, CARD, 18, in(mx, my, cx, y + STYLE_Y, CARD, 18));
@@ -126,39 +160,59 @@ public final class LayoutScreen extends Screen {
 				Look.outline(g, cx, y + STYLE_Y, CARD, 18, Look.chosen(GREEN));
 			}
 		}
-		g.centeredText(Look.font(), "How should the menus of the server look?", x + W / 2, y + MENU_Y - 12, SUB);
-		int help = menus();
-		for (int i = 0; i < MENUS.length; i++) {
-			int cx = menuX(i);
-			boolean over = in(mx, my, cx, y + MENU_Y, MENU_W, MENU_H);
-			help = over ? i : help;
-			Look.button(g, cx, y + MENU_Y, MENU_W, MENU_H, over);
-			miniMenu(g, i, cx + 6, y + MENU_Y + 3);
-			g.text(Look.font(), MENUS[i], cx + 28, y + MENU_Y + 10, WHITE, false);
-			if (i == menus()) {
-				g.nextStratum();
-				Look.outline(g, cx, y + MENU_Y, MENU_W, MENU_H, Look.chosen(GREEN));
-			}
-		}
-		g.centeredText(Look.font(), MENU_HELP[help], x + W / 2, y + MENU_Y + MENU_H + 5, 0xFF787882);
-		for (Button b : buttons()) {
-			boolean over = in(mx, my, b.x(), y + H - 32, b.w(), 16);
-			if (b.name().equals("Done")) {
-				Look.primary(g, b.x(), y + H - 32, b.w(), 16, over);
-			} else {
-				Look.button(g, b.x(), y + H - 32, b.w(), 16, over);
-			}
-			g.centeredText(Look.font(), b.name(), b.x() + b.w() / 2, y + H - 28, WHITE);
-		}
-		if (first) {
-			g.centeredText(Look.font(), "You can change all of this later: press " + CaveQol.settingsKey() + ".", x + W / 2, y + H - 12, 0xFF787882);
-		}
-		g.pose().popMatrix();
-		super.extractRenderState(g, screenX, screenY, delta);
 	}
 
-	private int menuX(int i) {
-		return x + 10 + i * (MENU_W + 4) + (i > 1 ? 1 : 0);
+	/** Passando sopra a una riga l'esempio la mostra, senza sceglierla. */
+	private void menus(GuiGraphicsExtractor g, double mx, double my) {
+		int shown = menus();
+		for (int i = 0; i < MENUS.length; i++) {
+			int ry = y + 46 + i * (ROW + 4);
+			boolean over = in(mx, my, x + LIST, ry, W - LIST - 10, ROW);
+			shown = over ? i : shown;
+			Look.button(g, x + LIST, ry, W - LIST - 10, ROW, over);
+			miniMenu(g, i, x + LIST + 7, ry + 6);
+			g.text(Look.font(), MENUS[i], x + LIST + 32, ry + 13, WHITE, false);
+			if (i == menus()) {
+				g.nextStratum();
+				Look.outline(g, x + LIST, ry, W - LIST - 10, ROW, Look.chosen(GREEN));
+			}
+		}
+		g.text(Look.font(), "How should they look?", x + LIST, y + 31, SUB, false);
+		g.textWithWordWrap(Look.font(), Component.literal(MENU_HELP[shown]), x + LIST, y + 46 + 4 * (ROW + 4) + 2, W - LIST - 10, SUB);
+		g.pose().pushMatrix();
+		g.pose().translate(x + 8, y + 25);
+		ChestScreen.sample(g, "Menu", example(), shown == 0, shown > 1, shown == 2);
+		g.pose().popMatrix();
+	}
+
+	private static List<ItemStack> sample;
+
+	/** Il /menu con le sue icone. */
+	private static List<ItemStack> example() {
+		if (sample == null) {
+			ItemStack[] all = new ItemStack[54];
+			for (int i = 0; i < 54; i++) {
+				all[i] = PinData.model(PinData.vanilla("black_stained_glass_pane"), i < 9 ? "menu_band_top" : i >= 45 ? "menu_band_bottom" : "menu_filler");
+			}
+			all[4] = PinData.model(Items.PLAYER_HEAD, "menu_stats");
+			all[20] = PinData.model(Items.DIAMOND_SWORD, "menu_skills");
+			all[21] = PinData.model(Items.PAINTING, "menu_collections");
+			all[22] = PinData.model(Items.PAPER, "menu_commissions");
+			all[23] = PinData.model(Items.HEART_OF_THE_SEA, "menu_hotc");
+			all[24] = PinData.model(Items.BOOK, "menu_guide");
+			all[29] = PinData.model(Items.BUNDLE, "menu_accessory_bag");
+			all[30] = PinData.model(Items.ARMOR_STAND, "menu_wardrobe");
+			all[31] = PinData.model(PinData.vanilla("purple_banner"), "menu_guild");
+			all[32] = PinData.model(Items.BONE, "menu_pets");
+			all[33] = PinData.model(Items.RAW_GOLD, "weather_rich_veins");
+			all[47] = PinData.model(Items.SPECTRAL_ARROW, "menu_next_upgrades");
+			all[48] = PinData.model(Items.COMPASS, "guide_menu");
+			all[49] = PinData.model(Items.BARRIER, "menu_close");
+			all[50] = PinData.model(Items.REDSTONE_TORCH, "menu_settings");
+			all[51] = PinData.model(Items.BOOK, "guide_index");
+			sample = List.of(all);
+		}
+		return sample;
 	}
 
 	/** Quale delle scelte MENUS vale adesso. */
@@ -239,7 +293,7 @@ public final class LayoutScreen extends Screen {
 		if (event.button() != 0) {
 			return true;
 		}
-		for (int i = 0; i < 3; i++) {
+		for (int i = 0; i < 3 && page == 0; i++) {
 			if (in(mx, my, cardX(i), y + 43, CARD, CARD_H)) {
 				chosen = i;
 				note = "";
@@ -253,8 +307,8 @@ public final class LayoutScreen extends Screen {
 				return true;
 			}
 		}
-		for (int i = 0; i < MENUS.length; i++) {
-			if (in(mx, my, menuX(i), y + MENU_Y, MENU_W, MENU_H)) {
+		for (int i = 0; i < MENUS.length && page == 1; i++) {
+			if (in(mx, my, x + LIST, y + 46 + i * (ROW + 4), W - LIST - 10, ROW)) {
 				Config.get().polishedMenus = i > 0;
 				Config.get().menuInventory = i > 1;
 				Config.get().inventoryAttached = i == 3;
@@ -263,7 +317,7 @@ public final class LayoutScreen extends Screen {
 			}
 		}
 		for (Button b : buttons()) {
-			if (in(mx, my, b.x(), y + H - 32, b.w(), 16)) {
+			if (in(mx, my, b.x(), y + h - 32, b.w(), 16)) {
 				click();
 				press(b.name());
 				return true;
@@ -284,6 +338,10 @@ public final class LayoutScreen extends Screen {
 				note = ok ? "Loaded the layout of the code!" : "Copy a code first: it starts with CQOL-";
 				noteColor = ok ? GREEN : RED;
 				chosen = ok ? -1 : chosen;
+			}
+			case "Next", "Back" -> {
+				page = name.equals("Next") ? 1 : 0;
+				init();
 			}
 			case "Cancel" -> {
 				Config.restore(before);
