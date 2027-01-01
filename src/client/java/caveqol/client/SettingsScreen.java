@@ -326,7 +326,7 @@ public class SettingsScreen extends Screen {
 					}),
 					new Choice("Merge Animation", "How two panels join.", null, MergeAnim.NAMES, () -> c.mergeAnimation, v -> c.mergeAnimation = v),
 					toggle("Align Panels", "Panels stick to each other's edges.", null, () -> c.alignPanels, v -> c.alignPanels = v),
-					new Choice("In Menus", "What they do while a menu is open. Icons: point at one to open it, drag it to move it.", null, Dock.IN_MENUS, () -> c.inMenus, v -> c.inMenus = v),
+					new Choice("In Menus", "What they do while a menu is open. Icons: point at one to open it, click to keep it open, drag to move it.", null, Dock.IN_MENUS, () -> c.inMenus, v -> c.inMenus = v),
 					new Choice("Menu Side", "The side of the screen where this happens.", null, Dock.HIDE, () -> c.hideInMenus, v -> c.hideInMenus = v),
 					toggle("Colored Edge", "Each panel has its own color on the left.", null, () -> c.accents, v -> c.accents = v),
 					new Slider("Background", "How dark it is behind the text.", null, 0, 100, 5, () -> c.background, v -> c.background = v),

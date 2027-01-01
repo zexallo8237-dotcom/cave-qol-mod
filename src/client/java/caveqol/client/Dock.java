@@ -67,11 +67,16 @@ public final class Dock {
 		int h;
 
 		Group(List<List<Panel>> stack, List<Panel> visible) {
+			this(stack, visible, false);
+		}
+
+		/** attached = aperto dalle icone: sempre attaccato e senza riquadro fermo, comunque sia fuori dai menu. */
+		Group(List<List<Panel>> stack, List<Panel> visible, boolean attached) {
 			this.stack = stack;
 			cols = stack.stream().map(col -> col.stream().filter(visible::contains).toList()).filter(col -> !col.isEmpty()).toList();
 			panels = flat(cols);
-			anchor = explicit(stack);
-			gap = stack.getFirst().getFirst().spot().gap;
+			anchor = attached ? null : explicit(stack);
+			gap = !attached && stack.getFirst().getFirst().spot().gap;
 			colX = new int[cols.size()];
 			colY = new int[cols.size()];
 			colW = new int[cols.size()];
@@ -210,12 +215,22 @@ public final class Dock {
 	/** Sotto ai pulsanti delle pagine di JEI e sopra alla sua ricerca: se li tocca, JEI stringe tutto il suo pannello invece di spostare solo le icone coperte. */
 	private static final int JEI_TOP = 30;
 	private static final int JEI_BOTTOM = 30;
+	/** Dal centro dello schermo: mezzo menu (100) e quattro colonne di JEI. */
+	private static final int JEI_ROOM = 190;
 	private static List<Tab> tabs = List.of();
-	/** Riquadro aperto dalla sua icona, da quando il mouse non ci sta più sopra, e se resta aperto con un clic. */
+	/** Riquadro aperto passando sulla sua icona, e da quando il mouse non ci sta più sopra. */
 	private static Panel fly;
 	private static Group flying;
 	private static long flySeen;
-	private static boolean flyKept;
+	/** Tutti quelli aperti dalle icone: con un clic restano (Config.openIcons). */
+	private static final List<Group> opened = new ArrayList<>();
+	/** C'è un riquadro tenuto aperto: [0] a sinistra, [1] a destra. */
+	private static final boolean[] kept = new boolean[2];
+	/** Appena chiuso con un clic: non si riapre finché il mouse non lascia la sua icona. */
+	private static Panel muted;
+	/** Aperti con un clic in questa schermata: si vedono anche dove coprono il menu. */
+	private static final List<Panel> fresh = new ArrayList<>();
+	private static Screen freshIn;
 	/** Icona presa con il mouse (il clic si decide quando si lascia), dove, e se si è già mossa. */
 	private static Panel icon;
 	private static double iconX;
@@ -637,19 +652,9 @@ public final class Dock {
 		List<Tab> all = new ArrayList<>();
 		tabs(right, left, list, all);
 		tabs = all;
-		for (Group pin : open) {
-			beside(pin);
-			list.add(pin);
-		}
-		flying = null;
-		Tab tab = tabs.stream().filter(t -> t.panel == fly).findFirst().orElse(null);
-		if (tab != null) {
-			flying = fly(tab, font);
-			list.add(flying);
-		} else {
-			fly = null;
-			flyKept = false;
-		}
+		open.forEach(Dock::beside);
+		open(font, open, list);
+		list.addAll(open);
 		groups = list;
 	}
 
@@ -764,11 +769,18 @@ public final class Dock {
 		iconFrom.clear();
 	}
 
-	/** Un clic tiene aperto il riquadro, un altro lo chiude. */
+	/** Un clic tiene aperto il riquadro, anche riaprendo il menu; un altro lo chiude. */
 	private static void keep(Panel panel) {
-		flyKept = !(flyKept && fly == panel);
-		fly = panel;
-		flySeen = System.currentTimeMillis();
+		List<String> open = Config.get().openIcons;
+		fly = null;
+		if (open.remove(panel.id)) {
+			fresh.remove(panel);
+			muted = panel;
+		} else {
+			open.add(panel.id);
+			fresh.add(panel);
+		}
+		Config.save();
 	}
 
 	/** La ricetta fissata lascia libere le icone e le righe di JEI in alto e in basso. */
@@ -781,36 +793,175 @@ public final class Dock {
 		pin.y = Math.clamp(pin.y, JEI_TOP, Math.max(JEI_TOP, screenH() - JEI_BOTTOM - pin.h * pin.s));
 	}
 
-	/** Il riquadro aperto, accanto alla sua icona e sopra a JEI. */
-	private static Group fly(Tab tab, Font font) {
-		Panel p = tab.panel;
-		p.grouped = false;
-		p.room = screenH() - 8;
-		measure(p, font, false);
-		Group group = new Group(List.of(List.of(p)), List.of(p));
-		group.s = p.spot().size / 100f;
-		fit(group);
-		int edge = tab.right ? tabs.stream().filter(Tab::right).mapToInt(Tab::x).min().orElse(tab.x) : tabs.stream().filter(t -> !t.right).mapToInt(t -> t.x + TAB_W).max().orElse(tab.x);
-		group.x = tab.right ? edge - group.w * group.s - FLY_GAP : edge + FLY_GAP;
-		group.y = Math.clamp(tab.y, 2, Math.max(2, screenH() - 2 - group.h * group.s));
+	/** Un riquadro da aprire e l'altezza a cui vorrebbe stare: quella della sua icona. */
+	private record Entry(Panel panel, float y) {
+	}
+
+	/** Sotto a questa distanza due riquadri aperti dalle icone si uniscono. */
+	private static final int CLOSE = 8;
+
+	/**
+	 * I riquadri aperti dalle icone. Quelli con le icone attaccate tra loro si aprono uniti; gli altri accanto alla loro
+	 * icona, ma se si toccherebbero si uniscono. Fa lo stesso con la ricetta fissata, se è lì in mezzo (pins).
+	 */
+	private static void open(Font font, List<Group> pins, List<Group> list) {
+		opened.clear();
+		flying = null;
+		if (screen() != freshIn) {
+			freshIn = screen();
+			fresh.clear();
+		}
+		for (int side = 0; side < 2; side++) {
+			boolean right = side == 1;
+			kept[side] = false;
+			List<List<Entry>> blocks = new ArrayList<>();
+			int before = -2;
+			boolean linked = false;
+			for (Tab t : tabs.stream().filter(t -> t.right == right).sorted(java.util.Comparator.comparingInt(Tab::slot)).toList()) {
+				linked &= t.slot == before + 1;
+				before = t.slot;
+				if (Config.get().openIcons.contains(t.panel.id)) {
+					if (!linked) {
+						blocks.add(new ArrayList<>());
+					}
+					blocks.getLast().add(new Entry(t.panel, t.y));
+					linked = true;
+				}
+			}
+			for (Group group : join(blocks, right, font, pins)) {
+				if (screen() instanceof VaultScreen vaults && group.panels.stream().noneMatch(fresh::contains) && vaults.covers(group.x, group.y, group.w * group.s, group.h * group.s)) {
+					continue;
+				}
+				kept[side] = true;
+				opened.add(group);
+			}
+			if (!kept[side] && fly != null) {
+				Tab tab = tabs.stream().filter(t -> t.panel == fly && t.right == right).findFirst().orElse(null);
+				if (tab != null) {
+					flying = build(List.of(new Entry(tab.panel, tab.y)), right, font);
+					opened.add(flying);
+				}
+			}
+		}
+		if (flying == null) {
+			fly = null;
+		}
+		list.addAll(opened);
+	}
+
+	/** Unisce i blocchi che si toccherebbero, finché ognuno ha il suo spazio. */
+	private static List<Group> join(List<List<Entry>> blocks, boolean right, Font font, List<Group> pins) {
+		while (true) {
+			List<Group> built = new ArrayList<>();
+			for (List<Entry> block : blocks) {
+				built.add(build(block, right, font));
+			}
+			int a = -1;
+			for (int i = 0; i + 1 < built.size() && a < 0; i++) {
+				if (built.get(i + 1).y < built.get(i).y + built.get(i).h * built.get(i).s + CLOSE) {
+					a = i;
+				}
+			}
+			if (a >= 0) {
+				blocks.get(a).addAll(blocks.remove(a + 1));
+				continue;
+			}
+			Group pin = null;
+			for (int i = 0; i < built.size() && pin == null; i++) {
+				Group b = built.get(i);
+				pin = pins.stream().filter(p -> p.touches(b.x, b.y - CLOSE, b.w * b.s, b.h * b.s + CLOSE * 2)).findFirst().orElse(null);
+				a = i;
+			}
+			if (pin == null) {
+				return built;
+			}
+			pins.remove(pin);
+			for (Panel p : pin.panels) {
+				blocks.get(a).add(new Entry(p, pin.y));
+			}
+			blocks.get(a).sort(java.util.Comparator.comparingDouble(Entry::y));
+		}
+	}
+
+	/** Metà di un menu a cassa, più un margine. */
+	private static final int MENU = 92;
+
+	/** In al massimo n colonne, nell'ordine, le più basse possibile. */
+	private static List<List<Panel>> split(List<Panel> panels, int n) {
+		for (int limit = Math.max(height(panels) / n, panels.stream().mapToInt(p -> p.h).max().orElse(1));; limit += 4) {
+			List<List<Panel>> cols = new ArrayList<>();
+			for (Panel p : panels) {
+				if (cols.isEmpty() || height(cols.getLast()) + p.h > limit) {
+					cols.add(new ArrayList<>());
+				}
+				cols.getLast().add(p);
+			}
+			if (cols.size() <= n) {
+				return cols;
+			}
+		}
+	}
+
+	/** Un blocco di riquadri uniti, accanto alle icone; se non ci sta continua in un'altra colonna o si rimpicciolisce. */
+	private static Group build(List<Entry> block, boolean right, Font font) {
+		List<Panel> panels = block.stream().map(Entry::panel).toList();
+		int space = screenH() - JEI_TOP - JEI_BOTTOM;
+		float s = panels.getFirst().spot().size / 100f;
+		for (Panel p : panels) {
+			p.grouped = panels.size() > 1;
+			p.room = Integer.MAX_VALUE;
+			measure(p, font, false);
+		}
+		if (panels.contains(Panel.PIN) && height(panels) * s > space) {
+			// le righe della ricetta che non entrano si scorrono con la rotella
+			Panel.PIN.room = Math.max(90, (int) (space / s) - height(panels) + Panel.PIN.h);
+			measure(Panel.PIN, font, false);
+		}
+		int edge = tabs.stream().filter(t -> t.right == right).mapToInt(t -> right ? t.x : t.x + TAB_W).reduce(right ? Integer::min : Integer::max).orElse(right ? screenW() : 0);
+		// senza coprire il menu in mezzo allo schermo: una colonna o più, come restano più grandi
+		float wide = Math.max(40, (right ? edge - screenW() / 2f : screenW() / 2f - edge) - MENU - FLY_GAP);
+		List<List<Panel>> cols = List.of(panels);
+		float best = Math.min(s, Math.min(space / (float) height(panels), wide / width(panels)));
+		for (int n = 2; n <= panels.size() && best < s; n++) {
+			List<List<Panel>> split = split(panels, n);
+			int w = split.stream().mapToInt(Dock::width).sum();
+			int h = split.stream().mapToInt(Dock::height).max().orElse(1);
+			float fits = Math.min(s, Math.min(space / (float) h, wide / w));
+			if (fits > best) {
+				best = fits;
+				cols = split;
+			}
+		}
+		cols = new ArrayList<>(cols);
+		if (right) {
+			// la prima colonna è quella vicina alle icone
+			java.util.Collections.reverse(cols);
+		}
+		Group group = new Group(cols, panels, true);
+		group.s = best;
+		group.x = right ? edge - group.w * group.s - FLY_GAP : edge + FLY_GAP;
+		group.y = Math.clamp(block.getFirst().y, JEI_TOP, Math.max(JEI_TOP, screenH() - JEI_BOTTOM - group.h * group.s));
 		return group;
 	}
 
-	/** Apre il riquadro dell'icona sotto il mouse; si chiude poco dopo che il mouse se ne va. */
+	/** Apre il riquadro dell'icona sotto il mouse; si chiude poco dopo che il mouse se ne va. Se da quel lato ce n'è già uno tenuto aperto serve un clic. */
 	private static void hover(boolean mouse) {
 		if (!mouse || tabs.isEmpty() || iconMoved) {
 			fly = null;
-			flyKept = false;
+			muted = null;
 			return;
 		}
 		Tab at = tab();
+		if (at == null || at.panel != muted) {
+			muted = null;
+		}
 		long now = System.currentTimeMillis();
-		if (at != null && (at.panel == fly || !flyKept)) {
+		if (at != null && muted == null && !kept[at.right ? 1 : 0]) {
 			fly = at.panel;
 			flySeen = now;
 		} else if (flying != null && flying.covers(mouseX(), mouseY())) {
 			flySeen = now;
-		} else if (!flyKept && now - flySeen > 250) {
+		} else if (now - flySeen > 250) {
 			fly = null;
 		}
 	}
@@ -837,7 +988,7 @@ public final class Dock {
 				at = new Shown(t.x + (at.x - t.x) * keep, t.y + (at.y - t.y) * keep, now);
 			}
 			iconAt.put(t.panel, at);
-			tab(g, t, (int) Math.round(at.x), (int) Math.round(at.y), t == over || t.panel == fly || t.panel == icon);
+			tab(g, t, (int) Math.round(at.x), (int) Math.round(at.y), t == over || t.panel == fly || t.panel == icon || Config.get().openIcons.contains(t.panel.id));
 		}
 		if (iconMoved) {
 			for (Tab from : iconFrom.values()) {
@@ -934,10 +1085,22 @@ public final class Dock {
 				list.add(new net.minecraft.client.renderer.Rect2i(t.x, t.y, TAB_W, TAB_H));
 			}
 			for (Group p : groups) {
-				// quello aperto da un'icona sta sopra a JEI, che così non si muove
+				// quello aperto solo passando su un'icona sta sopra a JEI, che così non si muove
 				for (int c = 0; c < p.cols.size() && p != flying; c++) {
 					list.add(new net.minecraft.client.renderer.Rect2i((int) (p.x + p.colX[c] * p.s), (int) (p.y + p.colY[c] * p.s), (int) Math.ceil(p.colW[c] * p.s) + 1, (int) Math.ceil(p.colH[c] * p.s) + 1));
 				}
+			}
+			// una colonna alta di riquadri toglierebbe a JEI quasi tutte le righe: meglio che si sposti di lato tutto intero
+			float tall = 0;
+			float left = screenW();
+			for (Group p : opened) {
+				if (p != flying && p.x > screenW() / 2f) {
+					tall += p.h * p.s;
+					left = Math.min(left, p.x);
+				}
+			}
+			if (tall > 0.3f * (screenH() - JEI_TOP - JEI_BOTTOM) && left - screenW() / 2f > JEI_ROOM) {
+				list.add(new net.minecraft.client.renderer.Rect2i((int) left, 0, screenW() - (int) left, screenH()));
 			}
 			areas = list;
 		}
@@ -1187,7 +1350,7 @@ public final class Dock {
 				Panel first = group.cols.get(c).getFirst();
 				g.pose().pushMatrix();
 				g.pose().translate(group.colX[c], group.colY[c]);
-				line = frame(g, Math.round(first.vw), Math.round(first.vh), mouse, glow, group == flying ? 1 : 0);
+				line = frame(g, Math.round(first.vw), Math.round(first.vh), mouse, glow, opened.contains(group) ? 1 : 0);
 				g.pose().popMatrix();
 			}
 			for (Panel p : group.cols.get(c)) {
@@ -1537,7 +1700,7 @@ public final class Dock {
 				return true;
 			}
 		}
-		if (group == flying) {
+		if (opened.contains(group)) {
 			return true;
 		}
 		if (wheel * amount < 0) {

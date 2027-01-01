@@ -237,6 +237,8 @@ public class Config {
 	public int inMenus = 0;
 	/** Icone dei riquadri nei menu spostate dal giocatore (Dock.tabs), per nome del riquadro. */
 	public Map<String, Icon> icons = new HashMap<>();
+	/** Riquadri tenuti aperti con un clic sulla loro icona. */
+	public List<String> openIcons = new ArrayList<>();
 	/** La ricetta fissata resta aperta anche nei menu. */
 	public boolean pinInMenus = true;
 	/** Striscia colorata a sinistra, un colore per riquadro (Panel.accent). */
@@ -515,6 +517,9 @@ public class Config {
 		compass = Math.clamp(compass, 0, Compass.MODES.length - 1);
 		if (icons == null) {
 			icons = new HashMap<>();
+		}
+		if (openIcons == null) {
+			openIcons = new ArrayList<>();
 		}
 		icons.values().removeIf(i -> i == null);
 		icons.values().forEach(i -> i.y = Float.isFinite(i.y) ? Math.clamp(i.y, 0f, 1f) : 0);
