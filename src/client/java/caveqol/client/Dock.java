@@ -215,8 +215,6 @@ public final class Dock {
 	/** Sotto ai pulsanti delle pagine di JEI e sopra alla sua ricerca: se li tocca, JEI stringe tutto il suo pannello invece di spostare solo le icone coperte. */
 	private static final int JEI_TOP = 30;
 	private static final int JEI_BOTTOM = 30;
-	/** Dal centro dello schermo: mezzo menu (100) e quattro colonne di JEI. */
-	private static final int JEI_ROOM = 190;
 	private static List<Tab> tabs = List.of();
 	/** Riquadro aperto passando sulla sua icona, e da quando il mouse non ci sta più sopra. */
 	private static Panel fly;
@@ -1076,6 +1074,13 @@ public final class Dock {
 		return null;
 	}
 
+	private static int jeiRows;
+
+	/** Quante righe di JEI coprono i riquadri a destra: le aggiunge in fondo, se c'è posto (JeiRowsMixin), così JEI resta fermo e gli oggetti coperti scendono. */
+	public static int jeiRows() {
+		return jeiRows;
+	}
+
 	/** Spazio coperto dai riquadri: JEI sposta i suoi oggetti (JeiLink). */
 	static List<net.minecraft.client.renderer.Rect2i> areas() {
 		// mentre se ne trascina uno la lista di JEI non deve saltare di continuo
@@ -1090,18 +1095,13 @@ public final class Dock {
 					list.add(new net.minecraft.client.renderer.Rect2i((int) (p.x + p.colX[c] * p.s), (int) (p.y + p.colY[c] * p.s), (int) Math.ceil(p.colW[c] * p.s) + 1, (int) Math.ceil(p.colH[c] * p.s) + 1));
 				}
 			}
-			// una colonna alta di riquadri toglierebbe a JEI quasi tutte le righe: meglio che si sposti di lato tutto intero
-			float tall = 0;
-			float left = screenW();
-			for (Group p : opened) {
+			float rows = 0;
+			for (Group p : groups) {
 				if (p != flying && p.x > screenW() / 2f) {
-					tall += p.h * p.s;
-					left = Math.min(left, p.x);
+					rows += (p.h * p.s / 18 + 1) * Math.min(1, p.w * p.s / (9 * 18));
 				}
 			}
-			if (tall > 0.3f * (screenH() - JEI_TOP - JEI_BOTTOM) && left - screenW() / 2f > JEI_ROOM) {
-				list.add(new net.minecraft.client.renderer.Rect2i((int) left, 0, screenW() - (int) left, screenH()));
-			}
+			jeiRows = screen() instanceof ChatScreen ? 0 : (int) Math.ceil(rows);
 			areas = list;
 		}
 		List<net.minecraft.client.renderer.Rect2i> all = new java.util.ArrayList<>(areas);
