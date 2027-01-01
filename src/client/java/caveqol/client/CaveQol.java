@@ -97,6 +97,7 @@ public class CaveQol implements ClientModInitializer {
 		KeyMapping library = key("open_library", InputConstants.UNKNOWN.getValue(), category);
 		KeyMapping map = key("open_map", InputConstants.UNKNOWN.getValue(), category);
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			MenuSwap.tick();
 			Updater.tick(mc);
 			OldMod.tick(mc);
 			while (settings.consumeClick()) {

@@ -75,6 +75,18 @@ final class Anim {
 		return v.now;
 	}
 
+	/** Un menu al posto di un altro che si vedeva ancora: la finestra non si riapre, anche se il gioco ha avuto uno scatto. */
+	static void swap(Screen from, Screen to) {
+		if (screen == from && window(from) && window(to)) {
+			screen = to;
+			drawn = System.nanoTime();
+		}
+	}
+
+	private static boolean window(Screen s) {
+		return s instanceof ChestScreen || s instanceof MenuScreen;
+	}
+
 	private static void look(Screen s) {
 		long now = System.nanoTime();
 		if (screen != s) {

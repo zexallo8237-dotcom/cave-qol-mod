@@ -23,7 +23,9 @@ public class MultiPlayerGameModeMixin {
 	private void caveqol$lock(int id, int slot, int button, ContainerInput input, Player player, CallbackInfo ci) {
 		if (ItemLock.stops(player.containerMenu, slot, button, input) || caveqol.client.Preview.click(player.containerMenu, slot, button, input)) {
 			ci.cancel();
+			return;
 		}
+		caveqol.client.MenuSwap.clicked(player.containerMenu, slot);
 	}
 
 	/** Barra della pesca: per chi usa un altro tasto al posto del clic destro. */

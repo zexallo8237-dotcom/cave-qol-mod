@@ -71,13 +71,10 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		if (!Config.get().polishedMenus || title.getContents() instanceof TranslatableContents || !CaveQol.onCaveServer()) {
 			return false;
 		}
-		Minecraft mc = Minecraft.getInstance();
-		if (!List.of(MenuType.GENERIC_9x1, MenuType.GENERIC_9x2, MenuType.GENERIC_9x3, MenuType.GENERIC_9x4, MenuType.GENERIC_9x5, MenuType.GENERIC_9x6).contains(type)) {
+		if (!MenuSwap.chest(type)) {
 			return false;
 		}
-		ChestMenu menu = (ChestMenu) type.create(id, mc.player.getInventory());
-		mc.player.containerMenu = menu;
-		mc.gui.setScreen(new ChestScreen(menu, mc.player.getInventory(), title));
+		MenuSwap.start(type, id, (menu, inventory) -> new ChestScreen(menu, inventory, title));
 		return true;
 	}
 
