@@ -1,12 +1,14 @@
 package caveqol.client;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -66,9 +68,9 @@ public class SettingsScreen extends Screen {
 	static final int SCREENS = 21;
 	/** Vita ed esperienza (HealthHud). */
 	static final int HEALTH = 22;
-	/** Colonna delle schede; nelle pagine dei riquadri c'è anche l'elenco, da SIDE a LIST_END. */
+	/** Colonna delle schede; nelle pagine dei riquadri c'è anche l'elenco, da SIDE a listEnd(). */
 	private static final int SIDE = 88;
-	private static final int LIST_END = 200;
+	private static final int LIST_NAMES = 183;
 	/** Altezza di una scheda. */
 	private static final int TAB = 22;
 	/** Spazio tra due opzioni. */
@@ -219,6 +221,10 @@ public class SettingsScreen extends Screen {
 	private record Color(String name, String help, Icon icon) implements Option {
 	}
 
+	/** Barra che si ferma solo su alcune percentuali; cambia quando si lascia il mouse. */
+	private record Steps(String name, String help, Icon icon, Supplier<List<Integer>> steps, IntSupplier get, IntConsumer set) implements Option {
+	}
+
 	private record Button(String name, int x, Runnable action) {
 	}
 
@@ -265,21 +271,14 @@ public class SettingsScreen extends Screen {
 		return new Slider("Size", "", null, 50, 200, 5, () -> panel.spot().size, v -> Dock.resize(panel, v));
 	}
 
-	private static Screen minecraftScreen() {
-		return Minecraft.getInstance().gui.screen();
-	}
-
 	/** Le opzioni di una pagina. */
 	private static List<Option> options(int page) {
 		Config c = Config.get();
 		return switch (page) {
 			case 0 -> List.of(
-					new Choice("Style", "How the whole mod looks: panels, settings and screens.", icon(Items.PAINTING, "opt_style"), Look.NAMES, () -> c.style, v -> {
-						c.style = v;
-						if (minecraftScreen() instanceof SettingsScreen s) {
-							s.rebuildWidgets();
-						}
-					}),
+					new Choice("Style", "How the whole mod looks: panels, settings and screens.", icon(Items.PAINTING, "opt_style"), Look.NAMES, () -> c.style, v -> c.style = v),
+					new Steps("Display Size", "Smaller: more options fit in the page.", icon(PinData.vanilla("map"), "opt_bar"), SettingsScreen::steps, SettingsScreen::display, v -> c.display = v),
+					toggle("Compact Rows", "Point at an option to read about it.", icon(Items.PAPER, "opt_format"), () -> c.compactRows, v -> c.compactRows = v),
 					toggle("Search in Menus", "The JEI search darkens the other items.", icon(Items.BOOK, "craft_search"), () -> c.menuSearch, v -> c.menuSearch = v),
 					toggle("Lock Items", "Press L on an item to keep it safe.", icon(Items.BARRIER, "craft_locked"), () -> c.itemLock, v -> c.itemLock = v),
 					toggle("Fishing Bar", "Shows when to reel in.", icon(Items.FISHING_ROD, "stat_cat_fishing"), () -> c.fishBar, v -> c.fishBar = v),
@@ -469,11 +468,74 @@ public class SettingsScreen extends Screen {
 		go(panel.tab);
 	}
 
+	/** Grandezza della finestra al 100% e larghezza del pannello con l'esempio. */
+	private static final int W = 440;
+	private static final int H = 250;
+	private static final int PREVIEW = 150;
+	/** Quanto è grande il contenuto: 1 = come l'interfaccia del gioco. */
+	private float k = 1;
+	private int preview = PREVIEW;
+	/** Il pannello con l'esempio ci sta, a destra della finestra? Altrimenti l'esempio sta dentro. */
+	private boolean beside = true;
+	private Steps stepping;
+	/** Percentuale scelta con la barra, prima di lasciare il mouse. */
+	private Integer pending;
+
+	/** Percentuali in cui il carattere resta nitido: con quello di Minecraft un pixel è sempre largo un numero intero di pixel. */
+	private static List<Integer> steps() {
+		var window = Minecraft.getInstance().getWindow();
+		List<Integer> out = new ArrayList<>();
+		if (Look.linear()) {
+			for (int p = 50; p <= 150; p += 5) {
+				add(out, p, p / 100f);
+			}
+			return out;
+		}
+		int gui = window.getGuiScale();
+		for (int n = 1; n <= gui * 2; n++) {
+			float size = n / (float) gui;
+			if (size >= 0.5f && size <= 1.5f) {
+				add(out, Math.round(size * 100), size);
+			}
+		}
+		return out;
+	}
+
+	/** Più grande del normale solo se la finestra ci sta. */
+	private static void add(List<Integer> out, int percent, float size) {
+		var window = Minecraft.getInstance().getWindow();
+		if (size <= 1 || W * size <= window.getGuiScaledWidth() - 6 && H * size <= window.getGuiScaledHeight() - 6) {
+			out.add(percent);
+		}
+	}
+
+	/** La percentuale nitida più vicina a quella scelta. */
+	private static int display() {
+		return near(steps(), Config.get().display);
+	}
+
+	private static int near(List<Integer> steps, int percent) {
+		return steps.stream().min(Comparator.comparingInt(p -> Math.abs(p - percent))).orElse(100);
+	}
+
 	@Override
 	protected void init() {
-		w = Math.min(440, width - 6);
-		h = Math.min(250, height - 6);
+		k = display() / 100f;
+		if (!Look.linear()) {
+			int gui = minecraft.getWindow().getGuiScale();
+			k = Math.round(k * gui) / (float) gui;
+		}
+		// da qui tutte le misure sono in unità del contenuto: la finestra resta grande uguale
+		width = Math.round(minecraft.getWindow().getGuiScaledWidth() / k);
+		height = Math.round(minecraft.getWindow().getGuiScaledHeight() / k);
+		w = Math.min(Math.round(W / Math.min(k, 1)), width - 6);
+		h = Math.min(Math.round(H / Math.min(k, 1)), height - 6);
+		preview = Math.round(PREVIEW / k);
+		beside = w + 2 * GAP + 2 + preview + 6 <= width;
 		x = (width - w) / 2;
+		if (beside) {
+			x = Math.min(x, width - 4 - preview - GAP - 1 - w);
+		}
 		y = (height - h) / 2;
 		dragging = null;
 		barDragged = false;
@@ -587,6 +649,10 @@ public class SettingsScreen extends Screen {
 		return !query.isBlank();
 	}
 
+	private static boolean compact() {
+		return Config.get().compactRows;
+	}
+
 	private boolean narrow() {
 		return !searching() && (panels() || tab == MOBS);
 	}
@@ -623,8 +689,8 @@ public class SettingsScreen extends Screen {
 		if (!narrow()) {
 			room -= (o instanceof Toggle ? 40 : control()) + 6;
 		}
-		List<FormattedCharSequence> help = o.help().isEmpty() ? List.of() : Look.font().split(mark(o.help()), room);
-		int size = help.isEmpty() ? 20 : (narrow() ? 21 : 19) + help.size() * 10;
+		List<FormattedCharSequence> help = compact() || o.help().isEmpty() ? List.of() : Look.font().split(mark(o.help()), room);
+		int size = compact() ? 18 : help.isEmpty() ? 20 : (narrow() ? 21 : 19) + help.size() * 10;
 		rows.add(new Row(page, o, help, top, size));
 		return top + size + GAP;
 	}
@@ -648,18 +714,32 @@ public class SettingsScreen extends Screen {
 		return CUSTOM;
 	}
 
-	/** La finestra copre questo punto: lì il riquadro non prende i clic. */
+	/** La finestra copre questo punto dello schermo: lì il riquadro non prende i clic. */
 	public boolean covers(double mx, double my) {
-		return in(mx, my, x, y, w, h) || open != null && in(mx, my, dropX(), listY(), control(), listH()) || dragging != null || barDragged;
+		return inside(mx / k, my / k);
+	}
+
+	private boolean inside(double mx, double my) {
+		return in(mx, my, x, y, w, h) || side() && in(mx, my, x + w, y, GAP + 1 + preview, h) || open != null && in(mx, my, dropX(), listY(), control(), listH()) || dragging != null || stepping != null || barDragged;
 	}
 
 	private static boolean in(double mx, double my, int x, int y, int w, int h) {
 		return mx >= x && my >= y && mx < x + w && my < y + h;
 	}
 
+	/** Questa pagina ha l'esempio nel pannello a destra? */
+	private boolean side() {
+		return beside && !searching() && (panels() || tab == MOBS);
+	}
+
+	/** Fine dell'elenco dei riquadri: dopo i nomi c'è l'interruttore. */
+	private int listEnd() {
+		return LIST_NAMES + Look.switchW(entryH()) + 4;
+	}
+
 	/** Bordo sinistro della parte con le opzioni. */
 	private int left() {
-		return x + (panels() && !searching() ? LIST_END : SIDE);
+		return x + (panels() && !searching() ? listEnd() : SIDE);
 	}
 
 	private int x0() {
@@ -667,7 +747,7 @@ public class SettingsScreen extends Screen {
 	}
 
 	private int x1() {
-		return x + w - 9 - (tab == MOBS && !searching() ? BESIDE + 6 : 0);
+		return x + w - 9 - (tab == MOBS && !searching() && !side() ? BESIDE + 6 : 0);
 	}
 
 	private int textX(Option o) {
@@ -676,7 +756,7 @@ public class SettingsScreen extends Screen {
 
 	private int searchW() {
 		// accanto deve starci il titolo più lungo, con la sua icona
-		return Math.clamp(x + w - 8 - (x + (panels() ? LIST_END : SIDE)) - 116, 84, 130);
+		return Math.clamp(x + w - 8 - (x + (panels() ? listEnd() : SIDE)) - 116, 84, 130);
 	}
 
 	/** Parte in cui scorrono le opzioni. */
@@ -693,7 +773,7 @@ public class SettingsScreen extends Screen {
 		if (tab == HEALTH && !searching()) {
 			return 96;
 		}
-		if (!panels() || searching()) {
+		if (!panels() || searching() || side()) {
 			return 0;
 		}
 		return Math.clamp(h - 56 - 5 - total, tab == PANELS ? 70 : 54, 100);
@@ -741,12 +821,12 @@ public class SettingsScreen extends Screen {
 
 	/** Centro del controllo di una riga. */
 	private int middle(Row row) {
-		return rowY(row) + (narrow() ? 10 : row.h() / 2);
+		return rowY(row) + (narrow() && !compact() ? 10 : row.h() / 2);
 	}
 
 	/** Altezza di una riga dell'elenco dei riquadri. */
 	private int entryH() {
-		return Math.min(14, (h - 30) / list().size());
+		return Math.min(18, (h - 30) / list().size());
 	}
 
 	private int entryY(int i) {
@@ -764,7 +844,7 @@ public class SettingsScreen extends Screen {
 			}
 		}
 		for (int i = 0; i < list().size(); i++) {
-			if (in(mx, my, x + SIDE + 1, entryY(i), LIST_END - SIDE - 1, entryH())) {
+			if (in(mx, my, x + SIDE + 1, entryY(i), listEnd() - SIDE - 1, entryH())) {
 				return i;
 			}
 		}
@@ -780,9 +860,9 @@ public class SettingsScreen extends Screen {
 		return i == 0 ? 62 : 38;
 	}
 
-	/** Il quadratino a destra della riga, che accende e spegne. */
+	/** L'interruttore a destra della riga. */
 	private boolean dot(double mx) {
-		return mx >= x + LIST_END - 18;
+		return mx >= x + listEnd() - Look.switchW(entryH()) - 7;
 	}
 
 	private int listY() {
@@ -814,25 +894,79 @@ public class SettingsScreen extends Screen {
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
 		// niente sfocatura del gioco: qui si deve vedere bene l'aspetto dei riquadri
-		Look.fill(g, 0, 0, width, height, 0x60000000);
+		Look.fill(g, 0, 0, g.guiWidth(), g.guiHeight(), 0x60000000);
+	}
+
+	/** Scelta sotto il mouse nel menu a tendina aperto: gli esempi la mostrano come se fosse già presa. */
+	private Option tried;
+	private int real;
+	private String realColor;
+
+	private void poke(int mx, int my) {
+		Row row = openRow();
+		int i = row == null || !in(mx, my, dropX(), listY(), control(), listH()) ? -1 : (my - listY() - 1) / 13;
+		if (i < 0 || i >= listCount()) {
+			return;
+		}
+		if (row.option() instanceof Choice c) {
+			real = c.get().getAsInt();
+			tried = c;
+			c.set().accept(i);
+		} else if (COLORS[i][1] != null) {
+			realColor = Config.get().borderColor;
+			tried = row.option();
+			Config.get().borderColor = COLORS[i][1];
+		}
+	}
+
+	private void unpoke() {
+		if (tried instanceof Choice c) {
+			c.set().accept(real);
+		} else if (tried != null) {
+			Config.get().borderColor = realColor;
+		}
+		tried = null;
+	}
+
+	/** Il valore scelto davvero. */
+	private int value(Choice c) {
+		return tried instanceof Choice t && t.name().equals(c.name()) ? real : c.get().getAsInt();
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
-		Look.begin(1);
-		if (tab == HEALTH) {
-			// le righe dipendono da quello che si sceglie nella prima
-			layout();
+		try {
+			window(g, mouseX, mouseY, delta);
+		} finally {
+			unpoke();
 		}
+	}
+
+	private void window(GuiGraphicsExtractor g, int screenX, int screenY, float delta) {
+		int mouseX = (int) Math.floor(screenX / k);
+		int mouseY = (int) Math.floor(screenY / k);
+		poke(mouseX, mouseY);
+		// lo stile cambia anche la finestra, il resto solo gli esempi
+		boolean style = tab == 0 && tried != null && tried.name().equals("Style");
+		Look.begin(1);
 		Dock.draw(g, true);
 		DropAlert.draw(g);
 		if (tab != DROPS) {
 			Compass.draw(g, tab == COMPASS);
 		}
-		boolean compass = tab != DROPS && !Dock.hovered() && !covers(mouseX, mouseY) && Compass.over(mouseX, mouseY);
+		boolean compass = tab != DROPS && !Dock.hovered() && !inside(mouseX, mouseY) && Compass.over(screenX, screenY);
 		Dock.pick(g, Look.font(), entry() == null || searching() ? null : entry().panel(), compass);
+		if (!style) {
+			unpoke();
+		}
 		g.nextStratum();
-		Look.begin(1);
+		g.pose().pushMatrix();
+		g.pose().scale(k, k);
+		Look.begin(k);
+		if (tab == HEALTH) {
+			// le righe dipendono da quello che si sceglie nella prima
+			layout();
+		}
 		Look.box(g, x, y, w, h, BACK, EDGE);
 		if (Look.linear()) {
 			// la colonna delle schede è più scura
@@ -890,7 +1024,17 @@ public class SettingsScreen extends Screen {
 			cross(g, x + w - 18, y + 11, clearAt(mouseX, mouseY) ? WHITE : SUB);
 		}
 		cards(g, mouseX, mouseY);
-		example(g);
+		if (!style) {
+			poke(mouseX, mouseY);
+		}
+		if (side()) {
+			beside(g);
+		} else {
+			example(g);
+		}
+		if (!style) {
+			unpoke();
+		}
 		for (Button b : buttons) {
 			boolean on = in(mouseX, mouseY, b.x(), y + h - 22, BUTTON, 16);
 			if (b.name().equals("Done")) {
@@ -909,6 +1053,42 @@ public class SettingsScreen extends Screen {
 		super.extractRenderState(g, mouseX, mouseY, delta);
 		if (open != null) {
 			dropdown(g, mouseX, mouseY);
+		} else if (compact()) {
+			hint(g, mouseX, mouseY);
+		}
+		g.pose().popMatrix();
+	}
+
+	private String pointed = "";
+	private long pointedAt;
+
+	/** Con le righe compatte la spiegazione compare fermandosi sopra a un'opzione. */
+	private void hint(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		Row row = dragging != null || stepping != null || barDragged ? null : rowAt(mouseX, mouseY);
+		String now = row == null || row.option() == null ? "" : key(row);
+		long time = System.currentTimeMillis();
+		if (!now.equals(pointed)) {
+			pointed = now;
+			pointedAt = time;
+		}
+		if (now.isEmpty() || row.option().help().isEmpty() || time - pointedAt < 250) {
+			return;
+		}
+		List<FormattedCharSequence> lines = Look.font().split(Component.literal(row.option().help()), 190);
+		int wide = 0;
+		for (FormattedCharSequence line : lines) {
+			wide = Math.max(wide, Look.font().width(line));
+		}
+		int tall = lines.size() * 10 + 7;
+		int hx = Math.min(textX(row.option()), x1() - wide - 12);
+		int hy = rowY(row) + row.h() + 1;
+		if (hy + tall > y + h - 4) {
+			hy = rowY(row) - tall - 1;
+		}
+		g.nextStratum();
+		Look.box(g, hx, hy, wide + 12, tall, 0xFF101014, SUB);
+		for (int i = 0; i < lines.size(); i++) {
+			g.text(Look.font(), lines.get(i), hx + 6, hy + 4 + i * 10, WHITE, true);
 		}
 	}
 
@@ -933,7 +1113,7 @@ public class SettingsScreen extends Screen {
 		int bottom = top + viewH();
 		int from = x0();
 		int to = x1();
-		Row hover = open != null ? openRow() : dragging != null || barDragged ? null : rowAt(mouseX, mouseY);
+		Row hover = open != null ? openRow() : dragging != null || stepping != null || barDragged ? null : rowAt(mouseX, mouseY);
 		g.enableScissor(from, top, to, bottom);
 		for (Row row : rows) {
 			int ry = rowY(row);
@@ -977,7 +1157,7 @@ public class SettingsScreen extends Screen {
 		if (option.icon() != null) {
 			icon(g, option.icon(), from + 6, ry + (row.h() - 16) / 2);
 		}
-		g.text(Look.font(), mark(option.name()), tx, ry + (row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
+		g.text(Look.font(), mark(option.name()), tx, ry + (compact() ? 5 : row.help().isEmpty() || narrow() ? 6 : 5), off ? SUB : WHITE, true);
 		for (int i = 0; i < row.help().size(); i++) {
 			g.text(Look.font(), row.help().get(i), tx, ry + (narrow() ? 18 : 16) + i * 10, HELP, true);
 		}
@@ -999,9 +1179,28 @@ public class SettingsScreen extends Screen {
 				String text = value + "%";
 				g.text(Look.font(), text, right - Look.font().width(text), mid - 4, SUB, true);
 			}
+			case Steps s -> {
+				List<Integer> steps = s.steps().get();
+				int value = pending != null ? pending : s.get().getAsInt();
+				int last = steps.size() - 1;
+				int sx = dropX() + 4;
+				int wide = sliderW() - 4;
+				int now = steps.indexOf(near(steps, value));
+				int color = Look.linear() ? 0xFF5E6AD2 : ON;
+				Look.bar(g, sx, mid - 1, wide, 2, last == 0 ? 1 : now / (double) last, EDGE, color);
+				g.nextStratum();
+				for (int i = 0; i <= last && last < 9; i++) {
+					int at = sx + Math.round(wide * i / (float) Math.max(1, last));
+					Look.fill(g, at - 1, mid - 3, at + 1, mid + 3, i <= now ? color : SUB);
+				}
+				g.nextStratum();
+				Look.knob(g, sx + Math.round(wide * now / (float) Math.max(1, last)), mid);
+				String text = value + "%";
+				g.text(Look.font(), text, right - Look.font().width(text), mid - 4, SUB, true);
+			}
 			case Choice c -> {
 				box(g, dropX(), mid - 7, control(), 14, over && mouseX >= dropX());
-				g.text(Look.font(), c.values()[c.get().getAsInt()], dropX() + 6, mid - 4, WHITE, true);
+				g.text(Look.font(), c.values()[value(c)], dropX() + 6, mid - 4, WHITE, true);
 				arrow(g, mid);
 			}
 			case Color c -> {
@@ -1016,7 +1215,50 @@ public class SettingsScreen extends Screen {
 		}
 	}
 
-	/** L'esempio dal vivo: accanto alle opzioni dei mob, sotto a quelle dei riquadri. */
+	/** L'esempio in un pannello suo, a destra della finestra; è grande come nel gioco anche con il menu più piccolo. */
+	private void beside(GuiGraphicsExtractor g) {
+		long time = System.currentTimeMillis();
+		float ms = Math.min(100, time - drawn);
+		drawn = time;
+		int px = x + w + GAP + 1;
+		Look.box(g, px, y, preview, h, BACK, EDGE);
+		Look.head(g, px, y, preview, 25);
+		g.text(Look.font(), Component.literal("Preview").withStyle(Look::title), px + 10, y + 10, WHITE, true);
+		int ex = Math.round((px + 6) * k);
+		int ey = Math.round((y + 31) * k);
+		int room = Math.round((preview - 12) * k);
+		int tall = Math.round((h - 37) * k);
+		g.pose().pushMatrix();
+		g.pose().scale(1 / k, 1 / k);
+		Look.begin(1);
+		if (tab == MOBS) {
+			Look.fill(g, ex, ey, ex + room, ey + 106, 0xFF24272C);
+			DamageNumbers.example(g, Look.font(), ex + 1, ey + 12, room - 2, 93);
+			g.nextStratum();
+			Look.outline(g, ex, ey, room, 106, EDGE);
+		} else if (tab == PANELS) {
+			merging(g, ex, ey, room / 126f, ms);
+		} else if (!Dock.sample(g, entry().panel(), ex, ey, room, tall, true)) {
+			g.centeredText(Look.font(), "Empty right now", ex + room / 2, ey + 20, SUB);
+		}
+		g.pose().popMatrix();
+		Look.begin(k);
+	}
+
+	/** Due riquadri che si uniscono, largo 126 per s. */
+	private static void merging(GuiGraphicsExtractor g, int ex, int ey, float s, float ms) {
+		g.pose().pushMatrix();
+		g.pose().translate(ex, ey);
+		g.pose().scale(s, s);
+		Look.fill(g, 0, 0, 126, 79, 0xFF24272C);
+		PanelBlur.draw(g, 1, 0, 0, 126, 79);
+		Dock.example(g, 1, 1, 124, 77, ms);
+		g.nextStratum();
+		Look.outline(g, 0, 0, 126, 79, EDGE);
+		g.pose().popMatrix();
+	}
+
+	/** L'esempio dal vivo, dentro alla finestra: accanto alle opzioni dei mob, sotto a quelle dei riquadri. */
 	private void example(GuiGraphicsExtractor g) {
 		long time = System.currentTimeMillis();
 		float ms = Math.min(100, time - drawn);
@@ -1053,16 +1295,8 @@ public class SettingsScreen extends Screen {
 		}
 		if (tab == PANELS) {
 			float s = size / 79f;
-			g.pose().pushMatrix();
-			g.pose().translate(from + Math.round((room - 126 * s) / 2), ey);
-			g.pose().scale(s, s);
-			Look.fill(g, 0, 0, 126, 79, 0xFF24272C);
-			PanelBlur.draw(g, 1, 0, 0, 126, 79);
-			Dock.example(g, 1, 1, 124, 77, ms);
-			g.nextStratum();
-			Look.outline(g, 0, 0, 126, 79, EDGE);
-			g.pose().popMatrix();
-		} else if (!Dock.sample(g, entry().panel(), from, ey, room, size)) {
+			merging(g, from + Math.round((room - 126 * s) / 2), ey, s, ms);
+		} else if (!Dock.sample(g, entry().panel(), from, ey, room, size, false)) {
 			g.centeredText(Look.font(), "Empty right now", from + room / 2, ey + size / 2 - 4, SUB);
 		}
 	}
@@ -1091,7 +1325,7 @@ public class SettingsScreen extends Screen {
 				Look.fill(g, dx + 1, cy, dx + control() - 1, cy + 13, MID);
 			}
 			if (choice != null) {
-				g.text(Look.font(), choice.values()[i], dx + 6, cy + 3, i == choice.get().getAsInt() ? Look.chosen(ON) : WHITE, true);
+				g.text(Look.font(), choice.values()[i], dx + 6, cy + 3, i == value(choice) ? Look.chosen(ON) : WHITE, true);
 				continue;
 			}
 			if (COLORS[i][1] != null) {
@@ -1107,7 +1341,7 @@ public class SettingsScreen extends Screen {
 	/** Elenco dei riquadri. */
 	private void entries(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		int from = x + SIDE + 1;
-		int to = x + LIST_END;
+		int to = x + listEnd();
 		int over = entryAt(mouseX, mouseY);
 		int size = entryH();
 		Look.fill(g, to, y + (Look.ore() ? 26 : 1), to + 1, y + h - 1, EDGE);
@@ -1130,9 +1364,7 @@ public class SettingsScreen extends Screen {
 			Look.fill(g, from, ry, from + 2, ry + size, on ? color : 0xFF3A3A42);
 			icon(g, e, from + 4, ry + (size - 16) / 2);
 			g.text(Look.font(), e.name(), from + 23, ry + (size - 8) / 2, on ? WHITE : over == i || open ? SUB : OFF, true);
-			boolean dot = over == i && dot(mouseX);
-			int dy = ry + (size - 8) / 2;
-			Look.check(g, to - 12, dy, on, dot);
+			Look.toggle(g, to - 4, ry, size, on);
 		}
 		// le icone dei riquadri spenti sono più scure
 		g.nextStratum();
@@ -1165,8 +1397,20 @@ public class SettingsScreen extends Screen {
 		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1f));
 	}
 
+	/** Lo stesso evento nelle unità del contenuto. */
+	private MouseButtonEvent scaled(MouseButtonEvent event) {
+		return new MouseButtonEvent(event.x() / k, event.y() / k, event.buttonInfo());
+	}
+
+	private void step(double mx) {
+		List<Integer> steps = stepping.steps().get();
+		double part = Math.clamp((mx - dropX() - 4) / (sliderW() - 4), 0, 1);
+		pending = steps.get((int) Math.round(part * (steps.size() - 1)));
+	}
+
 	@Override
-	public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+	public boolean mouseClicked(MouseButtonEvent real, boolean doubled) {
+		MouseButtonEvent event = scaled(real);
 		double mx = event.x();
 		double my = event.y();
 		if (event.button() != 0) {
@@ -1181,6 +1425,8 @@ public class SettingsScreen extends Screen {
 				click();
 				if (row.option() instanceof Choice c) {
 					c.set().accept(i);
+					// lo stile cambia carattere e misure possibili
+					rebuildWidgets();
 				} else {
 					custom = COLORS[i][1] == null;
 					if (!custom) {
@@ -1191,7 +1437,7 @@ public class SettingsScreen extends Screen {
 			}
 			return true;
 		}
-		if (!covers(mx, my) && tab != DROPS && Compass.over(mx, my)) {
+		if (!inside(mx, my) && tab != DROPS && Compass.over(real.x(), real.y())) {
 			go(COMPASS);
 			return true;
 		}
@@ -1255,11 +1501,18 @@ public class SettingsScreen extends Screen {
 			case Toggle t -> {
 				t.set().accept(!t.get().getAsBoolean());
 				click();
+				layout();
 			}
 			case Slider s -> {
 				if (mx >= dropX() - 4 && mx <= dropX() + sliderW() + 4) {
 					dragging = s;
 					slide(mx);
+				}
+			}
+			case Steps s -> {
+				if (mx >= dropX() - 4 && mx <= dropX() + sliderW() + 4) {
+					stepping = s;
+					step(mx);
 				}
 			}
 			case Choice c -> {
@@ -1279,7 +1532,12 @@ public class SettingsScreen extends Screen {
 	}
 
 	@Override
-	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+	public boolean mouseDragged(MouseButtonEvent real, double dx, double dy) {
+		MouseButtonEvent event = scaled(real);
+		if (stepping != null) {
+			step(event.x());
+			return true;
+		}
 		if (dragging != null) {
 			slide(event.x());
 			return true;
@@ -1288,19 +1546,35 @@ public class SettingsScreen extends Screen {
 			slideBar(event.y());
 			return true;
 		}
-		return super.mouseDragged(event, dx, dy);
+		return super.mouseDragged(event, dx / k, dy / k);
 	}
 
 	@Override
-	public boolean mouseReleased(MouseButtonEvent event) {
+	public boolean mouseReleased(MouseButtonEvent real) {
+		MouseButtonEvent event = scaled(real);
+		if (stepping != null) {
+			// la pagina cambia solo adesso: altrimenti la barra scapperebbe da sotto il mouse
+			Steps s = stepping;
+			int value = pending;
+			stepping = null;
+			pending = null;
+			if (value != s.get().getAsInt()) {
+				s.set().accept(value);
+				click();
+				rebuildWidgets();
+			}
+			return true;
+		}
 		dragging = null;
 		barDragged = false;
 		return super.mouseReleased(event);
 	}
 
 	@Override
-	public boolean mouseScrolled(double mx, double my, double dx, double dy) {
-		if (open == null && covers(mx, my)) {
+	public boolean mouseScrolled(double realX, double realY, double dx, double dy) {
+		double mx = realX / k;
+		double my = realY / k;
+		if (open == null && inside(mx, my)) {
 			scroll = Math.clamp(scroll - (float) dy * 16, 0, Math.max(0, total - viewH()));
 			return true;
 		}

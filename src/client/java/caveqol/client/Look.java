@@ -435,7 +435,7 @@ public final class Look {
 		return c == color ? mix(color, 0xFF8A8FA0, 0.18f) : c;
 	}
 
-	/** Interruttore con il lato destro in right e il centro in mid. */
+	/** Interruttore con il lato destro in right e il centro in mid; senza font non c'è la scritta. */
 	static void toggle(GuiGraphicsExtractor g, Font font, int right, int mid, boolean on) {
 		switch (style()) {
 			case LINEAR -> {
@@ -457,8 +457,10 @@ public final class Look {
 				face(g, on ? right - 14 : x, mid - 7, 14, 14, 0xFFD0D1D4, BLACK, 2);
 			}
 			default -> {
-				String text = on ? "On" : "Off";
-				g.text(font, text, right - 22 - font.width(text), mid - 4, on ? 0xFF55FF55 : 0xFF787882, true);
+				if (font != null) {
+					String text = on ? "On" : "Off";
+					g.text(font, text, right - 22 - font.width(text), mid - 4, on ? 0xFF55FF55 : 0xFF787882, true);
+				}
 				g.fill(right - 18, mid - 5, right, mid + 5, 0xFF2E2E35);
 				g.outline(right - 18, mid - 5, 18, 10, 0xFF4E4E58);
 				g.fill(on ? right - 9 : right - 17, mid - 4, on ? right - 1 : right - 9, mid + 4, on ? 0xFF55FF55 : 0xFF787882);
@@ -475,22 +477,25 @@ public final class Look {
 		}
 	}
 
-	/** Quadratino acceso o spento dell'elenco dei riquadri, 8 × 8. */
-	static void check(GuiGraphicsExtractor g, int x, int y, boolean on, boolean over) {
-		switch (style()) {
-			case LINEAR -> {
-				round(g, x, y, 8, 8, 2.5f, on ? VIOLET : 0xFF1D1E22, 0);
-				edge(g, x, y, 8, 8, 2.5f, alpha(WHITE, over ? 0.6f : on ? 0.2f : 0.16f), 0.34f);
-			}
-			case ORE -> {
-				g.fill(x, y, x + 8, y + 8, over ? WHITE : BLACK);
-				g.fill(x + 1, y + 1, x + 7, y + 7, on ? 0xFF3C8527 : 0xFF1E1E1F);
-				g.fill(x + 1, y + 1, x + 7, y + 2, on ? 0xFF639D52 : 0xFF131314);
-			}
-			default -> {
-				g.fill(x, y, x + 8, y + 8, on ? 0xFF55FF55 : 0xFF3A3A42);
-				g.outline(x, y, 8, 8, over ? WHITE : 0xFF4E4E58);
-			}
+	/** Larghezza dell'interruttore di un elenco con righe alte row. */
+	static int switchW(int row) {
+		return ore() ? row < 16 ? 19 : 28 : 18;
+	}
+
+	/** Lo stesso interruttore per un elenco: senza scritta e, se la riga è bassa, più piccolo. */
+	static void toggle(GuiGraphicsExtractor g, int right, int ry, int row, boolean on) {
+		int mid = ry + row / 2;
+		if (ore() && row < 16) {
+			// circa due terzi, ma sempre su pixel interi
+			float px = px(g);
+			float s = Math.max(1, Math.round(px * 2 / 3)) / px;
+			g.pose().pushMatrix();
+			g.pose().translate(right, ry + row / 2f);
+			g.pose().scale(s, s);
+			toggle(g, null, 0, 0, on);
+			g.pose().popMatrix();
+		} else {
+			toggle(g, null, right, mid, on);
 		}
 	}
 

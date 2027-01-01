@@ -1741,7 +1741,7 @@ public final class Dock {
 	}
 
 	/** Il riquadro p com'è in gioco, al centro di uno spazio di w × h (impostazioni). @return false se non c'è niente da mostrare */
-	static boolean sample(GuiGraphicsExtractor g, Panel p, int x, int y, int w, int h) {
+	static boolean sample(GuiGraphicsExtractor g, Panel p, int x, int y, int w, int h, boolean top) {
 		int pw = p.w;
 		int ph = p.h;
 		int room = p.room;
@@ -1754,7 +1754,7 @@ public final class Dock {
 		if (any) {
 			float s = Math.min(1, Math.min(w / (float) p.w, h / (float) p.h));
 			g.pose().pushMatrix();
-			g.pose().translate(x + Math.round((w - p.w * s) / 2), y + Math.round((h - p.h * s) / 2));
+			g.pose().translate(x + Math.round((w - p.w * s) / 2), top ? y : y + Math.round((h - p.h * s) / 2));
 			g.pose().scale(s, s);
 			section(g, p, p.w, 0, false, frame(g, p.w, p.h, true, 0, 0));
 			g.pose().popMatrix();

@@ -58,6 +58,10 @@ public class Config {
 	/** Animazione dell'estrazione degli aspetti: RollScreen.STYLES. */
 	/** Aspetto di tutta la mod: 0 Classic, 1 Linear, 2 Ore UI (Look). */
 	public int style = 0;
+	/** Grandezza del contenuto delle impostazioni, in %; la finestra non cambia (SettingsScreen.steps). */
+	public int display = 100;
+	/** Righe delle impostazioni senza spiegazioni: si leggono passandoci sopra. */
+	public boolean compactRows = false;
 	public int roll = 0;
 	/** Scie di /cosmetics disegnate come nell'anteprima (Trails). */
 	public boolean trails = true;
