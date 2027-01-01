@@ -304,6 +304,8 @@ public class SettingsScreen extends Screen {
 					toggle("Update Messages", "Tells you when a new version is out.", icon(Items.BOOK, "menu_info"), () -> c.updateMessages, v -> c.updateMessages = v));
 			case SCREENS -> List.of(
 					new Choice("Chest Menus", "How the menus of the server look when they stay a chest.", icon(Items.PAINTING, "menu_collections"), new String[] {"Vanilla", "Polished"}, () -> c.polishedMenus ? 1 : 0, v -> c.polishedMenus = v == 1),
+					new Choice("Menu Colors", "Inventory, chests and vaults. Only with the Classic style.", icon(Items.PAINTING, "opt_style"), MenuTheme.TONES, () -> MenuTheme.tone(), v -> c.vaultDark = v),
+					toggle("Color Buttons", "Style and colors, next to the JEI buttons in every menu.", icon(Items.PAINTING, "opt_style"), () -> c.themeButtons, v -> c.themeButtons = v),
 					new Choice("Inventory Below", "Your inventory under the polished chest menus.", icon(Items.CHEST, "insert_inventory"), new String[] {"When Needed", "Always"}, () -> c.menuInventory ? 1 : 0, v -> c.menuInventory = v == 1),
 					new Choice("Inventory Look", "Separate: a window of its own. Attached: one piece with the menu.", icon(Items.CHEST, "insert_inventory"), new String[] {"Separate", "Attached"}, () -> c.inventoryAttached ? 1 : 0, v -> c.inventoryAttached = v == 1),
 					screen("Menu", "Full Screen: also your levels and stats.", icon(Items.REDSTONE_TORCH, "menu_settings"), () -> c.fullMenu, v -> c.fullMenu = v),

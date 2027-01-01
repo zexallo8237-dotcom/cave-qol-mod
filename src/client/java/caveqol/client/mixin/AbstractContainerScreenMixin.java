@@ -52,6 +52,24 @@ public class AbstractContainerScreenMixin implements ItemLock.Hovered {
 		}
 	}
 
+	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "extractLabels", at = @At(value = "CONSTANT", args = "intValue=-12566464"))
+	private int caveqol$label(int color) {
+		return caveqol.client.MenuTheme.label((AbstractContainerScreen<?>) (Object) this, color);
+	}
+
+	/** Le sagome delle caselle vuote dell'armatura, adatte al colore della casella. */
+	@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "extractSlot", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+	private void caveqol$shape(GuiGraphicsExtractor g, com.mojang.blaze3d.pipeline.RenderPipeline pipeline, net.minecraft.resources.Identifier sprite, int x, int y, int w, int h,
+			com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+		int tint = (Object) this instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen ? caveqol.client.MenuTheme.shape() : -1;
+		if (tint == -1) {
+			original.call(g, pipeline, sprite, x, y, w, h);
+		} else {
+			g.blitSprite(pipeline, sprite, x, y, w, h, tint);
+		}
+	}
+
 	/** Nei menu curati si accende la casella intera, non il quadrato vanilla. */
 	@Inject(method = {"extractSlotHighlightBack", "extractSlotHighlightFront"}, at = @At("HEAD"), cancellable = true)
 	private void caveqol$highlight(GuiGraphicsExtractor g, CallbackInfo ci) {

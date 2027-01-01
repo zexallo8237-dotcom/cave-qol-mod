@@ -48,7 +48,9 @@ public class Config {
 	/** Griglia di crafting tra i PV e l'inventario. */
 	public boolean vaultCraft = true;
 	/** 0 = chiara, 1-3 = sempre più scura. */
-	public int vaultDark = 0;
+	public int vaultDark = 1;
+	/** I pulsanti di stile e colori accanto a quelli di JEI. */
+	public boolean themeButtons = true;
 	public boolean fullAquarium = true;
 	/** Fast Travel sulla mappa (MapScreen); sotto, com'era all'ultima chiusura e i posti già scoperti. */
 	public boolean travelMap = true;
@@ -658,6 +660,10 @@ public class Config {
 				if (read != null) {
 					// chi aveva già la mod ha già i riquadri al loro posto
 					read.welcomed |= !text.contains("\"welcomed\"");
+					// prima i toni erano solo del Player Vault e i menu curati sempre scuri
+					if (!text.contains("\"themeButtons\"") && read.polishedMenus && read.vaultDark == 0) {
+						read.vaultDark = 3;
+					}
 					instance = read;
 				}
 			} catch (IOException | JsonParseException e) {

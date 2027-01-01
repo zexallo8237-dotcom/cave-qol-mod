@@ -35,6 +35,7 @@ public class ScreenMixin {
 	private void caveqol$panels(net.minecraft.client.gui.GuiGraphicsExtractor g, int mouseX, int mouseY, float delta, CallbackInfo ci) {
 		// qui si sta disegnando: lo schermo si cambia subito dopo
 		Minecraft.getInstance().schedule(caveqol.client.MenuSwap::tick);
+		caveqol.client.ThemeButtons.draw((Screen) (Object) this, g);
 		caveqol.client.Preview.draw((Screen) (Object) this, g);
 		caveqol.client.PinPanel.drawInMenu((Screen) (Object) this, g);
 	}

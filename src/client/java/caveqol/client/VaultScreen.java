@@ -61,36 +61,12 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private static String search = "";
 
-	/** Colori della finestra chiara e, nello stesso ordine, dei tre toni scuri (blu notte). */
-	private static final int[][] THEMES = {
-			{0xC6C6C6, 0x8B8B8B, 0xFFFFFF, 0x555555, 0x373737, 0x404040, 0xB4B4B4, 0xA2A2A2, 0x7E7E7E, 0x6E6E6E, 0x6A6A6A, 0xA8A8A8, 0x3A3A3A, 0xD6D6F0, 0xB8B8D0, 0xA0A0A0},
-			{0x858994, 0x5F636E, 0xB4B8C4, 0x3B3E48, 0x272932, 0x191B22, 0x7B7F8A, 0x6D717C, 0x565A65, 0x4B4F59, 0x424650, 0x747884, 0x1F2129, 0x9CA2B8, 0x8489A0, 0x3B3E48},
-			{0x444855, 0x2F323D, 0x686D7D, 0x22242D, 0x15171E, 0xD2D6E2, 0x414552, 0x363A46, 0x2B2E39, 0x252832, 0x20222B, 0x434754, 0x868B9B, 0x5C627A, 0x50566C, 0x686D7D},
-			{0x1E2029, 0x14161D, 0x363A47, 0x0C0D12, 0x08090D, 0xC6CAD8, 0x20222B, 0x191B23, 0x14161C, 0x101218, 0x0D0E13, 0x252833, 0x6A6F80, 0x363B50, 0x2C3042, 0x363A47},
-			// gli stili Linear e Ore UI (Look)
-			{0x0F1012, 0x16171A, 0x26272C, 0x0A0B0C, 0x26272C, 0xE2E4E7, 0x1C1D21, 0x17181B, 0x121316, 0x0C0D0E, 0x0A0B0C, 0x1C1D21, 0x6B6F78, 0x2A2B31, 0x222328, 0x2B2C31},
-			{0x313233, 0x1E1E1F, 0x5A5B5D, 0x242526, 0x000000, 0xFFFFFF, 0x48494A, 0x3E3F41, 0x2A2B2C, 0x2A2B2C, 0x1E1E1F, 0x48494A, 0xA0A1A4, 0x5A5B5D, 0x525355, 0x000000}};
-	private static final String[] THEME_NAMES = {"Light", "Dusk", "Night", "Midnight"};
-	/** Disegni del pulsante: sole, mezza luna, luna. */
-	private static final String[][] SKY = {
-			{"....#....", ".#..#..#.", "...###...", "..#####..", "#########", "..#####..", "...###...", ".#..#..#.", "....#...."},
-			{"..#####..", ".###...#.", "####....#", "####....#", "####....#", "####....#", "####....#", ".###...#.", "..#####.."},
-			{"...###...", "..##.....", ".###.....", ".###.....", ".###.....", ".####...#", "..######.", "...####..", "........."}};
-	private static final int[] SKY_COLORS = {0xFFE8A010, 0xFFF0CC70, 0xFFC8D4FF, 0xFF8F9FE8};
-
 	private static int theme() {
-		return Look.classic() ? Math.clamp(Config.get().vaultDark, 0, 3) : 3 + Look.style();
+		return MenuTheme.theme();
 	}
 
-	/** Un colore della finestra chiara nel tono scelto. */
 	private static int c(int light) {
-		int[] from = THEMES[0];
-		for (int i = 0; i < from.length; i++) {
-			if (from[i] == (light & 0xFFFFFF)) {
-				return 0xFF000000 | THEMES[theme()][i];
-			}
-		}
-		return light;
+		return MenuTheme.c(light);
 	}
 
 	/** Disegni dei pulsanti: scuri sul chiaro, chiari sullo scuro. */
@@ -244,7 +220,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 
 	private static final int CRAFTING = 5;
 	/** Il pulsante dei colori, a destra della finestra. */
-	private static final int THEME = 9;
 
 	private boolean inResult(double mx, double my) {
 		return craftY >= 0 && in(mx, my, OUT, craftY + 14, 26, 26);
@@ -260,9 +235,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			if (in(mx, my, -21, 2 + i * 20, 18, 18)) {
 				return i;
 			}
-		}
-		if (Look.classic() && in(mx, my, W + 3, 2, 18, 18)) {
-			return THEME;
 		}
 		return -1;
 	}
@@ -304,7 +276,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 		List<Rect2i> all = new ArrayList<>();
 		all.add(new Rect2i(leftPos - 21, topPos + 2, 20, buttons() * 20));
 		all.add(new Rect2i(leftPos, topPos - TAB, W, TAB + top + IH));
-		all.add(new Rect2i(leftPos + W, topPos + 2, 22, 18));
 		return all;
 	}
 
@@ -360,8 +331,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			} else if (b == 3) {
 				VaultData.sackFirst = !VaultData.sackFirst;
 				VaultData.send(VaultData.SACK_FIRST, VaultData.sackFirst ? 1 : 0);
-			} else if (b == THEME) {
-				c.vaultDark = Math.floorMod(theme() + step, THEME_NAMES.length);
 			} else if (b == 4) {
 				VaultData.send(VaultData.FILL_SACKS, 0);
 			} else if (b == CRAFTING) {
@@ -735,16 +704,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			raised(g, x - 21, y + 2 + i * 20, 18, 18, button(mouseX, mouseY) == i || i == CRAFTING && craftY >= 0 ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
 			icon(g, x - 21, y + 2 + i * 20, i);
 		}
-		// i toni di grigio valgono solo in stile Classic
-		if (Look.classic()) {
-			raised(g, x + W + 3, y + 2, 18, 18, button(mouseX, mouseY) == THEME ? c(0xFFD6D6F0) : c(0xFFB4B4B4));
-			String[] sky = SKY[Math.min(theme(), 2)];
-			for (int i = 0; i < 81; i++) {
-				if (sky[i / 9].charAt(i % 9) == '#') {
-					g.fill(x + W + 7 + i % 9, y + 6 + i / 9, x + W + 8 + i % 9, y + 7 + i / 9, SKY_COLORS[theme()]);
-				}
-			}
-		}
 		// griglia
 		for (int i = 0; i < rows * COLS; i++) {
 			int sx = x + GX + i % COLS * 18;
@@ -932,9 +891,6 @@ public class VaultScreen extends AbstractContainerScreen<ChestMenu> {
 			lines.add(PinData.legacy("&fOrder: &e" + (Config.get().vaultDown ? "Normal" : "Reversed")));
 		} else if (b == 2) {
 			lines.add(PinData.legacy("&fHeight: &e" + HEIGHTS[Config.get().vaultRows] + " &7(" + rows + " rows)"));
-		} else if (b == THEME) {
-			lines.add(PinData.legacy("&fColors: &e" + THEME_NAMES[theme()]));
-			lines.add(PinData.legacy(theme() == 3 ? "&7Click to go back to light." : "&7Click to make it darker."));
 		} else if (b == 4) {
 			lines.add(PinData.legacy("&fMove to sacks"));
 			lines.add(PinData.legacy("&7Takes the items your sacks accept"));

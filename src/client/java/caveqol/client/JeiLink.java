@@ -28,6 +28,12 @@ public class JeiLink implements IModPlugin {
 		return Identifier.fromNamespaceAndPath(CaveQol.MOD_ID, "plugin");
 	}
 
+	/** Lo sfondo dei pulsanti di JEI, anche con i resource pack che lo cambiano (ThemeButtons). */
+	static void button(net.minecraft.client.gui.GuiGraphicsExtractor g, int x, int y, int size, boolean enabled, boolean over) {
+		var textures = mezz.jei.common.Internal.getTextures();
+		(!enabled ? textures.getButtonDisabled() : over ? textures.getButtonHighlight() : textures.getButtonEnabled()).draw(g, x, y, size, size);
+	}
+
 	/** Gli oggetti di JEI lasciano libero il posto dei riquadri. */
 	@Override
 	public void registerGuiHandlers(mezz.jei.api.registration.IGuiHandlerRegistration registration) {

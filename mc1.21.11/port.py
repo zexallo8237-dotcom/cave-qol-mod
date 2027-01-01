@@ -120,6 +120,10 @@ FILES = {
         ('.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))', '.withBlend(BlendFunction.TRANSLUCENT)\n				.withDepthTestFunction(com.mojang.blaze3d.platform.DepthTestFunction.LEQUAL_DEPTH_TEST)'),
         ('.withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)\n				.withPrimitiveTopology(PrimitiveTopology.QUADS)', '.withVertexFormat(DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS)'),
     ],
+    'mixin/InventoryScreenMixin.java': [('method = "extractBackground"', 'method = "renderBg"'), ('method = "extractLabels"', 'method = "renderLabels"')],
+    'mixin/ContainerScreenMixin.java': [('method = "extractBackground"', 'method = "renderBg"')],
+    'mixin/AbstractContainerScreenMixin.java': [('method = "extractLabels"', 'method = "renderLabels"'), ('method = "extractSlot"', 'method = "renderSlot"')],
+    'JeiLink.java': [('(!enabled ? textures.getButtonDisabled() : over ? textures.getButtonHighlight() : textures.getButtonEnabled())', 'textures.getButtonBackground(enabled, over, false)')],
     'fabric.mod.json': [('"minecraft": "~26.2"', '"minecraft": "1.21.11"'), ('"java": ">=25"', '"java": ">=21"'),
                         ('"fabricloader": ">=0.20.1"', '"fabricloader": ">=0.18.4"'), ('"jei": ">=30.42.0"', '"jei": ">=27.55.0"')],
     # aggiornamenti: riga e jar diversi da quelli della 26.2 (qol_update.sk, publish_mod.py)

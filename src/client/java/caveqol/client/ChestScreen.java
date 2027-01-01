@@ -12,11 +12,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
@@ -97,8 +95,6 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 	private boolean top(Slot slot) {
 		return slot.index < rows * 9;
 	}
-
-	private static final Identifier CHEST = Identifier.withDefaultNamespace("textures/gui/container/generic_54.png");
 
 	/** Altezza del menu senza inventario. */
 	private int menuHeight() {
@@ -183,7 +179,11 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		paint(g, name, rows, menu.slots.subList(0, rows * 9).stream().map(Slot::getItem).toList(), inventory, apart(), over);
 		if (settings()) {
 			boolean hot = overSettings(mouseX, mouseY);
-			Look.box(g, PAD + 8 * CELL , TOP + (rows - 1) * CELL, CELL, CELL, hot ? 0xFF383C4A : 0xFF25252B, hot ? 0xFFA5A5AF : 0xFF3A3A44);
+			if (Look.classic()) {
+				cell(g, PAD + 8 * CELL, TOP + (rows - 1) * CELL, hot);
+			} else {
+				Look.box(g, PAD + 8 * CELL, TOP + (rows - 1) * CELL, CELL, CELL, hot ? 0xFF383C4A : 0xFF25252B, hot ? 0xFFA5A5AF : 0xFF3A3A44);
+			}
 			g.item(MenuScreen.modIcon(), PAD + 8 * CELL + 1, TOP + (rows - 1) * CELL + 1);
 			if (hot) {
 				g.setTooltipForNextFrame(font, Component.literal("Mod Settings").withStyle(ChatFormatting.AQUA), mouseX, mouseY);
@@ -195,27 +195,42 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 	/** La finestra senza oggetti, da (0, 0); over = casella sotto il mouse, contando anche l'inventario. */
 	static void paint(GuiGraphicsExtractor g, String name, int rows, List<ItemStack> items, boolean inventory, boolean apart, int over) {
 		int end = TOP + rows * CELL;
-		Look.box(g, 0, 0, W, inventory && !apart ? end + 97 : end + PAD, 0xF01A1A1E, EDGE);
-		Look.head(g, 0, 0, W, TOP - 1);
+		boolean classic = Look.classic();
+		int h = inventory && !apart ? end + 97 : end + PAD;
+		if (classic) {
+			MenuTheme.window(g, 0, 0, W, h);
+		} else {
+			Look.box(g, 0, 0, W, h, 0xF01A1A1E, EDGE);
+			Look.head(g, 0, 0, W, TOP - 1);
+		}
 		Component title = Component.literal(name).withStyle(Look::title);
 		if (Look.font().width(title) > W - 12) {
 			title = Component.literal(Look.font().plainSubstrByWidth(name, W - 30) + "...").withStyle(Look::title);
 		}
-		g.centeredText(Look.font(), title, W / 2, 4, WHITE);
+		if (classic) {
+			// sulla finestra chiara la scritta è scura, e l'ombra la impasterebbe
+			g.text(Look.font(), title, (W - Look.font().width(title)) / 2, 5, MenuTheme.c(0xFF404040), false);
+		} else {
+			g.centeredText(Look.font(), title, W / 2, 4, WHITE);
+		}
 		boolean joined = items.stream().anyMatch(i -> JOINED.contains(model(i)));
 		for (int r = 0; r < rows; r++) {
 			int y = TOP + r * CELL;
 			if (items.subList(r * 9, r * 9 + 9).stream().anyMatch(ChestScreen::band)) {
-				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, 0xFF2E2E35);
+				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, classic ? MenuTheme.band() : 0xFF2E2E35);
 			} else if (joined) {
 				g.fill(PAD, y, PAD + 9 * CELL, y + CELL, FILLER);
 			} else {
-				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, 0xFF101014);
+				Look.fill(g, PAD, y, PAD + 9 * CELL, y + CELL, classic ? MenuTheme.filler() : 0xFF101014);
 			}
 		}
 		for (int i = 0; i < rows * 9; i++) {
 			ItemStack stack = items.get(i);
 			if (!filler(stack) && !JOINED.contains(model(stack))) {
+				if (classic) {
+					cell(g, PAD + i % 9 * CELL, TOP + i / 9 * CELL, i == over);
+					continue;
+				}
 				Look.box(g, PAD + i % 9 * CELL, TOP + i / 9 * CELL, CELL, CELL, stack.isEmpty() ? 0xFF101014 : i == over ? 0xFF383C4A : 0xFF25252B, i == over ? 0xFFA5A5AF : 0xFF3A3A44);
 			}
 		}
@@ -224,24 +239,24 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		}
 	}
 
-	/** L'inventario vero del giocatore, con le stesse caselle e la stessa disposizione: cambia solo la texture. */
+	/** Una casella in stile Classic; sotto al mouse si schiarisce. */
+	private static void cell(GuiGraphicsExtractor g, int x, int y, boolean over) {
+		MenuTheme.slot(g, x, y);
+		if (over) {
+			g.fill(x + 1, y + 1, x + CELL - 1, y + CELL - 1, 0x40FFFFFF);
+		}
+	}
+
+	/** L'inventario vero del giocatore, con le stesse caselle e la stessa disposizione: cambiano solo i colori. */
 	private static void inventory(GuiGraphicsExtractor g, int y, boolean apart, int over) {
 		if (apart) {
-			int tint = Look.ore() ? 0xFF5E5E60 : Look.linear() ? 0xFF2E2F36 : 0xFF46464F;
-			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, y - 4, 0, 0, W, 4, 256, 256, tint);
-			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, y, 0, 126, W, 96, 256, 256, tint);
+			MenuTheme.window(g, 0, y - 4, W, 100);
 		}
-		g.text(Look.font(), Component.translatable("container.inventory").withStyle(Look::title), PAD + 1, y + 3, 0xFFC8C8D0, false);
+		g.text(Look.font(), Component.translatable("container.inventory").withStyle(Look::title), PAD + 1, y + 3, Look.classic() ? MenuTheme.c(0xFF404040) : 0xFFC8C8D0, false);
 		for (int n = 0; n < 36; n++) {
 			int a = PAD + n % 9 * CELL;
 			int b = belowY(y, n) - 1;
-			if (!apart) {
-				Look.fill(g, a, b, a + 18, b + 18, 0xFF2E2E35);
-				g.fill(a, b, a + 17, b + 1, 0xFF0A0A0C);
-				g.fill(a, b, a + 1, b + 17, 0xFF0A0A0C);
-				g.fill(a + 1, b + 17, a + 18, b + 18, 0xFF5C5C68);
-				g.fill(a + 17, b + 1, a + 18, b + 18, 0xFF5C5C68);
-			}
+			MenuTheme.slot(g, a, b);
 			if (n == over) {
 				g.fill(a + 1, b + 1, a + 17, b + 17, 0x40FFFFFF);
 			}
@@ -258,13 +273,10 @@ public final class ChestScreen extends AbstractContainerScreen<ChestMenu> {
 		int rows = items.size() / 9;
 		int end = TOP + rows * CELL;
 		if (vanilla) {
-			g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, 0, 0, 0, W, end, 256, 256, WHITE);
-			g.text(Minecraft.getInstance().font, name, 8, 6, 0xFF404040, false);
+			MenuTheme.chest(g, 0, 0, rows, inventory);
+			g.text(Minecraft.getInstance().font, name, 8, 6, MenuTheme.c(0xFF404040), false);
 			if (inventory) {
-				g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 126, W, 96, 256, 256, WHITE);
-				g.text(Minecraft.getInstance().font, Component.translatable("container.inventory"), 8, end + 3, 0xFF404040, false);
-			} else {
-				g.blit(RenderPipelines.GUI_TEXTURED, CHEST, 0, end, 0, 215, W, 7, 256, 256, WHITE);
+				g.text(Minecraft.getInstance().font, Component.translatable("container.inventory"), 8, end + 3, MenuTheme.c(0xFF404040), false);
 			}
 		} else {
 			paint(g, name, rows, items, inventory, apart, -1);
