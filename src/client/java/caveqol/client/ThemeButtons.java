@@ -34,7 +34,9 @@ public final class ThemeButtons {
 	}
 
 	private static boolean shown(Screen screen) {
-		return screen instanceof AbstractContainerScreen<?> && Config.get().themeButtons && MenuTheme.on();
+		// la pagina delle ricette di JEI non ha caselle del gioco, ma segue stile e colori anche lei
+		boolean menu = screen instanceof AbstractContainerScreen<?> || screen != null && screen.getClass().getName().startsWith("mezz.jei.");
+		return menu && Config.get().themeButtons && MenuTheme.on();
 	}
 
 	/** @return 0 stile, 1 tono, -1 nessuno */
